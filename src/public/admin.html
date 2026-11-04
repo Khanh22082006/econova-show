@@ -1308,35 +1308,7 @@
         if (socket.connected) socket.emit('getDeviceStatus');
         socket.on('connect', () => { socket.emit('getDeviceStatus'); });
 
-        function switchTab(tab) {
-            const tabIds = ['round1', 'main', 'settings'];
-            tabIds.forEach(id => {
-                const el = document.getElementById('tab-' + id);
-                if (el) el.style.display = 'none';
-            });
-
-            const buttons = {
-                round1: document.getElementById('btnTabRound1'),
-                main: document.getElementById('btnTabMain'),
-                settings: document.getElementById('btnTabSettings')
-            };
-
-            Object.values(buttons).forEach(btn => {
-                if (btn) {
-                    btn.classList.remove('btn-primary');
-                    btn.classList.add('btn-secondary');
-                }
-            });
-
-            const activeTab = document.getElementById('tab-' + tab);
-            if (activeTab) activeTab.style.display = 'block';
-
-            const activeBtn = buttons[tab];
-            if (activeBtn) {
-                activeBtn.classList.remove('btn-secondary');
-                activeBtn.classList.add('btn-primary');
-            }
-        }
+// (Initial switchTab definition consolidated below)
 
         let currentState = null;
         let questionBank = { 10: [], 20: [], 40: [] };
@@ -1618,8 +1590,11 @@
         window.onload = () => { 
             loadSlots(); 
             restoreQuestionBankFromLocalStorage();
-            const savedTab = localStorage.getItem('adminActiveTab') || 'round1'; 
-            switchTab(savedTab); 
+            // Always clear stale localStorage tab and ensure default is Vòng 1
+            try { localStorage.removeItem('adminActiveTab'); } catch(e) {}
+            const sessionTab = sessionStorage.getItem('adminActiveTab');
+            const initialTab = (sessionTab && sessionTab !== 'settings') ? sessionTab : 'round1';
+            switchTab(initialTab); 
         }
 
         // TÊN ĐỘI
@@ -2284,20 +2259,36 @@
         }
 
         function switchTab(tabId) {
-            document.getElementById('tab-main').style.display = tabId === 'main' ? 'block' : 'none';
-            document.getElementById('tab-settings').style.display = tabId === 'settings' ? 'block' : 'none';
-            document.getElementById('tab-round1').style.display = tabId === 'round1' ? 'block' : 'none';
+            if (!tabId || (tabId !== 'round1' && tabId !== 'main' && tabId !== 'settings')) {
+                tabId = 'round1';
+            }
 
-            document.getElementById('btnTabMain').className = tabId === 'main' ? 'btn-primary' : 'btn-secondary';
-            document.getElementById('btnTabSettings').className = tabId === 'settings' ? 'btn-primary' : 'btn-secondary';
-            document.getElementById('btnTabRound1').className = tabId === 'round1' ? 'btn-primary' : 'btn-secondary';
+            const tabMain = document.getElementById('tab-main');
+            const tabSettings = document.getElementById('tab-settings');
+            const tabRound1 = document.getElementById('tab-round1');
 
-            localStorage.setItem('adminActiveTab', tabId);
+            if (tabMain) tabMain.style.display = tabId === 'main' ? 'block' : 'none';
+            if (tabSettings) tabSettings.style.display = tabId === 'settings' ? 'block' : 'none';
+            if (tabRound1) tabRound1.style.display = tabId === 'round1' ? 'block' : 'none';
+
+            const btnMain = document.getElementById('btnTabMain');
+            const btnSettings = document.getElementById('btnTabSettings');
+            const btnRound1 = document.getElementById('btnTabRound1');
+
+            if (btnMain) btnMain.className = tabId === 'main' ? 'btn-primary' : 'btn-secondary';
+            if (btnSettings) btnSettings.className = tabId === 'settings' ? 'btn-primary' : 'btn-secondary';
+            if (btnRound1) btnRound1.className = tabId === 'round1' ? 'btn-primary' : 'btn-secondary';
+
+            // Store in sessionStorage and clear any stale localStorage value
+            try {
+                sessionStorage.setItem('adminActiveTab', tabId);
+                localStorage.removeItem('adminActiveTab');
+            } catch(e) {}
 
             if (tabId === 'round1') {
-                socket.emit('change-round', 1);
+                if (typeof socket !== 'undefined' && socket && socket.emit) socket.emit('change-round', 1);
             } else if (tabId === 'main') {
-                socket.emit('change-round', 2);
+                if (typeof socket !== 'undefined' && socket && socket.emit) socket.emit('change-round', 2);
             }
         }
 
@@ -2766,7 +2757,6 @@
                                     });
                                 }
                             });
-                        });
                         }
                     }
                 } catch(err) {
@@ -3198,8 +3188,11 @@
 
         // --- ADMIN VÒNG 1 ---
         document.addEventListener('DOMContentLoaded', () => {
-            const savedTab = localStorage.getItem('adminActiveTab') || 'round1';
-            switchTab(savedTab);
+            // Always clear stale localStorage tab and ensure default is Vòng 1
+            try { localStorage.removeItem('adminActiveTab'); } catch(e) {}
+            const sessionTab = sessionStorage.getItem('adminActiveTab');
+            const initialTab = (sessionTab && sessionTab !== 'settings') ? sessionTab : 'round1';
+            switchTab(initialTab);
 
             const configInputs = document.querySelectorAll('.config-input');
             configInputs.forEach(input => {
