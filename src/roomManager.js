@@ -115,16 +115,11 @@ class RoomManager {
         initialGameState.activeTeam = cleanTeams.length > 0 ? cleanTeams[0].id : 1;
         initialGameState.playedQuestions = { "10": [], "20": [], "40": [] };
         initialGameState.currentQuestion = { active: false, points: 0, mainTeamId: null, isHopeStar: false, deductedFromMain: false, text: "", answer: "", idx: null, isHidden: true };
+        const cleanMode = typeof questionSelectionMode === 'string' ? (parseInt(questionSelectionMode.replace(/\D/g, ''), 10) || 1) : (parseInt(questionSelectionMode, 10) || 1);
         initialGameState.settings = initialGameState.settings || {};
         initialGameState.settings.teamCount = count;
         initialGameState.settings.theme = theme || "v3";
-        initialGameState.settings.questionSelectionMode = questionSelectionMode || "mode1";
-        initialGameState.settings.questionsPerTeam = parseInt(questionsPerTeam, 10) || 3;
-        initialGameState.settings.turnOrderRule = turnOrderRule || "mode_asc";
-        initialGameState.settings.buzzerDelayMs = parseInt(buzzerDelayMs, 10) || 500;
-        initialGameState.settings.antiCheat = (antiCheat === true || antiCheat === "1" || antiCheat === 1);
-        initialGameState.settings.language = language || "vi";
-        initialGameState.settings.questionSelectionMode = questionSelectionMode || "mode1";
+        initialGameState.settings.questionSelectionMode = cleanMode;
         initialGameState.settings.questionsPerTeam = parseInt(questionsPerTeam, 10) || 3;
         initialGameState.settings.turnOrderRule = turnOrderRule || "mode_asc";
         initialGameState.settings.buzzerDelayMs = parseInt(buzzerDelayMs, 10) || 500;

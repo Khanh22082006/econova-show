@@ -408,6 +408,16 @@
         .role-badge-box { background: #2f3542; padding: 8px; border-radius: 6px; text-align: center; font-size: 12px; }
 
     
+        /* Toast Notification Styling */
+        .admin-toast-container { position: fixed; bottom: 25px; right: 25px; z-index: 999999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+        .admin-toast { background: rgba(30, 30, 47, 0.95); color: #fff; padding: 12px 20px; border-radius: 8px; border-left: 5px solid #3742fa; box-shadow: 0 8px 25px rgba(0,0,0,0.5); font-size: 14px; font-weight: 500; display: flex; align-items: center; gap: 12px; pointer-events: auto; animation: toastIn 0.3s ease-out; transition: all 0.3s ease; max-width: 450px; line-height: 1.4; }
+        .admin-toast.success { border-left-color: #10ac84; }
+        .admin-toast.warning { border-left-color: #feca57; color: #ffeaa7; }
+        .admin-toast.error { border-left-color: #ff4757; color: #ff7675; }
+        .admin-toast.info { border-left-color: #48dbfb; color: #c7ecee; }
+        @keyframes toastIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+    
     /* Apple SF Fonts Cross-Platform Web Support */
     @font-face {
         font-family: 'SF Pro Display';
@@ -628,12 +638,32 @@
                 <div style="flex: 2;">
                     <label style="color:#00d2d3;" data-i18n="adm_bank_import">📥 Nhập từ file Excel:</label><br>
                     <div style="display: flex; flex-wrap: wrap; gap: 10px;">
-                        <button class="btn-green" onclick="loadExcel()" data-i18n="adm_bank_load">📥 TẢI DỮ LIỆU TỪ EXCEL</button>
+                        <button class="btn-green" onclick="document.getElementById('excelFile').click()" data-i18n="adm_bank_load">📥 TẢI DỮ LIỆU TỪ EXCEL</button>
+                        <input type="file" id="excelFile" accept=".xlsx, .xls" style="display:none;" onchange="loadExcel()">
                         <button class="btn-orange" onclick="openBankEditModal()">✏️ CHỈNH SỬA NGÂN HÀNG ĐỀ</button>
                         <input type="file" id="batchVideoFilesInput" accept="video/mp4,video/webm,video/ogg,video/quicktime" multiple style="display:none;" onchange="handleBatchUploadVideos(event)">
                         <button type="button" class="btn-purple" onclick="document.getElementById('batchVideoFilesInput').click()" style="background: #8e44ad; border: none; border-radius: 4px; color: #fff; padding: 8px 14px; cursor: pointer; font-weight: bold;">📁 TẢI LÊN NHIỀU FILE VIDEO (.MP4)</button>
                     </div>
-                    <input type="file" id="excelFile" accept=".xlsx, .xls" style="margin-top: 10px; background: transparent;">
+                    
+                    <div id="localVideoSyncAlert" style="display: none; margin-top: 15px; padding: 15px; background: rgba(255, 71, 87, 0.2); border: 2px dashed #ff4757; border-radius: 8px;">
+                        <strong style="color: #ff6b81; font-size: 15px; display: block; margin-bottom: 8px;">⚠️ Phát hiện <span id="localVideoCountText"></span> Video đang sử dụng đường dẫn Local (Ổ đĩa máy tính)!</strong>
+                        <div style="color: #dfe4ea; font-size: 13px; margin-bottom: 12px; line-height: 1.5;">
+                            <ul style="margin: 0; padding-left: 20px;">
+                                <li>Hệ thống hỗ trợ <b>tự động quét sâu vào tất cả thư mục con</b> và <b>lưu nhiều thư mục khác nhau</b>.</li>
+                                <li>Vui lòng cấp quyền bằng cách <b>bấm nút bên dưới để chọn thư mục chứa video</b> (hoặc thư mục cha chứa các thư mục con).</li>
+                                <li><b style="color: #00d2d3;">💡 BẠN CÓ BIẾT:</b> Thao tác chọn này chỉ cần làm <b>1 lần duy nhất</b>! Mọi bộ đề sẵn có hay tải mới sau này đều được <b>tự động quét và tải lên ngầm 100%</b>.</li>
+                            </ul>
+                        </div>
+                        <input type="file" id="localVideoFolderInput" webkitdirectory directory multiple style="display:none;" onchange="handleSyncLocalVideosFolder(event)">
+                        <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+                            <button class="btn-red" onclick="grantVideoDirectoryPermission()" style="padding: 10px 15px; font-size: 14px; font-weight: bold; background: #ff4757; color: white; border: none; border-radius: 6px; cursor: pointer; box-shadow: 0 0 15px rgba(255,71,87,0.4);">📁 CẤP QUYỀN / THÊM THƯ MỤC VIDEO</button>
+                            <button type="button" onclick="autoResolveServerVideos(true)" style="padding: 10px 14px; font-size: 13px; font-weight: bold; background: #0abde3; color: white; border: none; border-radius: 6px; cursor: pointer;">🔄 KẾT NỐI VIDEO CÓ SẴN TRÊN SERVER</button>
+                            <button type="button" onclick="clearMissingLocalVideoPaths()" style="padding: 10px 14px; font-size: 13px; font-weight: bold; background: #f39c12; color: white; border: none; border-radius: 6px; cursor: pointer;">🧹 DÙNG CÂU HỎI KHÔNG VIDEO</button>
+                            <button type="button" onclick="dismissLocalVideoAlert()" style="padding: 10px 14px; font-size: 13px; font-weight: bold; background: #576574; color: white; border: none; border-radius: 6px; cursor: pointer;">🔘 BỎ QUA CẢNH BÁO</button>
+                        </div>
+                        <div id="grantedFoldersList" style="margin-top: 10px; font-size: 13px; color: #48dbfb; font-weight: 500;"></div>
+                        <div id="localVideoSyncStatus" style="margin-top: 10px; font-size: 13px; font-weight: bold; color: #feca57;"></div>
+                    </div>
                 </div>
             </div>
             <div id="excelStatus" style="margin-bottom: 20px; font-size: 14px; color: #a4b0be;"><span data-i18n="adm_bank_empty">Chưa tải file.</span></div>
@@ -708,13 +738,110 @@
                     <div id="adminAText" style="margin-bottom: 15px;"></div>
                     
                     <div id="adminVideoSection" style="display: none; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 8px;">
-                        <strong style="color:#ff9f43; display:block; margin-bottom: 10px;"><span data-i18n="adm_video">🎥 Video đính kèm:</span> <span id="adminVText"></span></strong>
-                        <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
-                            <button class="btn-purple" style="width:auto; padding: 6px 14px;" onclick="playVideo()" data-i18n="adm_play">▶️ PHÁT VIDEO</button>
-                            <button class="btn-red" style="width:auto; padding: 6px 14px;" onclick="closeVideo()" data-i18n="adm_close">❌ ĐÓNG VIDEO</button>
+                        <strong style="color:#ff9f43; display:block; margin-bottom: 10px;"><span data-i18n="adm_video">🎥 Đường dẫn Video (URL/File Cục bộ/Youtube):</span></strong>
+                        <div style="margin-bottom: 15px; font-size: 14px; color: #fff; background: rgba(0,0,0,0.4); padding: 10px; border-radius: 6px; border: 1px solid #576574;">
+                            <span>Trạng thái: </span>
+                            <strong id="adminVideoStatusText" style="color: #e74c3c;">Chưa có video</strong>
+                            <!-- We keep the hidden input to avoid breaking existing JS that reads from adminVideoUrlInput -->
+                            <input type="hidden" id="adminVideoUrlInput" oninput="updateCustomVideoUrl(this.value)">
                             <input type="file" id="videoUploadInput" accept="video/mp4,video/webm,video/ogg" style="display:none;" onchange="handleUploadVideoFile(event)">
-                            <button type="button" class="btn-green" onclick="document.getElementById('videoUploadInput').click()" style="width:auto; padding: 6px 12px; font-size: 12px; background: #10ac84; border: none; border-radius: 4px; color: #fff; cursor: pointer; font-weight: bold;">📤 Tải video mới (.mp4)</button>
-                            <button type="button" class="btn-secondary" onclick="promptCustomVideoUrl()" style="width:auto; padding: 6px 12px; font-size: 12px; background: #2f3542; border: 1px solid #576574; border-radius: 4px; color: #ffd700; cursor: pointer; font-weight: bold;">🔗 Đổi link Video</button>
+                        </div>
+                        <script>
+                            (function() {
+                                const vi = document.getElementById('adminVideoUrlInput');
+                                if (vi) {
+                                    const originalSet = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+                                    Object.defineProperty(vi, 'value', {
+                                        set(val) {
+                                            originalSet.call(this, val);
+                                            const st = document.getElementById('adminVideoStatusText');
+                                            if (st) {
+                                                if (!val || val.trim() === '') {
+                                                    st.textContent = 'Chưa có video';
+                                                    st.style.color = '#e74c3c';
+                                                } else if (val.includes('⏳') || val.includes('Đang')) {
+                                                    st.textContent = val;
+                                                    st.style.color = '#f39c12';
+                                                } else {
+                                                    st.textContent = 'Đã đính kèm video (' + val.split('/').pop() + ')';
+                                                    st.style.color = '#2ecc71';
+                                                }
+                                            }
+                                        },
+                                        get() {
+                                            return Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').get.call(this);
+                                        }
+                                    });
+                                }
+                            })();
+                        
+        // =============================================
+        // MATCH HISTORY EXPORT & STORAGE
+        // =============================================
+        function exportMatchHistory() {
+            if (!currentState) {
+                alert('Chưa có dữ liệu trận đấu!');
+                return;
+            }
+            const state = currentState;
+            const teamsSorted = [...(state.teams || [])].sort((a, b) => (b.score || 0) - (a.score || 0));
+            
+            const matchData = {
+                title: state.settings?.matchName || 'Trận Đấu Econova Show',
+                pin: state.roomPIN || currentRoomPin || 'DEFAULT',
+                exportedAt: new Date().toLocaleString('vi-VN'),
+                timestamp: Date.now(),
+                settings: state.settings || {},
+                standings: teamsSorted.map((t, idx) => ({
+                    rank: idx + 1,
+                    id: t.id,
+                    name: t.name,
+                    school: t.school || '',
+                    score: t.score
+                })),
+                scoreLog: state.scoreLog || [],
+                teamQuestionHistory: state.teamQuestionHistory || {},
+                playedQuestions: state.playedQuestions || {}
+            };
+
+            // 1. Lưu vào localStorage
+            try {
+                const historyKey = 'econova_history_' + matchData.pin;
+                localStorage.setItem(historyKey, JSON.stringify(matchData));
+                let allHistory = JSON.parse(localStorage.getItem('econova_all_matches') || '[]');
+                allHistory = allHistory.filter(m => m.pin !== matchData.pin);
+                allHistory.unshift({ pin: matchData.pin, title: matchData.title, time: matchData.exportedAt, topScore: teamsSorted[0]?.score || 0 });
+                if (allHistory.length > 50) allHistory.pop();
+                localStorage.setItem('econova_all_matches', JSON.stringify(allHistory));
+            } catch(e) {}
+
+            // 2. Gửi lưu file nếu trên Electron Desktop App
+            if (window.electronAPI && window.electronAPI.saveMatchHistory) {
+                window.electronAPI.saveMatchHistory(matchData).then(res => {
+                    if (res && res.success) {
+                        console.log('Saved match history to disk:', res.filePath);
+                    }
+                }).catch(() => {});
+            }
+
+            // 3. Tạo file JSON tải về
+            const jsonBlob = new Blob([JSON.stringify(matchData, null, 2)], { type: 'application/json' });
+            const jsonUrl = URL.createObjectURL(jsonBlob);
+            const a = document.createElement('a');
+            a.href = jsonUrl;
+            a.download = `Econova_BaoCao_TranDau_${matchData.pin}_${new Date().toISOString().slice(0,10)}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(jsonUrl);
+
+            alert('✅ Đã xuất và lưu trữ toàn bộ lịch sử trận đấu thành công!');
+        }
+
+    </script>
+                        <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+                            <button class="btn-purple" style="width:auto; padding: 8px 16px; font-size: 14px;" onclick="playVideo()" data-i18n="adm_play">▶️ PHÁT VIDEO</button>
+                            <button class="btn-red" style="width:auto; padding: 8px 16px; font-size: 14px;" onclick="closeVideo()" data-i18n="adm_close">❌ ĐÓNG VIDEO</button>
                         </div>
                     </div>
 
@@ -837,11 +964,19 @@
                     <label data-i18n="adm_sb_font_team">Font Tên Đội:</label>
                     <select id="settingFontTeamName" onchange="let s=document.getElementById('settingFontTeamNameGlobal'); if(s) s.value=this.value; applySettings()" style="font-size: 13px;">
                     </select>
+                    <div style="display: flex; gap: 10px; margin-top: 5px; font-size: 12px;">
+                        <label><input type="checkbox" id="settingFontTeamNameBold" onchange="applySettings()"> <b>In Đậm</b></label>
+                        <label><input type="checkbox" id="settingFontTeamNameItalic" onchange="applySettings()"> <i>In Nghiêng</i></label>
+                    </div>
                 </div>
                 <div style="flex: 1;">
                     <label data-i18n="adm_sb_font_score">Font Điểm Số:</label>
                     <select id="settingFontScore" onchange="let s=document.getElementById('settingFontScoreGlobal'); if(s) s.value=this.value; applySettings()" style="font-size: 13px;">
                     </select>
+                    <div style="display: flex; gap: 10px; margin-top: 5px; font-size: 12px;">
+                        <label><input type="checkbox" id="settingFontScoreBold" onchange="applySettings()"> <b>In Đậm</b></label>
+                        <label><input type="checkbox" id="settingFontScoreItalic" onchange="applySettings()"> <i>In Nghiêng</i></label>
+                    </div>
                 </div>
             </div>
 
@@ -1207,6 +1342,232 @@
         let questionBank = { 10: [], 20: [], 40: [] };
         let currentVideoUrl = "";
 
+        
+        async function autoResolveServerVideos(showToast = false) {
+            if (!questionBank) return false;
+            const isLocal = (url) => url && !url.startsWith('/videos/') && !url.startsWith('http') && !url.startsWith('/');
+            let needed = [];
+            ['10', '20', '40'].forEach(pts => {
+                if (questionBank[pts]) {
+                    questionBank[pts].forEach((q, idx) => {
+                        if (isLocal(q.vid)) {
+                            needed.push({ pts, idx, q, rawVid: q.vid });
+                        }
+                    });
+                }
+            });
+            if (needed.length === 0) return false;
+
+            try {
+                const res = await fetch('/api/videos/list');
+                const data = await res.json();
+                if (!data || !data.success || !Array.isArray(data.videos) || data.videos.length === 0) return false;
+                
+                const serverVideos = data.videos;
+                const cleanNormalize = (s) => (s || '').normalize('NFC').toLowerCase().trim();
+                const stripAccents = (str) => (str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd').replace(/[^a-z0-9]/g, '');
+
+                let resolvedCount = 0;
+                needed.forEach(item => {
+                    const baseName = item.rawVid.split(/[\\/]/).pop();
+                    if (!baseName) return;
+                    const cleanBase = cleanNormalize(baseName);
+                    const strippedBase = stripAccents(baseName);
+
+                    const matched = serverVideos.find(sv => {
+                        const svClean = cleanNormalize(sv);
+                        if (svClean === cleanBase) return true;
+                        if (stripAccents(sv) === strippedBase) return true;
+                        const svNoTs = svClean.replace(/_\d{10,}/, '');
+                        if (svNoTs === cleanBase || stripAccents(svNoTs) === strippedBase) return true;
+                        return false;
+                    });
+
+                    if (matched) {
+                        item.q.vid = '/videos/' + matched;
+                        resolvedCount++;
+                    }
+                });
+
+                if (resolvedCount > 0) {
+                    saveQuestionBankToLocalStorage(localStorage.getItem('econova_questionBankName'), localStorage.getItem('econova_activeBankSlot'));
+                    const activeSlot = localStorage.getItem('econova_activeBankSlot');
+                    if (activeSlot && activeSlot !== 'excel') {
+                        fetch('/api/questions/' + activeSlot, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-Admin-Pin': sessionStorage.getItem('adminAuth') || '',
+                                'x-room-pin': sessionStorage.getItem('currentRoomPin') || new URLSearchParams(window.location.search).get('pin') || ''
+                            },
+                            body: JSON.stringify({ name: localStorage.getItem('econova_questionBankName') || ('Đề ' + activeSlot), questions: questionBank })
+                        }).catch(e => console.warn(e));
+                    }
+                    if (showToast) {
+                        showAdminToast('🎬 Đã tự động kết nối ' + resolvedCount + ' video có sẵn trên Server!', 'success', 4000);
+                    }
+                    return true;
+                }
+            } catch(e) {
+                console.warn('Lỗi autoResolveServerVideos:', e);
+            }
+            return false;
+        }
+
+        function dismissLocalVideoAlert() {
+            sessionStorage.setItem('econova_dismiss_video_alert', 'true');
+            const alertBox = document.getElementById('localVideoSyncAlert');
+            if (alertBox) alertBox.style.display = 'none';
+            if (typeof showAdminToast === 'function') showAdminToast('Đã ẩn cảnh báo video cho phiên làm việc hiện tại.', 'info', 3000);
+        }
+
+        function clearMissingLocalVideoPaths() {
+            if (!questionBank) return;
+            const isLocal = (url) => url && !url.startsWith('/videos/') && !url.startsWith('http') && !url.startsWith('/');
+            let count = 0;
+            ['10', '20', '40'].forEach(pts => {
+                if (questionBank[pts]) {
+                    questionBank[pts].forEach(q => {
+                        if (isLocal(q.vid)) {
+                            q.vid = '';
+                            count++;
+                        }
+                    });
+                }
+            });
+            saveQuestionBankToLocalStorage(localStorage.getItem('econova_questionBankName'), localStorage.getItem('econova_activeBankSlot'));
+            const activeSlot = localStorage.getItem('econova_activeBankSlot');
+            if (activeSlot && activeSlot !== 'excel') {
+                fetch('/api/questions/' + activeSlot, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Admin-Pin': sessionStorage.getItem('adminAuth') || '',
+                        'x-room-pin': sessionStorage.getItem('currentRoomPin') || new URLSearchParams(window.location.search).get('pin') || ''
+                    },
+                    body: JSON.stringify({ name: localStorage.getItem('econova_questionBankName') || ('Đề ' + activeSlot), questions: questionBank })
+                }).catch(e => console.warn(e));
+            }
+            checkLocalVideosNeeded();
+            if (typeof showAdminToast === 'function') showAdminToast('Đã xoá ' + count + ' đường dẫn video local. Bộ câu hỏi sẽ chạy không kèm video.', 'success', 3500);
+        }
+
+        async function checkLocalVideosNeeded() {
+            if (!questionBank) return;
+            if (typeof autoResolveServerVideos === 'function') {
+                await autoResolveServerVideos(false);
+            }
+            let localCount = 0;
+            const isLocal = (url) => url && !url.startsWith('/videos/') && !url.startsWith('http') && !url.startsWith('/');
+            ['10', '20', '40'].forEach(pts => {
+                if (questionBank[pts]) {
+                    questionBank[pts].forEach(q => {
+                        if (isLocal(q.vid)) localCount++;
+                    });
+                }
+            });
+            const alertBox = document.getElementById('localVideoSyncAlert');
+            const countText = document.getElementById('localVideoCountText');
+            if (alertBox && countText) {
+                if (localCount > 0 && !sessionStorage.getItem('econova_dismiss_video_alert')) {
+                    countText.innerText = localCount;
+                    alertBox.style.display = 'block';
+                    if (typeof updateGrantedFoldersUI === 'function') updateGrantedFoldersUI();
+                    if (typeof autoSyncLocalVideosWithHandles === 'function') autoSyncLocalVideosWithHandles();
+                } else {
+                    alertBox.style.display = 'none';
+                }
+            }
+        }
+
+        async function updateGrantedFoldersUI() {
+            const container = document.getElementById('grantedFoldersList');
+            if (!container) return;
+            if (typeof getAllSavedDirectoryHandles !== 'function') return;
+            const handles = await getAllSavedDirectoryHandles();
+            if (handles.length > 0) {
+                const names = handles.map(h => `<b>${h.name}</b>`).join(', ');
+                container.innerHTML = `📂 <i>Thư mục đã cấp quyền:</i> ${names} (Tự động quét cả thư mục con)`;
+            } else {
+                container.innerHTML = '';
+            }
+        }
+
+        async function handleSyncLocalVideosFolder(event) {
+            const files = event.target.files;
+            if (!files || files.length === 0) return;
+            
+            const statusEl = document.getElementById('localVideoSyncStatus');
+            const isLocal = (url) => url && !url.startsWith('/videos/') && !url.startsWith('http') && !url.startsWith('/');
+            
+            // Collect all local path basenames we need
+            let neededNames = new Set();
+            ['10', '20', '40'].forEach(pts => {
+                if (questionBank[pts]) {
+                    questionBank[pts].forEach(q => {
+                        if (isLocal(q.vid)) {
+                            // Extract basename (e.g. from C:\Videos\cau1.mp4 -> cau1.mp4)
+                            let baseName = q.vid.split(/[\/\\]/).pop().toLowerCase();
+                            neededNames.add(baseName);
+                        }
+                    });
+                }
+            });
+            
+            if (neededNames.size === 0) return;
+            
+            let matchedFiles = [];
+            for (let i = 0; i < files.length; i++) {
+                if (neededNames.has(files[i].name.toLowerCase())) {
+                    matchedFiles.push(files[i]);
+                }
+            }
+            
+            if (matchedFiles.length === 0) {
+                if (statusEl) statusEl.innerHTML = `<span style="color:#ff4757">❌ Không tìm thấy video nào trong thư mục khớp với danh sách cần đồng bộ!</span>`;
+                return;
+            }
+            
+            if (statusEl) statusEl.innerHTML = `<span>⏳ Đang tải lên 0/${matchedFiles.length} video...</span>`;
+            let successCount = 0;
+            
+            for (let i = 0; i < matchedFiles.length; i++) {
+                const file = matchedFiles[i];
+                saveVideoToCache(file.name, file);
+                try {
+                    if (statusEl) statusEl.innerHTML = `<span>⏳ Đang tải lên ${i+1}/${matchedFiles.length}: ${file.name}...</span>`;
+                    const res = await fetch('/api/video/upload_raw?filename=' + encodeURIComponent(file.name), {
+                        method: 'POST',
+                        headers: { 'Content-Type': file.type || 'video/mp4' },
+                        body: file
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                        successCount++;
+                        saveVideoToCache(data.url.split('/').pop(), file);
+                        const baseName = file.name.toLowerCase();
+                        ['10', '20', '40'].forEach(pts => {
+                            if (questionBank[pts]) {
+                                questionBank[pts].forEach(q => {
+                                    if (isLocal(q.vid)) {
+                                        let qBaseName = q.vid.split(/[\/\\]/).pop().toLowerCase();
+                                        if (qBaseName === baseName) q.vid = data.url;
+                                    }
+                                });
+                            }
+                        });
+                    }
+                } catch (err) {
+                    console.error('Lỗi upload video:', file.name, err);
+                }
+            }
+            
+            if (statusEl) statusEl.innerHTML = `<span style="color:#10ac84">✅ Đã đồng bộ thành công ${successCount}/${matchedFiles.length} video!</span>`;
+            saveQuestionBankToLocalStorage(localStorage.getItem('econova_questionBankName'), localStorage.getItem('econova_activeBankSlot'));
+            checkLocalVideosNeeded();
+            event.target.value = '';
+        }
+
         function saveQuestionBankToLocalStorage(displayName, slotId) {
             try {
                 localStorage.setItem('econova_questionBank', JSON.stringify(questionBank));
@@ -1241,6 +1602,8 @@
                     if (slotId && slotId !== 'excel') {
                         socket.emit('setActiveBankSlot', slotId);
                     }
+                    
+                    checkLocalVideosNeeded();
                     
                     const savedSelected = localStorage.getItem('econova_adminSelectedQuestions');
                     if (savedSelected) {
@@ -1307,11 +1670,13 @@
                     validateQuestionsPerTeam();
                     socket.emit('setQuestionCount', { "10": questionBank[10].length, "20": questionBank[20].length, "40": questionBank[40].length });
                     saveQuestionBankToLocalStorage(file.name, 'excel');
+                    checkLocalVideosNeeded();
                 } catch (err) {
                     alert(t("adm_excel_err", currentGlobalLang) + err.message);
                 }
             };
             reader.readAsArrayBuffer(file);
+            document.getElementById('excelFile').value = '';
         }
 
         // QUESTION BANK SAVE/LOAD
@@ -1321,7 +1686,7 @@
             const total = questionBank[10].length + questionBank[20].length + questionBank[40].length;
             if (total === 0) { alert(t("adm_save_empty", currentGlobalLang)); return; }
 
-            fetch(`/api/questions/${slotId}`, {
+            fetch(`/api/questions/${slotId}`, { headers: { 'x-admin-pin': sessionStorage.getItem('adminAuth') || '', 'x-room-pin': sessionStorage.getItem('currentRoomPin') || new URLSearchParams(window.location.search).get('pin') || '' },
                 method: 'POST',
                 headers: { 
                     'Content-Type': 'application/json',
@@ -1339,7 +1704,7 @@
         }
 
         function loadFromSlot(slotId) {
-            fetch(`/api/questions/${slotId}`)
+            fetch(`/api/questions/${slotId}`, { headers: { 'x-admin-pin': sessionStorage.getItem('adminAuth') || '', 'x-room-pin': sessionStorage.getItem('currentRoomPin') || new URLSearchParams(window.location.search).get('pin') || '' } })
             .then(r => { if (!r.ok) throw new Error(t("adm_load_empty", currentGlobalLang)); return r.json(); })
             .then(data => {
                 questionBank = data.questions || { 10: [], 20: [], 40: [] };
@@ -1356,12 +1721,13 @@
                 socket.emit('setQuestionCount', { "10": questionBank[10] ? questionBank[10].length : 0, "20": questionBank[20] ? questionBank[20].length : 0, "40": questionBank[40] ? questionBank[40].length : 0 });
                 socket.emit('setActiveBankSlot', slotId);
                 saveQuestionBankToLocalStorage(displayName, slotId);
+                checkLocalVideosNeeded();
             })
             .catch(e => alert(t("adm_load_err", currentGlobalLang) + e.message));
         }
 
         function loadSlots() {
-            fetch('/api/questions')
+            fetch('/api/questions', { headers: { 'x-admin-pin': sessionStorage.getItem('adminAuth') || '', 'x-room-pin': sessionStorage.getItem('currentRoomPin') || new URLSearchParams(window.location.search).get('pin') || '' } })
             .then(r => r.json())
             .then(sets => {
                 const grid = document.getElementById('slotGrid');
@@ -1390,11 +1756,23 @@
         let adminSelectedQuestions = []; // Array of {points, idx}
         let adminMode3Points = []; // Array of points, length up to qPerTeam
 
+        
+        function getCleanSelectionMode(m) {
+            const raw = m !== undefined ? m : (currentState && currentState.settings && currentState.settings.questionSelectionMode);
+            if (!raw) return 1;
+            if (typeof raw === 'number') return raw;
+            if (typeof raw === 'string') {
+                const num = parseInt(raw.replace(/\D/g, ''), 10);
+                return isNaN(num) ? 1 : num;
+            }
+            return 1;
+        }
+
         function renderQuestionSelectionUI() {
             const container = document.getElementById('qSelectionContainer');
             if (!container) return;
             
-            const mode = (currentState && currentState.settings && currentState.settings.questionSelectionMode) || 1;
+            const mode = getCleanSelectionMode();
             const qPerTeam = (currentState && currentState.settings && currentState.settings.questionsPerTeam) || 3;
             
             let html = '';
@@ -1565,7 +1943,8 @@
         let mode1ClickTimeout = null;
         let isMode1Locked = false;
 
-        function toggleAdminGridSelection(pts, idx, mode) {
+        function toggleAdminGridSelection(pts, idx, rawMode) {
+            const mode = getCleanSelectionMode(rawMode);
             if (isMode1Locked) return;
             
             if (currentState && !currentState.isGridVisibleOnOverlay) {
@@ -1668,7 +2047,7 @@
 
         function syncPendingPackage(playSound = true) {
             if (!currentState || !currentState.settings) return;
-            const mode = currentState.settings.questionSelectionMode || 1;
+            const mode = getCleanSelectionMode();
             if (mode === 1) return;
             
             let packageData = [];
@@ -1695,7 +2074,7 @@
                 if (teamSelect) teamSelect.value = teamId;
             }
             
-            const mode = (currentState && currentState.settings) ? (parseInt(currentState.settings.questionSelectionMode, 10) || 1) : 1;
+            const mode = getCleanSelectionMode();
             const qPerTeam = (currentState && currentState.settings) ? (parseInt(currentState.settings.questionsPerTeam, 10) || 3) : 3;
             
             let packageData = [];
@@ -1870,7 +2249,7 @@
         function setQuestion() {
             try {
                 const teamId = parseInt(document.getElementById('mainTeam').value);
-                const mode = (currentState && currentState.settings && currentState.settings.questionSelectionMode) || 1;
+                const mode = getCleanSelectionMode();
                 if (mode !== 1) return; // Only mode 1
                 
                 if (adminSelectedQuestions.length === 0) {
@@ -1893,14 +2272,10 @@
                 socket.emit('setQuestion', { mainTeamId: teamId, points, text, answer, vid, idx });
                 
                 const vidSection = document.getElementById('adminVideoSection');
-                const vText = document.getElementById('adminVText');
-                if (vidSection && vText) {
-                    if (vid) {
-                        vidSection.style.display = 'block';
-                        vText.innerText = vid;
-                    } else {
-                        vidSection.style.display = 'none';
-                    }
+                const vInput = document.getElementById('adminVideoUrlInput');
+                if (vidSection) {
+                    vidSection.style.display = 'block';
+                    if (vInput) vInput.value = vid || '';
                 }
             } catch (err) {
                 alert(t("adm_err_q", currentGlobalLang) + err.message);
@@ -1929,13 +2304,37 @@
         function startCountdown(secs) { socket.emit('startCountdown', secs); }
         
         // ============================================================
-        // INDEXEDDB VIDEO CACHE (Persistent across Render Restarts)
+        // TOAST NOTIFICATIONS (Non-blocking UI Feedback)
+        // ============================================================
+        function showAdminToast(msg, type = 'info', duration = 4000) {
+            const container = document.getElementById('adminToastContainer');
+            if (!container) return;
+            const toast = document.createElement('div');
+            toast.className = `admin-toast ${type}`;
+            const iconMap = {
+                success: '✅',
+                warning: '⚠️',
+                error: '❌',
+                info: '💡'
+            };
+            toast.innerHTML = `<span style="font-size:18px;">${iconMap[type] || '💡'}</span> <span>${msg}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(100%)';
+                setTimeout(() => toast.remove(), 300);
+            }, duration);
+        }
+
+        // ============================================================
+        // INDEXEDDB VIDEO CACHE & MULTI-DIRECTORY RECURSIVE ACCESS
         // ============================================================
         const VIDEO_DB_NAME = 'EconovaVideoCache_v1';
         const VIDEO_STORE_NAME = 'videos';
+        window.activeVideoDirHandles = [];
 
         function openVideoDB() {
-            return new Promise((resolve, reject) => {
+            return new Promise((resolve) => {
                 if (!window.indexedDB) return resolve(null);
                 const req = indexedDB.open(VIDEO_DB_NAME, 1);
                 req.onupgradeneeded = (e) => {
@@ -1949,6 +2348,205 @@
             });
         }
 
+        async function saveVideoDirectoryHandle(dirHandle) {
+            try {
+                if (!dirHandle) return;
+                const db = await openVideoDB();
+                if (!db) return;
+                const tx = db.transaction(VIDEO_STORE_NAME, 'readwrite');
+                const store = tx.objectStore(VIDEO_STORE_NAME);
+                
+                const existingReq = store.get('saved_directory_handles_list');
+                existingReq.onsuccess = () => {
+                    let list = (existingReq.result && existingReq.result.handles) || [];
+                    list = list.filter(item => item.name !== dirHandle.name);
+                    list.push({ handle: dirHandle, name: dirHandle.name, addedAt: Date.now() });
+                    store.put({ key: 'saved_directory_handles_list', handles: list });
+                };
+            } catch(e) {
+                console.warn('Lỗi lưu directory handle:', e);
+            }
+        }
+
+        async function getAllSavedDirectoryHandles() {
+            if (window.activeVideoDirHandles && window.activeVideoDirHandles.length > 0) {
+                return window.activeVideoDirHandles;
+            }
+            try {
+                const db = await openVideoDB();
+                if (!db) return [];
+                const list = await new Promise((resolve) => {
+                    const tx = db.transaction(VIDEO_STORE_NAME, 'readonly');
+                    const store = tx.objectStore(VIDEO_STORE_NAME);
+                    const req = store.get('saved_directory_handles_list');
+                    req.onsuccess = () => {
+                        const raw = (req.result && req.result.handles) || [];
+                        resolve(raw.map(item => item.handle).filter(Boolean));
+                    };
+                    req.onerror = () => resolve([]);
+                });
+                
+                let verified = [];
+                for (const h of list) {
+                    try {
+                        const opts = { mode: 'read' };
+                        if ((await h.queryPermission(opts)) === 'granted') {
+                            verified.push(h);
+                        }
+                    } catch(err) {}
+                }
+                window.activeVideoDirHandles = verified;
+                return verified;
+            } catch(e) {
+                return [];
+            }
+        }
+
+        // Deep Recursive Directory Search (supports subfolders up to depth 5)
+        async function searchDirectoryRecursive(dirHandle, targetClean, maxDepth = 5) {
+            if (!dirHandle || !targetClean || maxDepth < 0) return null;
+            try {
+                const opts = { mode: 'read' };
+                if ((await dirHandle.queryPermission(opts)) !== 'granted') {
+                    const status = await dirHandle.requestPermission(opts);
+                    if (status !== 'granted') return null;
+                }
+
+                // 1. Direct getFileHandle match
+                try {
+                    const fh = await dirHandle.getFileHandle(targetClean);
+                    if (fh) return await fh.getFile();
+                } catch(e) {}
+
+                // 2. Iterate all entries in current directory
+                const subDirs = [];
+                for await (const entry of dirHandle.values()) {
+                    if (entry.kind === 'file') {
+                        const eClean = (entry.name || '').normalize('NFC').toLowerCase().trim();
+                        const tClean = (targetClean || '').normalize('NFC').toLowerCase().trim();
+                        const stripAcc = (s) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd').replace(/[^a-z0-9]/g, '');
+                        if (eClean === tClean || stripAcc(entry.name) === stripAcc(targetClean)) {
+                            return await entry.getFile();
+                        }
+                    } else if (entry.kind === 'directory') {
+                        subDirs.push(entry);
+                    }
+                }
+
+                // 3. Recurse into all subfolders
+                for (const subDir of subDirs) {
+                    const found = await searchDirectoryRecursive(subDir, targetClean, maxDepth - 1);
+                    if (found) return found;
+                }
+            } catch(e) {
+                console.warn('Lỗi quét thư mục:', dirHandle.name, e);
+            }
+            return null;
+        }
+
+        async function searchAllSavedDirectoryHandles(targetFileName) {
+            if (!targetFileName) return null;
+            const targetClean = targetFileName.toLowerCase().trim();
+            const handles = await getAllSavedDirectoryHandles();
+            for (const handle of handles) {
+                try {
+                    const file = await searchDirectoryRecursive(handle, targetClean);
+                    if (file) return file;
+                } catch(e) {}
+            }
+            return null;
+        }
+
+        async function grantVideoDirectoryPermission() {
+            if (window.showDirectoryPicker) {
+                try {
+                    const dirHandle = await window.showDirectoryPicker({ id: 'econova_video_dir_' + Date.now(), mode: 'read' });
+                    if (dirHandle) {
+                        if (!window.activeVideoDirHandles) window.activeVideoDirHandles = [];
+                        window.activeVideoDirHandles = window.activeVideoDirHandles.filter(h => h.name !== dirHandle.name);
+                        window.activeVideoDirHandles.push(dirHandle);
+                        await saveVideoDirectoryHandle(dirHandle);
+                        showAdminToast(`📁 Đã cấp quyền thư mục "${dirHandle.name}". Đang tự động quét & tải lên video...`, 'success', 4000);
+                        updateGrantedFoldersUI();
+                        autoSyncLocalVideosWithHandles();
+                        return;
+                    }
+                } catch(e) {
+                    if (e.name === 'AbortError') return;
+                    console.warn('showDirectoryPicker fallback:', e);
+                }
+            }
+            document.getElementById('localVideoFolderInput').click();
+        }
+
+        let isAutoSyncingVideos = false;
+        async function autoSyncLocalVideosWithHandles() {
+            if (isAutoSyncingVideos || !questionBank) return;
+            const isLocal = (url) => url && !url.startsWith('/videos/') && !url.startsWith('http') && !url.startsWith('/');
+            
+            let neededMap = new Map();
+            ['10', '20', '40'].forEach(pts => {
+                if (questionBank[pts]) {
+                    questionBank[pts].forEach((q, idx) => {
+                        if (isLocal(q.vid)) {
+                            let baseName = q.vid.split(/[\\/]/).pop();
+                            if (baseName) {
+                                let lower = baseName.toLowerCase();
+                                if (!neededMap.has(lower)) neededMap.set(lower, { baseName, items: [] });
+                                neededMap.get(lower).items.push({ pts, idx, q });
+                            }
+                        }
+                    });
+                }
+            });
+
+            if (neededMap.size === 0) return;
+
+            const handles = await getAllSavedDirectoryHandles();
+            if (handles.length === 0) return;
+
+            isAutoSyncingVideos = true;
+            const statusEl = document.getElementById('localVideoSyncStatus');
+            if (statusEl) statusEl.innerHTML = `<span>⏳ Đang tự động quét ${neededMap.size} video từ các thư mục đã cấp quyền...</span>`;
+
+            let successCount = 0;
+            for (const [lowerName, data] of neededMap) {
+                try {
+                    let file = await searchAllSavedDirectoryHandles(data.baseName);
+                    if (file) {
+                        await saveVideoToCache(file.name, file);
+                        const res = await fetch('/api/video/upload_raw?filename=' + encodeURIComponent(file.name), {
+                            method: 'POST',
+                            headers: { 'Content-Type': file.type || 'video/mp4' },
+                            body: file
+                        });
+                        const resData = await res.json();
+                        if (resData.success) {
+                            successCount++;
+                            await saveVideoToCache(resData.url.split('/').pop(), file);
+                            data.items.forEach(({ pts, idx }) => {
+                                if (questionBank[pts] && questionBank[pts][idx]) {
+                                    questionBank[pts][idx].vid = resData.url;
+                                }
+                            });
+                        }
+                    }
+                } catch(err) {
+                    console.warn('Lỗi tự động đồng bộ video ngầm:', data.baseName, err);
+                }
+            }
+
+            isAutoSyncingVideos = false;
+
+            if (successCount > 0) {
+                saveQuestionBankToLocalStorage(localStorage.getItem('econova_questionBankName'), localStorage.getItem('econova_activeBankSlot'));
+                showAdminToast(`🎬 Đã tự động nạp & sẵn sàng ${successCount}/${neededMap.size} video!`, 'success', 4000);
+                checkLocalVideosNeeded();
+            } else if (statusEl) {
+                statusEl.innerHTML = `<span style="color:#feca57">⚠️ Đã quét các thư mục đã cấp quyền nhưng chưa tìm thấy các video còn lại. Bạn có thể bấm "Cấp quyền / Thêm thư mục video" để chọn thêm.</span>`;
+            }
+        }
+
         async function saveVideoToCache(keyName, fileBlob) {
             try {
                 if (!keyName || !fileBlob) return;
@@ -1959,20 +2557,15 @@
                 
                 const cleanKey = keyName.toLowerCase().replace(/[^a-z0-9]/g, '');
                 const rawName = keyName.split('/').pop().split('\\').pop();
-                const prefixMatch = rawName.split('_')[0].toLowerCase().replace(/[^a-z0-9]/g, '');
                 
                 const record = {
                     key: cleanKey,
                     rawKey: keyName,
                     baseName: rawName,
-                    prefix: prefixMatch,
                     blob: fileBlob,
                     savedAt: Date.now()
                 };
                 store.put(record);
-                if (prefixMatch && prefixMatch.length >= 2) {
-                    store.put({ ...record, key: 'prefix_' + prefixMatch });
-                }
             } catch(e) {
                 console.warn('Lỗi lưu cache video:', e);
             }
@@ -1988,34 +2581,12 @@
                 
                 const rawName = keyName.split('/').pop().split('\\').pop().split('?')[0];
                 const cleanKey = rawName.toLowerCase().replace(/[^a-z0-9]/g, '');
-                const prefixMatch = rawName.split('_')[0].toLowerCase().replace(/[^a-z0-9]/g, '');
 
                 return new Promise((resolve) => {
                     const req = store.get(cleanKey);
                     req.onsuccess = () => {
                         if (req.result && req.result.blob) return resolve(req.result.blob);
-                        
-                        if (prefixMatch && prefixMatch.length >= 2) {
-                            const pReq = store.get('prefix_' + prefixMatch);
-                            pReq.onsuccess = () => {
-                                if (pReq.result && pReq.result.blob) return resolve(pReq.result.blob);
-                                
-                                const allReq = store.getAll();
-                                allReq.onsuccess = () => {
-                                    const all = allReq.result || [];
-                                    const found = all.find(item => 
-                                        (item.rawKey && item.rawKey.includes(rawName)) ||
-                                        (item.baseName && item.baseName.includes(prefixMatch)) ||
-                                        (item.key && item.key.includes(cleanKey))
-                                    );
-                                    resolve(found ? found.blob : null);
-                                };
-                                allReq.onerror = () => resolve(null);
-                            };
-                            pReq.onerror = () => resolve(null);
-                        } else {
-                            resolve(null);
-                        }
+                        resolve(null);
                     };
                     req.onerror = () => resolve(null);
                 });
@@ -2032,65 +2603,68 @@
             }
             
             const isCloudWeb = window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1';
-            const isLocalDiskPath = (/^[a-zA-Z]:[\\\/]/.test(url) || url.includes('\\')) && !url.startsWith('/videos/');
+            const vInput = document.getElementById('adminVideoUrlInput');
+            const isLocal = (u) => u && !u.startsWith('/videos/') && !u.startsWith('http') && !u.startsWith('/');
             
-            if (isCloudWeb) {
-                if (isLocalDiskPath) {
-                    const baseName = url.split(/[\\\/]/).pop();
-                    const cachedBlob = await getVideoFromCache(baseName);
-                    if (cachedBlob) {
-                        const vText = document.getElementById('adminVText');
-                        if (vText) vText.innerText = `⏳ Đang tự động khôi phục video ${baseName} lên máy chủ...`;
-                        try {
+            if (isCloudWeb && (url.startsWith('/videos/') || isLocal(url))) {
+                const isLocalUrl = isLocal(url);
+                try {
+                    let checkOk = false;
+                    if (!isLocalUrl) {
+                        const check = await fetch(url, { method: 'HEAD' });
+                        checkOk = check.ok;
+                    }
+                    if (!checkOk) {
+                        const baseName = url.split(/[\\/]/).pop().split('?')[0];
+                        
+                        // 1. Check IndexedDB Cache first
+                        let videoBlob = await getVideoFromCache(baseName);
+                        
+                        // 2. If not in cache, search all saved directory handles recursively
+                        if (!videoBlob) {
+                            if (vInput) vInput.value = `⏳ Đang quét tìm "${baseName}" trong các thư mục đã cấp quyền...`;
+                            const foundFile = await searchAllSavedDirectoryHandles(baseName);
+                            if (foundFile) {
+                                videoBlob = foundFile;
+                                await saveVideoToCache(baseName, foundFile);
+                            }
+                        }
+
+                        // 3. If found from cache or directories, upload & play seamlessly
+                        if (videoBlob) {
+                            if (vInput) vInput.value = `⏳ Đang tự động ${isLocalUrl ? 'tải lên' : 'khôi phục'} video ${baseName}...`;
                             const res = await fetch('/api/video/upload_raw?filename=' + encodeURIComponent(baseName), {
                                 method: 'POST',
-                                headers: { 'Content-Type': cachedBlob.type || 'video/mp4' },
-                                body: cachedBlob
+                                headers: { 'Content-Type': videoBlob.type || 'video/mp4' },
+                                body: videoBlob
                             });
                             const data = await res.json();
                             if (data.success) {
                                 currentVideoUrl = data.url;
-                                if (vText) vText.innerText = data.url;
+                                if (vInput) vInput.value = data.url;
+                                saveVideoToCache(data.url.split('/').pop(), videoBlob);
                                 socket.emit('updateCurrentQuestionVideo', { vid: data.url });
                                 socket.emit('playVideo', data.url);
+                                showAdminToast(`🎬 Đang phát video: ${baseName}`, 'success', 3000);
                                 return;
                             }
-                        } catch(e) {}
-                    }
-                    document.getElementById('videoUploadInput').click();
-                    return;
-                }
-
-                // If URL is /videos/... check if it still exists or if Render restarted
-                if (url.startsWith('/videos/')) {
-                    try {
-                        const check = await fetch(url, { method: 'HEAD' });
-                        if (!check.ok) {
-                            const baseName = url.split('/').pop().split('?')[0];
-                            const cachedBlob = await getVideoFromCache(baseName);
-                            if (cachedBlob) {
-                                const vText = document.getElementById('adminVText');
-                                if (vText) vText.innerText = `⏳ Đang tự động khôi phục video ${baseName} sau khởi động lại...`;
-                                const res = await fetch('/api/video/upload_raw?filename=' + encodeURIComponent(baseName), {
-                                    method: 'POST',
-                                    headers: { 'Content-Type': cachedBlob.type || 'video/mp4' },
-                                    body: cachedBlob
-                                });
-                                const data = await res.json();
-                                if (data.success) {
-                                    currentVideoUrl = data.url;
-                                    if (vText) vText.innerText = data.url;
-                                    socket.emit('updateCurrentQuestionVideo', { vid: data.url });
-                                    socket.emit('playVideo', data.url);
-                                    return;
-                                }
-                            }
-                            const vText = document.getElementById('adminVText');
-                            if (vText) vText.innerText = url;
-                            document.getElementById('videoUploadInput').click();
-                            return;
                         }
-                    } catch(e) {}
+
+                        // 4. Fallback: Copy path to clipboard, show non-blocking Toast, and open file picker
+                        if (vInput) vInput.value = url;
+                        if (isLocalUrl) {
+                            try {
+                                await navigator.clipboard.writeText(url);
+                                showAdminToast(`📋 Đã copy đường dẫn. Hãy chọn file "${baseName}" (hoặc bấm "Cấp quyền thư mục" để tự động)`, 'info', 5000);
+                            } catch(err) {
+                                showAdminToast(`📁 Vui lòng chọn file video "${baseName}"`, 'warning', 4000);
+                            }
+                        }
+                        document.getElementById('videoUploadInput').click();
+                        return;
+                    }
+                } catch(e) {
+                    console.warn('Lỗi xử lý phát video:', e);
                 }
             }
             
@@ -2105,8 +2679,8 @@
             
             saveVideoToCache(file.name, file);
             
-            const vText = document.getElementById('adminVText');
-            if (vText) vText.innerText = `⏳ Đang tải lên video ${file.name} (${(file.size / (1024*1024)).toFixed(1)}MB)...`;
+            const vInput = document.getElementById('adminVideoUrlInput');
+            if (vInput) vInput.value = `⏳ Đang tải lên video ${file.name} (${(file.size / (1024*1024)).toFixed(1)}MB)...`;
             
             const xhr = new XMLHttpRequest();
             xhr.open('POST', '/api/video/upload_raw?filename=' + encodeURIComponent(file.name), true);
@@ -2115,7 +2689,7 @@
             xhr.upload.onprogress = function(e) {
                 if (e.lengthComputable) {
                     const pct = Math.round((e.loaded / e.total) * 100);
-                    if (vText) vText.innerText = `⏳ Đang tải lên: ${pct}% (${file.name})`;
+                    if (vInput) vInput.value = `⏳ Đang tải lên: ${pct}% (${file.name})`;
                 }
             };
             
@@ -2125,7 +2699,7 @@
                         const data = JSON.parse(xhr.responseText);
                         if (data.success) {
                             currentVideoUrl = data.url;
-                            if (vText) vText.innerText = data.url;
+                            if (vInput) vInput.value = data.url;
                             saveVideoToCache(data.url.split('/').pop(), file);
                             socket.emit('updateCurrentQuestionVideo', { vid: data.url });
                             socket.emit('playVideo', data.url);
@@ -2174,16 +2748,25 @@
                         saveVideoToCache(data.url.split('/').pop(), file);
                         // Map to question bank
                         const baseName = file.name.toLowerCase();
-                        if (window.questionBank) {
+                        if (typeof questionBank !== 'undefined' && questionBank) {
+                            const cleanBase = (file.name || '').normalize('NFC').toLowerCase().trim();
+                            const stripAcc = (str) => (str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd').replace(/[^a-z0-9]/g, '');
+                            const strippedBase = stripAcc(file.name);
                             ['10', '20', '40'].forEach(pts => {
-                                if (Array.isArray(window.questionBank[pts])) {
-                                    window.questionBank[pts].forEach(q => {
-                                        if (q && q.vid && (q.vid.toLowerCase().includes(baseName) || baseName.includes(q.vid.toLowerCase()))) {
-                                            q.vid = data.url;
+                                if (Array.isArray(questionBank[pts])) {
+                                    questionBank[pts].forEach(q => {
+                                        if (q && q.vid) {
+                                            const qBase = q.vid.split(/[\\/]/).pop();
+                                            const qClean = qBase.normalize('NFC').toLowerCase().trim();
+                                            const qStripped = stripAcc(qBase);
+                                            if (qClean === cleanBase || qStripped === strippedBase || qClean.includes(cleanBase) || cleanBase.includes(qClean)) {
+                                                q.vid = data.url;
+                                            }
                                         }
                                     });
                                 }
                             });
+                        });
                         }
                     }
                 } catch(err) {
@@ -2191,19 +2774,29 @@
                 }
             }
             
+            // Auto-save questionBank after batch upload
+            saveQuestionBankToLocalStorage(localStorage.getItem('econova_questionBankName'), localStorage.getItem('econova_activeBankSlot'));
+            const activeSlot = localStorage.getItem('econova_activeBankSlot');
+            if (activeSlot && activeSlot !== 'excel') {
+                fetch('/api/questions/' + activeSlot, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Admin-Pin': sessionStorage.getItem('adminAuth') || '',
+                        'x-room-pin': sessionStorage.getItem('currentRoomPin') || new URLSearchParams(window.location.search).get('pin') || ''
+                    },
+                    body: JSON.stringify({ name: localStorage.getItem('econova_questionBankName') || ('Đề ' + activeSlot), questions: questionBank })
+                }).catch(e => console.warn(e));
+            }
+            if (typeof checkLocalVideosNeeded === 'function') checkLocalVideosNeeded();
             if (statusEl) statusEl.innerHTML = `<span style="color:#10ac84">✅ Đã tải lên ${successCount}/${total} video thành công vào server!</span>`;
             alert(`✅ Đã tải lên ${successCount}/${total} video thành công! Các câu hỏi khớp tên video đã được tự động liên kết.`);
             event.target.value = '';
         }
 
-        function promptCustomVideoUrl() {
-            const url = prompt('Nhập link video (URL web, YouTube, Google Drive, hoặc file mp4):', currentVideoUrl || '');
-            if (url !== null && url.trim()) {
-                currentVideoUrl = url.trim();
-                const vText = document.getElementById('adminVText');
-                if (vText) vText.innerText = currentVideoUrl;
-                socket.emit('updateCurrentQuestionVideo', { vid: currentVideoUrl });
-            }
+        function updateCustomVideoUrl(url) {
+            currentVideoUrl = (url || '').trim();
+            socket.emit('updateCurrentQuestionVideo', { vid: currentVideoUrl });
         }
         
         
@@ -2774,6 +3367,11 @@
             let globalFontEnabled = document.getElementById('settingGlobalFontEnabled')?.checked || false;
             let fontTeamName = document.getElementById('settingFontTeamName')?.value || 'Be Vietnam Pro';
             let fontScore = document.getElementById('settingFontScore')?.value || 'Montserrat';
+            let fontTeamNameBold = document.getElementById('settingFontTeamNameBold')?.checked || false;
+            let fontTeamNameItalic = document.getElementById('settingFontTeamNameItalic')?.checked || false;
+            let fontScoreBold = document.getElementById('settingFontScoreBold')?.checked || false;
+            let fontScoreItalic = document.getElementById('settingFontScoreItalic')?.checked || false;
+            
             let scoreboardY = parseInt(document.getElementById('settingScoreboardY')?.value || 50);
             let scoreboardTitle = (document.getElementById('settingScoreboardTitle')?.value || '').trim();
             let questionsPerTeam = parseInt(document.getElementById('settingQuestionsPerTeam')?.value || 3);
@@ -2782,7 +3380,7 @@
             let disableBuzzerTimerBar = document.getElementById('settingDisableBuzzerTimerBar')?.checked || false;
 
             localStorage.setItem('econova_lang', language);
-            socket.emit('updateSettings', { theme, language, brightness, scale, antiCheat, fontTeamName, fontScore, scoreboardY, scoreboardTitle, globalFontEnabled, fontGlobal, fontGeneral, fontQuestion, questionsPerTeam, turnOrderRule, buzzerDelayMs, disableBuzzerTimerBar });
+            socket.emit('updateSettings', { theme, language, brightness, scale, antiCheat, fontTeamName, fontScore, fontTeamNameBold, fontTeamNameItalic, fontScoreBold, fontScoreItalic, scoreboardY, scoreboardTitle, globalFontEnabled, fontGlobal, fontGeneral, fontQuestion, questionsPerTeam, turnOrderRule, buzzerDelayMs, disableBuzzerTimerBar });
         }
 
         function updateMaxQuestions() {
@@ -2888,11 +3486,11 @@
             if (state.settings) {
                 let s = state.settings;
                 let globalEnabled = s.globalFontEnabled || false;
-                let fGlobal = s.fontGlobal || 'SF Pro Display Bold';
-                let fGeneral = s.fontGeneral || 'SF Pro Display Bold';
-                let fQuestion = s.fontQuestion || 'SF Pro Display Bold';
-                let fTeam = s.fontTeamName || 'SF Pro Display Bold';
-                let fScore = s.fontScore || 'Orbitron';
+                let fGlobal = s.fontGlobal || 'Be Vietnam Pro';
+                let fGeneral = s.fontGeneral || 'Be Vietnam Pro';
+                let fQuestion = s.fontQuestion || 'Be Vietnam Pro';
+                let fTeam = s.fontTeamName || 'Be Vietnam Pro';
+                let fScore = s.fontScore || 'Montserrat';
                 
                 let styleEl = document.getElementById('dynamic-font-styles-global');
                 if (!styleEl) {
@@ -2903,29 +3501,46 @@
                 
                 let rules = '';
                 if (globalEnabled) {
-                    rules += '@font-face { font-family: \'CustomFontGlobal\'; src: url(\'/font/' + encodeURIComponent(fGlobal) + '\') format(\'truetype\'); }\n';
+                    rules += '@font-face { font-family: \'CustomFontGlobal\'; src: url(\'/font/' + encodeURIComponent(fGlobal) + '\'); }\n';
                     rules += ':root { ' +
-                        '--font-general: \'CustomFontGlobal\', \'SF Pro Display Bold\', \'Segoe UI\', sans-serif;' +
-                        '--font-team-name: \'CustomFontGlobal\', \'SF Pro Display Bold\', \'Segoe UI\', sans-serif;' +
-                        '--font-score: \'CustomFontGlobal\', \'Orbitron\', sans-serif;' +
-                        '--font-question: \'CustomFontGlobal\', \'SF Pro Display Bold\', \'Segoe UI\', sans-serif;' +
+                        '--font-general: \'CustomFontGlobal\', \'' + fGlobal + '\', \'Be Vietnam Pro\', \'Montserrat\', \'Segoe UI\', -apple-system, BlinkMacSystemFont, sans-serif;' +
+                        '--font-team-name: \'CustomFontGlobal\', \'' + fGlobal + '\', \'Be Vietnam Pro\', \'Montserrat\', \'Segoe UI\', -apple-system, BlinkMacSystemFont, sans-serif;' +
+                        '--font-score: \'CustomFontGlobal\', \'' + fGlobal + '\', \'Montserrat\', \'Be Vietnam Pro\', \'Segoe UI\', sans-serif;' +
+                        '--font-question: \'CustomFontGlobal\', \'' + fGlobal + '\', \'Be Vietnam Pro\', \'Montserrat\', \'Segoe UI\', -apple-system, BlinkMacSystemFont, sans-serif;' +
                     '}';
                 } else {
-                    rules += '@font-face { font-family: \'CustomFontGeneral\'; src: url(\'/font/' + encodeURIComponent(fGeneral) + '\') format(\'truetype\'); }\n';
-                    rules += '@font-face { font-family: \'CustomFontQuestion\'; src: url(\'/font/' + encodeURIComponent(fQuestion) + '\') format(\'truetype\'); }\n';
-                    rules += '@font-face { font-family: \'CustomFontTeamName\'; src: url(\'/font/' + encodeURIComponent(fTeam) + '\') format(\'truetype\'); }\n';
-                    rules += '@font-face { font-family: \'CustomFontScore\'; src: url(\'/font/' + encodeURIComponent(fScore) + '\') format(\'truetype\'); }\n';
+                    rules += '@font-face { font-family: \'CustomFontGeneral\'; src: url(\'/font/' + encodeURIComponent(fGeneral) + '\'); }\n';
+                    rules += '@font-face { font-family: \'CustomFontQuestion\'; src: url(\'/font/' + encodeURIComponent(fQuestion) + '\'); }\n';
+                    rules += '@font-face { font-family: \'CustomFontTeamName\'; src: url(\'/font/' + encodeURIComponent(fTeam) + '\'); }\n';
+                    rules += '@font-face { font-family: \'CustomFontScore\'; src: url(\'/font/' + encodeURIComponent(fScore) + '\'); }\n';
                     
                     rules += ':root { ' +
-                        '--font-general: \'CustomFontGeneral\', \'SF Pro Display Bold\', \'Segoe UI\', sans-serif;' +
-                        '--font-team-name: \'CustomFontTeamName\', \'SF Pro Display Bold\', \'Segoe UI\', sans-serif;' +
-                        '--font-score: \'CustomFontScore\', \'Orbitron\', sans-serif;' +
-                        '--font-question: \'CustomFontQuestion\', \'SF Pro Display Bold\', \'Segoe UI\', sans-serif;' +
+                        '--font-general: \'CustomFontGeneral\', \'' + fGeneral + '\', \'Be Vietnam Pro\', \'Montserrat\', \'Segoe UI\', -apple-system, BlinkMacSystemFont, sans-serif;' +
+                        '--font-team-name: \'CustomFontTeamName\', \'' + fTeam + '\', \'Be Vietnam Pro\', \'Montserrat\', \'Segoe UI\', -apple-system, BlinkMacSystemFont, sans-serif;' +
+                        '--font-score: \'CustomFontScore\', \'' + fScore + '\', \'Montserrat\', \'Be Vietnam Pro\', \'Segoe UI\', sans-serif;' +
+                        '--font-question: \'CustomFontQuestion\', \'' + fQuestion + '\', \'Be Vietnam Pro\', \'Montserrat\', \'Segoe UI\', -apple-system, BlinkMacSystemFont, sans-serif;' +
                     '}';
                 }
                 
                 if (styleEl.innerHTML !== rules) {
                     styleEl.innerHTML = rules;
+                    let loadGF = (fName) => {
+                        if (!fName) return;
+                        let sName = fName.replace(/['"]/g, '').trim();
+                        let lId = 'gf-' + sName.replace(/\s+/g, '-').toLowerCase();
+                        if (!document.getElementById(lId)) {
+                            let l = document.createElement('link'); l.id = lId; l.rel = 'stylesheet';
+                            l.href = 'https://fonts.googleapis.com/css2?family=' + sName.replace(/\s+/g, '+') + ':ital,wght@0,400;0,700;0,900;1,400;1,700;1,900&display=swap';
+                            document.head.appendChild(l);
+                        }
+                    };
+                    if (typeof globalEnabled !== 'undefined' && globalEnabled) { loadGF(typeof fGlobal !== 'undefined' ? fGlobal : null); }
+                    else {
+                        if (typeof fGeneral !== 'undefined') loadGF(fGeneral);
+                        if (typeof fQuestion !== 'undefined') loadGF(fQuestion);
+                        if (typeof fTeam !== 'undefined') loadGF(fTeam);
+                        if (typeof fScore !== 'undefined') loadGF(fScore);
+                    }
                 }
             }
             // ===============================================
@@ -2959,7 +3574,7 @@
             
             let btnCloseQ = document.getElementById('btnCloseQuestionBtn');
             if (btnCloseQ) {
-                let mode = state.settings && state.settings.questionSelectionMode ? state.settings.questionSelectionMode : 1;
+                let mode = getCleanSelectionMode(state.settings && state.settings.questionSelectionMode);
                 if (mode == 2 || mode == 3) {
                     btnCloseQ.style.display = 'none';
                 } else {
@@ -2989,6 +3604,19 @@
             if (inputQuestionsPerTeam && state.settings && state.settings.questionsPerTeam) {
                 inputQuestionsPerTeam.value = state.settings.questionsPerTeam;
             }
+            
+            // Sync new Font settings
+            if (state.settings) {
+                let cb1 = document.getElementById('settingFontTeamNameBold');
+                if (cb1) cb1.checked = !!state.settings.fontTeamNameBold;
+                let cb2 = document.getElementById('settingFontTeamNameItalic');
+                if (cb2) cb2.checked = !!state.settings.fontTeamNameItalic;
+                let cb3 = document.getElementById('settingFontScoreBold');
+                if (cb3) cb3.checked = !!state.settings.fontScoreBold;
+                let cb4 = document.getElementById('settingFontScoreItalic');
+                if (cb4) cb4.checked = !!state.settings.fontScoreItalic;
+            }
+            
             let selectTurnOrderRule = document.getElementById('settingTurnOrderRule');
             if (selectTurnOrderRule && state.settings && state.settings.turnOrderRule) {
                 selectTurnOrderRule.value = state.settings.turnOrderRule;
@@ -2997,7 +3625,7 @@
             
             let selectQuestionSelectionMode = document.getElementById('settingQuestionSelectionMode');
             if (selectQuestionSelectionMode && state.settings && state.settings.questionSelectionMode) {
-                selectQuestionSelectionMode.value = state.settings.questionSelectionMode;
+                selectQuestionSelectionMode.value = getCleanSelectionMode(state.settings.questionSelectionMode);
             }
             let inputMode2Rows = document.getElementById('settingMode2Rows');
             if (inputMode2Rows && state.settings && state.settings.mode2Rows !== undefined) {
@@ -3009,7 +3637,7 @@
             }
             let mode2SettingsRow = document.getElementById('mode2SettingsRow');
             if (mode2SettingsRow) {
-                let currentMode = (state.settings && state.settings.questionSelectionMode) || 1;
+                let currentMode = getCleanSelectionMode(state.settings && state.settings.questionSelectionMode);
                 mode2SettingsRow.style.display = currentMode === 2 ? 'flex' : 'none';
             }
             if (typeof renderQuestionSelectionUI === 'function') renderQuestionSelectionUI();
@@ -3075,8 +3703,6 @@
                         <div><label>${window.t('adm_team', currentGlobalLang)} ${team.id}</label>
                             <input type="text" id="teamName${team.id}" placeholder="${window.t('adm_placeholder_tname', currentGlobalLang).replace('{id}', team.id)}" value="${team.name}" oninput="saveTeamNames()">
                             <input type="text" id="teamSchool${team.id}" placeholder="${window.t('adm_placeholder_tschool', currentGlobalLang).replace('{id}', team.id)}" value="${team.school || ''}" oninput="saveTeamNames()">
-                            <label style="font-size: 12px; color: #a4b0be; margin-top: 5px;">${window.t('adm_label_tavatar', currentGlobalLang).replace('{id}', team.id)}</label>
-                            <input type="file" id="teamAvatar${team.id}" accept="image/png, image/jpeg" style="font-size: 12px;" onchange="uploadTeamAvatar(event, ${team.id})">
                         </div>
                     `;
                 });
@@ -3102,6 +3728,8 @@
                             <input type="range" id="teamOverlap${team.id}" min="10" max="50" value="${team.avatarOverlap || 10}" style="width:100%" oninput="document.getElementById('lblTeamOverlap${team.id}').innerText=this.value" onchange="saveTeamAvatarSettings(${team.id})">
                             <label style="color:#0abde3;">${window.t("adm_ts_offsetx", currentGlobalLang)}<span id="lblTeamOffsetX${team.id}">${team.avatarOffsetX || 0}</span>%):</label>
                             <input type="range" id="teamOffsetX${team.id}" min="-100" max="100" value="${team.avatarOffsetX || 0}" style="width:100%" oninput="document.getElementById('lblTeamOffsetX${team.id}').innerText=this.value" onchange="saveTeamAvatarSettings(${team.id})">
+                            <label style="color:#ff9f43; display:block; margin-top:10px; font-weight:bold;">📷 Đổi ảnh đại diện:</label>
+                            <input type="file" accept="image/png, image/jpeg" style="font-size: 11px; margin-top: 3px; color: #a4b0be; width: 100%;" onchange="uploadTeamAvatar(event, ${team.id})">
                         </div>
                     `;
                 });
@@ -3197,7 +3825,7 @@
             document.getElementById('adminQText').innerText = q.text || t("adm_empty", language);
             document.getElementById('adminAText').innerText = q.answer || t("adm_empty", language);
 
-            let qMode = state.settings?.questionSelectionMode || 1;
+            let qMode = getCleanSelectionMode(state.settings?.questionSelectionMode);
             let qMetaText = '';
             if (q.points) {
                 if (qMode === 2) {
@@ -3214,16 +3842,11 @@
             
             // Restore Video UI
             const vidSection = document.getElementById('adminVideoSection');
-            const vText = document.getElementById('adminVText');
-            if (vidSection && vText) {
-                if (q.vid) {
-                    currentVideoUrl = q.vid;
-                    vidSection.style.display = 'block';
-                    vText.innerText = q.vid;
-                } else {
-                    currentVideoUrl = "";
-                    vidSection.style.display = 'none';
-                }
+            const vInput = document.getElementById('adminVideoUrlInput');
+            if (vidSection) {
+                currentVideoUrl = q.vid || "";
+                vidSection.style.display = 'block';
+                if (vInput) vInput.value = currentVideoUrl;
             }
             
             // 4. Status UI
@@ -3569,6 +4192,17 @@
 
             let containerHtml = `<div class="mini-preview-container" style="position:absolute; top:0; left:0; width:1920px; height:1080px; transform-origin: top left; transform: scale(${scale}); pointer-events:none;">`;
 
+            let fontTeamNameBold = state.settings && state.settings.fontTeamNameBold ? 'bold' : 'normal';
+            let fontTeamNameItalic = state.settings && state.settings.fontTeamNameItalic ? 'italic' : 'normal';
+            let fontScoreBold = state.settings && state.settings.fontScoreBold ? 'bold' : 'normal';
+            let fontScoreItalic = state.settings && state.settings.fontScoreItalic ? 'italic' : 'normal';
+
+            let titleHtml = title 
+                ? `<div style="position:absolute; top: 10%; width: 100%; text-align: center; z-index: 10;">
+                       <span style="font-family:'CustomTeamFont', '${fontTeamName}',sans-serif;font-size:75px;font-weight:${fontTeamNameBold};font-style:${fontTeamNameItalic};color:#fff;text-shadow:0 4px 15px rgba(0,0,0,0.8),0 2px 5px rgba(0,0,0,0.5);letter-spacing:4px;text-transform:uppercase;">${title}</span>
+                   </div>`
+                : '';
+
             let teamHtml = state.teams.map(team => {
                 let avatarUrl = `/Themes/Avatars/${team.id}.png`;
                 if (state.avatarTimestamps && state.avatarTimestamps[team.id]) avatarUrl += `?t=${state.avatarTimestamps[team.id]}`;
@@ -3583,20 +4217,14 @@
                             <!-- Khối chứa Tên + Điểm -->
                             <div style="width: ${Math.min(tSize, 100)}%; margin-top: -${tOverlap}%; z-index: 2; display: flex; flex-direction: column; border: 3px solid rgba(255, 255, 255, 0.9); border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); overflow: hidden;">
                                 <div style="background: linear-gradient(180deg, #d2e4f6, #9bc2ea); padding: 8px 10px; text-align: center; border-bottom: 2px solid rgba(255,255,255,0.5); overflow: hidden; display: flex; justify-content: center;">
-                                    <div style="font-family: 'CustomTeamFont', '${fontTeamName}', sans-serif; font-size: 26px; font-weight: normal; color: #012a5e; margin: 0; text-transform: uppercase; white-space: nowrap;">${team.name}</div>
+                                    <div style="font-family: 'CustomTeamFont', '${fontTeamName}', '${fontTeamName.replace(/\s+/g, '')}', sans-serif; font-size: 26px; font-weight: ${fontTeamNameBold}; font-style: ${fontTeamNameItalic}; color: #012a5e; margin: 0; text-transform: uppercase; white-space: nowrap;">${team.name}</div>
                                 </div>
                                 <div style="background: linear-gradient(180deg, #1059a4, #083466); padding: 12px 10px; text-align: center;">
-                                    <div style="font-family: 'CustomScoreFont', '${fontScore}', sans-serif; font-size: 50px; font-weight: normal; color: #ffffff; margin: 0; line-height: 1;">${team.score}</div>
+                                    <div style="font-family: 'CustomScoreFont', '${fontScore}', '${fontScore.replace(/\s+/g, '')}', sans-serif; font-size: 50px; font-weight: ${fontScoreBold}; font-style: ${fontScoreItalic}; color: #ffffff; margin: 0; line-height: 1;">${team.score}</div>
                                 </div>
                             </div>
                         </div>`;
             }).join('');
-
-            let titleHtml = title 
-                ? `<div style="position:absolute; top: 10%; width: 100%; text-align: center; z-index: 10;">
-                       <span style="font-family:'CustomTeamFont', '${fontTeamName}',sans-serif;font-size:75px;font-weight:normal;color:#fff;text-shadow:0 4px 15px rgba(0,0,0,0.8),0 2px 5px rgba(0,0,0,0.5);letter-spacing:4px;text-transform:uppercase;">${title}</span>
-                   </div>`
-                : '';
 
             let overallHtml = `
                 ${titleHtml}
@@ -3619,11 +4247,23 @@
                 document.head.appendChild(styleEl);
             }
             let newStyles = `
-                @font-face { font-family: 'CustomTeamFont'; src: url('/font/${encodeURIComponent(fontTeamName)}?t=${Date.now()}') format('truetype'); }
-                @font-face { font-family: 'CustomScoreFont'; src: url('/font/${encodeURIComponent(fontScore)}?t=${Date.now()}') format('truetype'); }
+                @font-face { font-family: 'CustomTeamFont'; src: url('/font/${encodeURIComponent(fontTeamName)}?t=${Date.now()}'); }
+                @font-face { font-family: 'CustomScoreFont'; src: url('/font/${encodeURIComponent(fontScore)}?t=${Date.now()}'); }
             `;
             if (styleEl.innerHTML !== newStyles) {
                 styleEl.innerHTML = newStyles;
+                let loadGF = (fName) => {
+                    if (!fName) return;
+                    let sName = fName.replace(/['"]/g, '').trim();
+                    let lId = 'gf-prev-' + sName.replace(/\s+/g, '-').toLowerCase();
+                    if (!document.getElementById(lId)) {
+                        let l = document.createElement('link'); l.id = lId; l.rel = 'stylesheet';
+                        l.href = 'https://fonts.googleapis.com/css2?family=' + sName.replace(/\s+/g, '+') + ':ital,wght@0,400;0,700;0,900;1,400;1,700;1,900&display=swap';
+                        document.head.appendChild(l);
+                    }
+                };
+                loadGF(fontTeamName);
+                loadGF(fontScore);
             }
 
             preview.innerHTML = containerHtml + overallHtml + '</div>';
@@ -4226,5 +4866,6 @@
             </div>
         </div>
     </div>
+<div id="adminToastContainer" class="admin-toast-container"></div>
 </body>
 </html>

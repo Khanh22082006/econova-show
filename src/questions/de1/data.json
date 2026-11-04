@@ -18,7 +18,7 @@
         "stt": 3,
         "q": "What is the situation occurring in the given video?\r\n",
         "a": "(Hyper)Inflation",
-        "vid": "C:\\Users\\khanh\\Downloads\\Video\\DỄ 3.mp4"
+        "vid": "/videos/DỄ 3.mp4"
       },
       {
         "stt": 4,
@@ -86,7 +86,7 @@
         "stt": 2,
         "q": "Which economic concept is illustrated in this situation?",
         "a": "Sunk Cost Fallacy",
-        "vid": "C:\\Users\\khanh\\Downloads\\Video\\TRUNG BÌNH 2.mp4"
+        "vid": "/videos/TRUNG BÌNH 2.mp4"
       },
       {
         "stt": 3,
@@ -154,7 +154,7 @@
         "stt": 1,
         "q": "Based on these pictures, what economic historical event is being depicted?",
         "a": "The 2008 (Global) Financial Crisis",
-        "vid": "C:\\Users\\khanh\\Downloads\\Video\\KHÓ 1.mp4"
+        "vid": "/videos/KHÓ 1.mp4"
       },
       {
         "stt": 2,

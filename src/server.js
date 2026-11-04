@@ -206,6 +206,11 @@ function restoreRoomsFromSnapshot(data) {
                 room.idleTimeoutMs = r.idleTimeoutMs;
             }
             // Đảm bảo trạng thái phòng luôn mở và gán đúng PIN
+            // Normalize questionSelectionMode on restore
+            if (room.gameState && room.gameState.settings && room.gameState.settings.questionSelectionMode !== undefined) {
+                const rawM = room.gameState.settings.questionSelectionMode;
+                room.gameState.settings.questionSelectionMode = typeof rawM === 'string' ? (parseInt(rawM.replace(/\D/g, ''), 10) || 1) : (parseInt(rawM, 10) || 1);
+            }
             room.gameState.isRoomOpen = true;
             room.gameState.roomPIN = r.pin;
             room.lastActive = Date.now();
@@ -779,6 +784,37 @@ const videosDir1 = path.join(__dirname, 'public', 'videos');
 const videosDir2 = path.join(basePath, 'public', 'videos');
 try { fs.mkdirSync(videosDir1, { recursive: true }); } catch(e) {}
 try { fs.mkdirSync(videosDir2, { recursive: true }); } catch(e) {}
+
+
+// API: Danh sách toàn bộ file video có sẵn trên server
+app.get('/api/videos/list', (req, res) => {
+    try {
+        const checkDirs = [
+            videosDir1,
+            videosDir2,
+            path.join(basePath, 'videos'),
+            path.join(basePath, 'public', 'videos'),
+            path.join(__dirname, 'public', 'videos')
+        ];
+        const allFiles = new Set();
+        for (const dir of checkDirs) {
+            if (fs.existsSync(dir)) {
+                try {
+                    const files = fs.readdirSync(dir);
+                    files.forEach(f => {
+                        const ext = path.extname(f).toLowerCase();
+                        if (['.mp4', '.webm', '.ogg', '.mov', '.m4v'].includes(ext)) {
+                            allFiles.add(f);
+                        }
+                    });
+                } catch(e) {}
+            }
+        }
+        res.json({ success: true, videos: Array.from(allFiles) });
+    } catch (e) {
+        res.status(500).json({ success: false, error: e.message });
+    }
+});
 
 app.get('/videos/:filename', (req, res) => {
     const fn = path.basename(req.params.filename);
@@ -1967,7 +2003,7 @@ try {
         const state = getActiveState(socket);
         try {
             if (!data) return;
-            const mode = parseInt(data.mode, 10) || 1;
+            const mode = typeof data.mode === 'string' ? (parseInt(String(data.mode).replace(/\D/g, ''), 10) || 1) : (parseInt(data.mode, 10) || 1);
             let mainTeamId = parseInt(data.mainTeamId, 10);
             if (isNaN(mainTeamId) || mainTeamId <= 0) {
                 if (state.turnOrder && state.turnOrder.length > 0) {
@@ -2180,7 +2216,10 @@ try {
 
     socket.on('syncPendingPackage', (data) => {
         const state = getActiveState(socket);
-state.pendingPackage = data;
+        if (data && data.mode !== undefined) {
+            data.mode = typeof data.mode === 'string' ? (parseInt(String(data.mode).replace(/\D/g, ''), 10) || 1) : (parseInt(data.mode, 10) || 1);
+        }
+        state.pendingPackage = data;
         broadcastState(socket);
         if (data.playSound !== false) {
             playSoundInRoom(socket, 'choose_each_question');
@@ -2549,6 +2588,11 @@ let team = state.teams.find(t => t.id === data.id);
         const state = getActiveState(socket);
 let oldQuestionsPerTeam = state.settings.questionsPerTeam || 3;
         let oldRule = state.settings.turnOrderRule || 'mode_asc';
+        // Sanitize questionSelectionMode in updateSettings
+        if (newSettings && newSettings.questionSelectionMode !== undefined) {
+            const rawM = newSettings.questionSelectionMode;
+            newSettings.questionSelectionMode = typeof rawM === 'string' ? (parseInt(String(rawM).replace(/\D/g, ''), 10) || 1) : (parseInt(rawM, 10) || 1);
+        }
         state.settings = { ...state.settings, ...newSettings };
         let newQuestionsPerTeam = state.settings.questionsPerTeam || 3;
         let newRule = state.settings.turnOrderRule || 'mode_asc';

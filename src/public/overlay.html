@@ -2107,11 +2107,19 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    
+    function parseSafeSelectionMode(m) {
+        if (!m) return 1;
+        if (typeof m === 'number') return m;
+        var num = parseInt(String(m).replace(/\D/g, ''), 10);
+        return isNaN(num) ? 1 : num;
+    }
+
     function renderV3(state) {
         var q = state.currentQuestion || {};
         var computedMachineState = 0; 
 
-        var isMode1 = state.settings ? state.settings.questionSelectionMode === 1 : true;
+        var isMode1 = state.settings ? (parseSafeSelectionMode(state.settings.questionSelectionMode) === 1) : true;
         if (state.lockedPackage) isMode1 = (state.lockedPackage.mode === 1);
 
         if (state.lockedPackage) {
@@ -2145,7 +2153,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function renderV3Grid(state) {
         var tv = document.getElementById('v3MasterContainer'); if (!tv) return; var gridContent = tv.querySelector('.a-grid-content'); if (!gridContent) return;
-        var mode = parseInt(state.settings ? state.settings.questionSelectionMode : 1); if (state.lockedPackage) mode = parseInt(state.lockedPackage.mode);
+        var mode = parseSafeSelectionMode(state.settings ? state.settings.questionSelectionMode : 1); if (state.lockedPackage) mode = parseSafeSelectionMode(state.lockedPackage.mode);
         var gHtml = ''; var gSvgCells = ''; var L = (gW - gridW) / 2; var R = L + gridW; var midY = gH / 2;
         var pS = actual_S / 2;
         var getL0 = (y) => (y <= midY) ? L + pS - (pS/midY)*y : L + (pS/midY)*(y - midY);
@@ -2462,8 +2470,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 p = state.packages.find(pkg => pkg.teamId === activeTeamId);
             }
             
-            var mode = parseInt(state.settings ? state.settings.questionSelectionMode : 1);
-            if (p) mode = parseInt(p.mode);
+            var mode = parseSafeSelectionMode(state.settings ? state.settings.questionSelectionMode : 1);
+            if (p) mode = parseSafeSelectionMode(p.mode);
             
             var ptsHtml = '';
             var packH = gH * 0.15;

@@ -657,6 +657,9 @@
                         <input type="file" id="localVideoFolderInput" webkitdirectory directory multiple style="display:none;" onchange="handleSyncLocalVideosFolder(event)">
                         <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
                             <button class="btn-red" onclick="grantVideoDirectoryPermission()" style="padding: 10px 15px; font-size: 14px; font-weight: bold; background: #ff4757; color: white; border: none; border-radius: 6px; cursor: pointer; box-shadow: 0 0 15px rgba(255,71,87,0.4);">📁 CẤP QUYỀN / THÊM THƯ MỤC VIDEO</button>
+                            <button type="button" onclick="autoResolveServerVideos(true)" style="padding: 10px 14px; font-size: 13px; font-weight: bold; background: #0abde3; color: white; border: none; border-radius: 6px; cursor: pointer;">🔄 KẾT NỐI VIDEO CÓ SẴN TRÊN SERVER</button>
+                            <button type="button" onclick="clearMissingLocalVideoPaths()" style="padding: 10px 14px; font-size: 13px; font-weight: bold; background: #f39c12; color: white; border: none; border-radius: 6px; cursor: pointer;">🧹 DÙNG CÂU HỎI KHÔNG VIDEO</button>
+                            <button type="button" onclick="dismissLocalVideoAlert()" style="padding: 10px 14px; font-size: 13px; font-weight: bold; background: #576574; color: white; border: none; border-radius: 6px; cursor: pointer;">🔘 BỎ QUA CẢNH BÁO</button>
                         </div>
                         <div id="grantedFoldersList" style="margin-top: 10px; font-size: 13px; color: #48dbfb; font-weight: 500;"></div>
                         <div id="localVideoSyncStatus" style="margin-top: 10px; font-size: 13px; font-weight: bold; color: #feca57;"></div>
@@ -1339,8 +1342,121 @@
         let questionBank = { 10: [], 20: [], 40: [] };
         let currentVideoUrl = "";
 
-        function checkLocalVideosNeeded() {
+        
+        async function autoResolveServerVideos(showToast = false) {
+            if (!questionBank) return false;
+            const isLocal = (url) => url && !url.startsWith('/videos/') && !url.startsWith('http') && !url.startsWith('/');
+            let needed = [];
+            ['10', '20', '40'].forEach(pts => {
+                if (questionBank[pts]) {
+                    questionBank[pts].forEach((q, idx) => {
+                        if (isLocal(q.vid)) {
+                            needed.push({ pts, idx, q, rawVid: q.vid });
+                        }
+                    });
+                }
+            });
+            if (needed.length === 0) return false;
+
+            try {
+                const res = await fetch('/api/videos/list');
+                const data = await res.json();
+                if (!data || !data.success || !Array.isArray(data.videos) || data.videos.length === 0) return false;
+                
+                const serverVideos = data.videos;
+                const cleanNormalize = (s) => (s || '').normalize('NFC').toLowerCase().trim();
+                const stripAccents = (str) => (str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd').replace(/[^a-z0-9]/g, '');
+
+                let resolvedCount = 0;
+                needed.forEach(item => {
+                    const baseName = item.rawVid.split(/[\\/]/).pop();
+                    if (!baseName) return;
+                    const cleanBase = cleanNormalize(baseName);
+                    const strippedBase = stripAccents(baseName);
+
+                    const matched = serverVideos.find(sv => {
+                        const svClean = cleanNormalize(sv);
+                        if (svClean === cleanBase) return true;
+                        if (stripAccents(sv) === strippedBase) return true;
+                        const svNoTs = svClean.replace(/_\d{10,}/, '');
+                        if (svNoTs === cleanBase || stripAccents(svNoTs) === strippedBase) return true;
+                        return false;
+                    });
+
+                    if (matched) {
+                        item.q.vid = '/videos/' + matched;
+                        resolvedCount++;
+                    }
+                });
+
+                if (resolvedCount > 0) {
+                    saveQuestionBankToLocalStorage(localStorage.getItem('econova_questionBankName'), localStorage.getItem('econova_activeBankSlot'));
+                    const activeSlot = localStorage.getItem('econova_activeBankSlot');
+                    if (activeSlot && activeSlot !== 'excel') {
+                        fetch('/api/questions/' + activeSlot, {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-Admin-Pin': sessionStorage.getItem('adminAuth') || '',
+                                'x-room-pin': sessionStorage.getItem('currentRoomPin') || new URLSearchParams(window.location.search).get('pin') || ''
+                            },
+                            body: JSON.stringify({ name: localStorage.getItem('econova_questionBankName') || ('Đề ' + activeSlot), questions: questionBank })
+                        }).catch(e => console.warn(e));
+                    }
+                    if (showToast) {
+                        showAdminToast('🎬 Đã tự động kết nối ' + resolvedCount + ' video có sẵn trên Server!', 'success', 4000);
+                    }
+                    return true;
+                }
+            } catch(e) {
+                console.warn('Lỗi autoResolveServerVideos:', e);
+            }
+            return false;
+        }
+
+        function dismissLocalVideoAlert() {
+            sessionStorage.setItem('econova_dismiss_video_alert', 'true');
+            const alertBox = document.getElementById('localVideoSyncAlert');
+            if (alertBox) alertBox.style.display = 'none';
+            if (typeof showAdminToast === 'function') showAdminToast('Đã ẩn cảnh báo video cho phiên làm việc hiện tại.', 'info', 3000);
+        }
+
+        function clearMissingLocalVideoPaths() {
             if (!questionBank) return;
+            const isLocal = (url) => url && !url.startsWith('/videos/') && !url.startsWith('http') && !url.startsWith('/');
+            let count = 0;
+            ['10', '20', '40'].forEach(pts => {
+                if (questionBank[pts]) {
+                    questionBank[pts].forEach(q => {
+                        if (isLocal(q.vid)) {
+                            q.vid = '';
+                            count++;
+                        }
+                    });
+                }
+            });
+            saveQuestionBankToLocalStorage(localStorage.getItem('econova_questionBankName'), localStorage.getItem('econova_activeBankSlot'));
+            const activeSlot = localStorage.getItem('econova_activeBankSlot');
+            if (activeSlot && activeSlot !== 'excel') {
+                fetch('/api/questions/' + activeSlot, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Admin-Pin': sessionStorage.getItem('adminAuth') || '',
+                        'x-room-pin': sessionStorage.getItem('currentRoomPin') || new URLSearchParams(window.location.search).get('pin') || ''
+                    },
+                    body: JSON.stringify({ name: localStorage.getItem('econova_questionBankName') || ('Đề ' + activeSlot), questions: questionBank })
+                }).catch(e => console.warn(e));
+            }
+            checkLocalVideosNeeded();
+            if (typeof showAdminToast === 'function') showAdminToast('Đã xoá ' + count + ' đường dẫn video local. Bộ câu hỏi sẽ chạy không kèm video.', 'success', 3500);
+        }
+
+        async function checkLocalVideosNeeded() {
+            if (!questionBank) return;
+            if (typeof autoResolveServerVideos === 'function') {
+                await autoResolveServerVideos(false);
+            }
             let localCount = 0;
             const isLocal = (url) => url && !url.startsWith('/videos/') && !url.startsWith('http') && !url.startsWith('/');
             ['10', '20', '40'].forEach(pts => {
@@ -1353,7 +1469,7 @@
             const alertBox = document.getElementById('localVideoSyncAlert');
             const countText = document.getElementById('localVideoCountText');
             if (alertBox && countText) {
-                if (localCount > 0) {
+                if (localCount > 0 && !sessionStorage.getItem('econova_dismiss_video_alert')) {
                     countText.innerText = localCount;
                     alertBox.style.display = 'block';
                     if (typeof updateGrantedFoldersUI === 'function') updateGrantedFoldersUI();
@@ -1640,11 +1756,23 @@
         let adminSelectedQuestions = []; // Array of {points, idx}
         let adminMode3Points = []; // Array of points, length up to qPerTeam
 
+        
+        function getCleanSelectionMode(m) {
+            const raw = m !== undefined ? m : (currentState && currentState.settings && currentState.settings.questionSelectionMode);
+            if (!raw) return 1;
+            if (typeof raw === 'number') return raw;
+            if (typeof raw === 'string') {
+                const num = parseInt(raw.replace(/\D/g, ''), 10);
+                return isNaN(num) ? 1 : num;
+            }
+            return 1;
+        }
+
         function renderQuestionSelectionUI() {
             const container = document.getElementById('qSelectionContainer');
             if (!container) return;
             
-            const mode = (currentState && currentState.settings && currentState.settings.questionSelectionMode) || 1;
+            const mode = getCleanSelectionMode();
             const qPerTeam = (currentState && currentState.settings && currentState.settings.questionsPerTeam) || 3;
             
             let html = '';
@@ -1815,7 +1943,8 @@
         let mode1ClickTimeout = null;
         let isMode1Locked = false;
 
-        function toggleAdminGridSelection(pts, idx, mode) {
+        function toggleAdminGridSelection(pts, idx, rawMode) {
+            const mode = getCleanSelectionMode(rawMode);
             if (isMode1Locked) return;
             
             if (currentState && !currentState.isGridVisibleOnOverlay) {
@@ -1918,7 +2047,7 @@
 
         function syncPendingPackage(playSound = true) {
             if (!currentState || !currentState.settings) return;
-            const mode = currentState.settings.questionSelectionMode || 1;
+            const mode = getCleanSelectionMode();
             if (mode === 1) return;
             
             let packageData = [];
@@ -1945,7 +2074,7 @@
                 if (teamSelect) teamSelect.value = teamId;
             }
             
-            const mode = (currentState && currentState.settings) ? (parseInt(currentState.settings.questionSelectionMode, 10) || 1) : 1;
+            const mode = getCleanSelectionMode();
             const qPerTeam = (currentState && currentState.settings) ? (parseInt(currentState.settings.questionsPerTeam, 10) || 3) : 3;
             
             let packageData = [];
@@ -2120,7 +2249,7 @@
         function setQuestion() {
             try {
                 const teamId = parseInt(document.getElementById('mainTeam').value);
-                const mode = (currentState && currentState.settings && currentState.settings.questionSelectionMode) || 1;
+                const mode = getCleanSelectionMode();
                 if (mode !== 1) return; // Only mode 1
                 
                 if (adminSelectedQuestions.length === 0) {
@@ -2293,7 +2422,10 @@
                 const subDirs = [];
                 for await (const entry of dirHandle.values()) {
                     if (entry.kind === 'file') {
-                        if (entry.name.toLowerCase() === targetClean) {
+                        const eClean = (entry.name || '').normalize('NFC').toLowerCase().trim();
+                        const tClean = (targetClean || '').normalize('NFC').toLowerCase().trim();
+                        const stripAcc = (s) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd').replace(/[^a-z0-9]/g, '');
+                        if (eClean === tClean || stripAcc(entry.name) === stripAcc(targetClean)) {
                             return await entry.getFile();
                         }
                     } else if (entry.kind === 'directory') {
@@ -2616,16 +2748,25 @@
                         saveVideoToCache(data.url.split('/').pop(), file);
                         // Map to question bank
                         const baseName = file.name.toLowerCase();
-                        if (window.questionBank) {
+                        if (typeof questionBank !== 'undefined' && questionBank) {
+                            const cleanBase = (file.name || '').normalize('NFC').toLowerCase().trim();
+                            const stripAcc = (str) => (str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd').replace(/[^a-z0-9]/g, '');
+                            const strippedBase = stripAcc(file.name);
                             ['10', '20', '40'].forEach(pts => {
-                                if (Array.isArray(window.questionBank[pts])) {
-                                    window.questionBank[pts].forEach(q => {
-                                        if (q && q.vid && (q.vid.toLowerCase().includes(baseName) || baseName.includes(q.vid.toLowerCase()))) {
-                                            q.vid = data.url;
+                                if (Array.isArray(questionBank[pts])) {
+                                    questionBank[pts].forEach(q => {
+                                        if (q && q.vid) {
+                                            const qBase = q.vid.split(/[\\/]/).pop();
+                                            const qClean = qBase.normalize('NFC').toLowerCase().trim();
+                                            const qStripped = stripAcc(qBase);
+                                            if (qClean === cleanBase || qStripped === strippedBase || qClean.includes(cleanBase) || cleanBase.includes(qClean)) {
+                                                q.vid = data.url;
+                                            }
                                         }
                                     });
                                 }
                             });
+                        });
                         }
                     }
                 } catch(err) {
@@ -2633,6 +2774,21 @@
                 }
             }
             
+            // Auto-save questionBank after batch upload
+            saveQuestionBankToLocalStorage(localStorage.getItem('econova_questionBankName'), localStorage.getItem('econova_activeBankSlot'));
+            const activeSlot = localStorage.getItem('econova_activeBankSlot');
+            if (activeSlot && activeSlot !== 'excel') {
+                fetch('/api/questions/' + activeSlot, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Admin-Pin': sessionStorage.getItem('adminAuth') || '',
+                        'x-room-pin': sessionStorage.getItem('currentRoomPin') || new URLSearchParams(window.location.search).get('pin') || ''
+                    },
+                    body: JSON.stringify({ name: localStorage.getItem('econova_questionBankName') || ('Đề ' + activeSlot), questions: questionBank })
+                }).catch(e => console.warn(e));
+            }
+            if (typeof checkLocalVideosNeeded === 'function') checkLocalVideosNeeded();
             if (statusEl) statusEl.innerHTML = `<span style="color:#10ac84">✅ Đã tải lên ${successCount}/${total} video thành công vào server!</span>`;
             alert(`✅ Đã tải lên ${successCount}/${total} video thành công! Các câu hỏi khớp tên video đã được tự động liên kết.`);
             event.target.value = '';
@@ -3418,7 +3574,7 @@
             
             let btnCloseQ = document.getElementById('btnCloseQuestionBtn');
             if (btnCloseQ) {
-                let mode = state.settings && state.settings.questionSelectionMode ? state.settings.questionSelectionMode : 1;
+                let mode = getCleanSelectionMode(state.settings && state.settings.questionSelectionMode);
                 if (mode == 2 || mode == 3) {
                     btnCloseQ.style.display = 'none';
                 } else {
@@ -3469,7 +3625,7 @@
             
             let selectQuestionSelectionMode = document.getElementById('settingQuestionSelectionMode');
             if (selectQuestionSelectionMode && state.settings && state.settings.questionSelectionMode) {
-                selectQuestionSelectionMode.value = state.settings.questionSelectionMode;
+                selectQuestionSelectionMode.value = getCleanSelectionMode(state.settings.questionSelectionMode);
             }
             let inputMode2Rows = document.getElementById('settingMode2Rows');
             if (inputMode2Rows && state.settings && state.settings.mode2Rows !== undefined) {
@@ -3481,7 +3637,7 @@
             }
             let mode2SettingsRow = document.getElementById('mode2SettingsRow');
             if (mode2SettingsRow) {
-                let currentMode = (state.settings && state.settings.questionSelectionMode) || 1;
+                let currentMode = getCleanSelectionMode(state.settings && state.settings.questionSelectionMode);
                 mode2SettingsRow.style.display = currentMode === 2 ? 'flex' : 'none';
             }
             if (typeof renderQuestionSelectionUI === 'function') renderQuestionSelectionUI();
@@ -3669,7 +3825,7 @@
             document.getElementById('adminQText').innerText = q.text || t("adm_empty", language);
             document.getElementById('adminAText').innerText = q.answer || t("adm_empty", language);
 
-            let qMode = state.settings?.questionSelectionMode || 1;
+            let qMode = getCleanSelectionMode(state.settings?.questionSelectionMode);
             let qMetaText = '';
             if (q.points) {
                 if (qMode === 2) {

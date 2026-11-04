@@ -598,9 +598,9 @@
                         <div class="form-row">
                             <label class="form-label">CHẾ ĐỘ CHỌN CÂU HỎI</label>
                             <select id="createSelectionModeInput" class="form-input" style="background:#0a0a1a;">
-                                <option value="mode1">🎯 Mode 1: Chọn từng câu đơn lẻ</option>
-                                <option value="mode2" selected>🧩 Mode 2: Gói tự chọn từ lưới</option>
-                                <option value="mode3">🎲 Mode 3: Gói random theo điểm</option>
+                                <option value="1">🎯 Mode 1: Chọn từng câu đơn lẻ</option>
+                                <option value="2" selected>🧩 Mode 2: Gói tự chọn từ lưới</option>
+                                <option value="3">🎲 Mode 3: Gói random theo điểm</option>
                             </select>
                         </div>
                     </div>
@@ -1097,7 +1097,7 @@
             }
 
             const idleTimeoutMinutes = parseInt(document.getElementById('createIdleSlider')?.value || 180, 10);
-            const questionSelectionMode = document.getElementById('createSelectionModeInput')?.value || 'mode1';
+            const questionSelectionMode = parseInt(document.getElementById('createSelectionModeInput')?.value || 2, 10);
             const questionsPerTeam = parseInt(document.getElementById('createQuestionsPerTeamInput')?.value || 3, 10);
             const buzzerDelayMs = parseInt(document.getElementById('createBuzzerDelayInput')?.value || 500, 10);
             const turnOrderRule = document.getElementById('createTurnOrderRuleInput')?.value || 'mode_asc';
