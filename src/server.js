@@ -169,7 +169,9 @@ function buildRoomsSnapshot() {
             password: room.password,
             mcPassword: room.mcPassword,
             theme: room.theme,
+            idleTimeoutMs: room.idleTimeoutMs,
             createdAt: room.createdAt,
+            lastActive: room.lastActive || Date.now(),
             gameState: room.gameState
         });
     });
@@ -186,16 +188,27 @@ function restoreRoomsFromSnapshot(data) {
             return;
         }
         if (!roomManager.rooms.has(r.pin)) {
-            roomManager.createRoom({ pin: r.pin, name: r.name, password: r.password, mcPassword: r.mcPassword, theme: r.theme });
+            roomManager.createRoom({
+                pin: r.pin,
+                name: r.name,
+                password: r.password,
+                mcPassword: r.mcPassword,
+                theme: r.theme,
+                idleTimeoutMinutes: r.idleTimeoutMs ? Math.round(r.idleTimeoutMs / 60000) : 180
+            });
         }
         const room = roomManager.getRoom(r.pin);
         if (room) {
             if (r.gameState) {
                 room.gameState = r.gameState;
             }
+            if (r.idleTimeoutMs) {
+                room.idleTimeoutMs = r.idleTimeoutMs;
+            }
             // Đảm bảo trạng thái phòng luôn mở và gán đúng PIN
             room.gameState.isRoomOpen = true;
             room.gameState.roomPIN = r.pin;
+            room.lastActive = Date.now();
             if (!Array.isArray(room.gameState.turnOrder) || (room.gameState.turnOrder.length === 0 && (!room.gameState.turnStats || Object.keys(room.gameState.turnStats).length === 0))) {
                 room.gameState.turnOrder = (room.gameState.teams || []).map(t => t.id);
             }
@@ -285,11 +298,42 @@ async function loadRoomsOnStartup() {
 loadRoomsOnStartup().catch(e => console.error('[RoomPersist] Startup error:', e));
 
 // ===================================================================
+// --- CENTRALIZED ASYNC ROOM RESOLVER (RAM -> Cloud -> Disk) ---
+async function getOrRestoreRoom(rawPin) {
+    if (!rawPin) return null;
+    const pin = rawPin.toString().trim().replace(/\D/g, '').padStart(6, '0');
+    if (!pin) return null;
+
+    let room = roomManager.getRoom(pin);
+    if (!room) {
+        try {
+            await loadRoomsFromCloud();
+            room = roomManager.getRoom(pin);
+            if (room) console.log(`[RoomResolver] Phòng ${pin} đã được khôi phục từ Cloud`);
+        } catch(e) {
+            console.error('[RoomResolver] Lỗi Cloud:', e.message);
+        }
+    }
+    if (!room) {
+        try {
+            loadRoomsFromDisk();
+            room = roomManager.getRoom(pin);
+            if (room) console.log(`[RoomResolver] Phòng ${pin} đã được khôi phục từ Disk`);
+        } catch(e) {
+            console.error('[RoomResolver] Lỗi Disk:', e.message);
+        }
+    }
+    if (room) {
+        room.lastActive = Date.now();
+    }
+    return room;
+}
+
 // TỰ ĐỘNG GIẢI PHÓNG PHÒNG KHÔNG HOẠT ĐỘNG SAU 3 PHÚT
 // Điều kiện: không có client nào đang kết nối VÀ admin không ở trong phòng
 // Kiểm tra mỗi 60 giây
 // ===================================================================
-const ROOM_IDLE_TIMEOUT_MS = 3 * 60 * 1000; // 3 phút
+const ROOM_IDLE_TIMEOUT_MS = 60 * 60 * 1000; // 60 phút
 
 setInterval(() => {
     const now = Date.now();
@@ -317,7 +361,7 @@ setInterval(() => {
     if (toDelete.length > 0) {
         toDelete.forEach(pin => {
             console.log(`[RoomIdle] Tự động gỡ phòng ${pin} (không hoạt động ${Math.round(ROOM_IDLE_TIMEOUT_MS / 60000)} phút)`);
-            io.to(pin).emit('roomClosed', { message: 'Phòng thi đã tự động đóng do không có hoạt động trong 3 phút.' });
+            io.to(pin).emit('roomClosed', { message: 'Phòng thi đã tự động đóng do không có hoạt động trong 60 phút.' });
             roomManager.deleteRoom(pin);
         });
         saveRooms().catch(e => console.error('[RoomIdle] Save after cleanup error:', e));
@@ -325,31 +369,36 @@ setInterval(() => {
 }, 60 * 1000); // Kiểm tra mỗi 60 giây
 
 
-app.post('/api/room/delete', (req, res) => {
+app.post('/api/room/delete', async (req, res) => {
     try {
         const { pin, password } = req.body || {};
-        const auth = roomManager.verifyAdmin(pin, password);
+        const cleanPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0');
+        const room = await getOrRestoreRoom(cleanPin);
+        if (!room) {
+            return res.status(404).json({ success: false, message: "Phòng không tồn tại!" });
+        }
+        const auth = roomManager.verifyAdmin(cleanPin, password);
         if (!auth.success && password !== process.env.MASTER_ADMIN_PASSWORD && password !== 'superadmin') {
             return res.status(403).json({ success: false, message: "Không có quyền gỡ phòng này!" });
         }
-        const ok = roomManager.deleteRoom(pin);
-        scheduleSaveRooms(2000);
-        io.to(pin).emit('roomClosed', { message: 'Phòng thi này đã được gỡ bỏ.' });
-        res.json({ success: true, message: `Đã gỡ phòng ${pin} thành công!` });
+        roomManager.deleteRoom(cleanPin);
+        await saveRooms();
+        io.to(cleanPin).emit('roomClosed', { message: 'Phòng thi này đã được gỡ bỏ.' });
+        res.json({ success: true, message: `Đã gỡ phòng ${cleanPin} thành công!` });
     } catch(e) {
         res.status(500).json({ success: false, message: "Lỗi máy chủ khi gỡ phòng!" });
     }
 });
 
-app.post('/api/room/create', (req, res) => {
+app.post('/api/room/create', async (req, res) => {
     try {
         const { name, pin, password, mcPassword, theme, questions, teamCount, teams, idleTimeoutMinutes, questionSelectionMode, questionsPerTeam, turnOrderRule, buzzerDelayMs, antiCheat, language } = req.body || {};
         const newRoom = roomManager.createRoom({ name, pin, password, mcPassword, theme, questions, teamCount, teams, idleTimeoutMinutes, questionSelectionMode, questionsPerTeam, turnOrderRule, buzzerDelayMs, antiCheat, language });
         if (newRoom.error) {
             return res.status(400).json({ success: false, message: newRoom.message });
         }
-        // Persist immediately: disk + cloud (async, non-blocking)
-        scheduleSaveRooms(2000);
+        // Persist immediately: disk + cloud
+        await saveRooms();
         res.json({
             success: true,
             message: "Tạo phòng thi đấu thành công!",
@@ -382,37 +431,66 @@ app.get('/api/room/list', (req, res) => {
     res.json({ success: true, rooms: roomManager.listPublicRooms() });
 });
 
-app.post('/api/room/verify_admin', (req, res) => {
+// KIỂM TRA TRẠNG THÁI PHÒNG (STATUS) DÀNH CHO CẢ GET & POST (CỐT LÕI CHO INDEX.HTML VÀ CLIENTS)
+app.all('/api/room/status', async (req, res) => {
+    try {
+        const rawPin = req.query?.pin || req.body?.pin;
+        const pin = (rawPin || '').toString().trim().replace(/\D/g, '').padStart(6, '0');
+        if (!pin || pin.length !== 6) {
+            return res.status(400).json({ success: false, message: 'Mã PIN phòng phải gồm đúng 6 chữ số!' });
+        }
+        const room = await getOrRestoreRoom(pin);
+        if (!room) {
+            return res.status(404).json({ success: false, message: 'Phòng thi đấu với mã PIN này không tồn tại hoặc đã hết hạn!' });
+        }
+        return res.json({
+            success: true,
+            room: {
+                pin: room.pin,
+                name: room.name,
+                theme: room.theme,
+                createdAt: room.createdAt,
+                isOpen: room.gameState ? room.gameState.isRoomOpen : true,
+                clientCount: room.connectedClients ? room.connectedClients.size : 0
+            }
+        });
+    } catch (err) {
+        console.error('Lỗi khi kiểm tra trạng thái phòng:', err);
+        res.status(500).json({ success: false, message: "Lỗi máy chủ khi kiểm tra phòng!" });
+    }
+});
+
+app.post('/api/room/verify_admin', async (req, res) => {
     const { pin, password } = req.body || {};
-    const result = roomManager.verifyAdmin(pin, password);
+    const cleanPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0');
+    await getOrRestoreRoom(cleanPin);
+    const result = roomManager.verifyAdmin(cleanPin, password);
     res.json(result);
 });
 
-app.post('/api/room/verify_mc', (req, res) => {
+app.post('/api/room/verify_mc', async (req, res) => {
     const { pin, password } = req.body || {};
-    const result = roomManager.verifyMC(pin, password);
+    const cleanPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0');
+    await getOrRestoreRoom(cleanPin);
+    const result = roomManager.verifyMC(cleanPin, password);
     res.json(result);
 });
 
-app.post('/api/room/verify_contestant', (req, res) => {
-    const { pin } = req.body || {};
-    const result = roomManager.verifyContestant(pin);
+app.all('/api/room/verify_contestant', async (req, res) => {
+    const rawPin = req.body?.pin || req.query?.pin;
+    const cleanPin = (rawPin || '').toString().trim().replace(/\D/g, '').padStart(6, '0');
+    await getOrRestoreRoom(cleanPin);
+    const result = roomManager.verifyContestant(cleanPin);
+    if (!result.success) {
+        return res.status(404).json(result);
+    }
     res.json(result);
 });
 
 // Instant HTTP pre-fetch for contestant page (loads teams before WebSocket connects)
 app.get('/api/room/state', async (req, res) => {
     const pin = (req.query.pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0');
-    let room = roomManager.getRoom(pin);
-    if (!room) {
-        try {
-            await loadRoomsFromCloud();
-            room = roomManager.getRoom(pin);
-            if (room) console.log('[RoomState] Room', pin, 'restored from cloud on HTTP fetch');
-        } catch(e) {
-            console.error('[RoomState] Cloud reload error:', e.message);
-        }
-    }
+    let room = await getOrRestoreRoom(pin);
     if (!room) {
         return res.status(404).json({ success: false, message: 'Phòng không tồn tại hoặc đã bị gỡ. Vui lòng liên hệ Admin tạo lại phòng.' });
     }
@@ -434,7 +512,7 @@ app.post('/api/room/buzz', async (req, res) => {
     try {
         const { pin, teamId, token, clientId } = req.body || {};
         const normalizedPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0');
-        const room = roomManager.getRoom(normalizedPin);
+        const room = await getOrRestoreRoom(normalizedPin);
         if (!room || !room.gameState) {
             return res.status(404).json({ success: false, message: 'Phòng không tồn tại' });
         }
@@ -821,12 +899,31 @@ app.post('/api/video/upload', (req, res) => {
     }
 });
 
-app.post('/api/admin_login', (req, res) => {
-    res.json({ success: req.body.pass === ADMIN_PIN, pin: ADMIN_PIN });
+app.post('/api/admin_login', async (req, res) => {
+    const pass = req.body && req.body.pass;
+    const pin = req.body && req.body.pin;
+    if (pin) {
+        const room = await getOrRestoreRoom(pin);
+        if (room && (room.password === pass || room.mcPassword === pass || pass === process.env.MASTER_ADMIN_PASSWORD || pass === 'superadmin')) {
+            return res.json({ success: true, pin: room.pin });
+        }
+    }
+    for (const [rPin, r] of roomManager.rooms) {
+        if (r.password === pass || r.mcPassword === pass) {
+            return res.json({ success: true, pin: rPin });
+        }
+    }
+    res.json({ success: pass === ADMIN_PIN || pass === process.env.MASTER_ADMIN_PASSWORD || pass === 'superadmin', pin: ADMIN_PIN });
 });
 
-app.post('/api/verify_pin', (req, res) => {
-    res.json({ success: req.body.pin === gameState.roomPIN });
+app.post('/api/verify_pin', async (req, res) => {
+    const rawPin = req.body && req.body.pin;
+    const cleanPin = (rawPin || '').toString().trim().replace(/\D/g, '').padStart(6, '0');
+    const room = await getOrRestoreRoom(cleanPin);
+    if (room) {
+        return res.json({ success: true, pin: cleanPin, room: { pin: room.pin, name: room.name } });
+    }
+    res.json({ success: rawPin === gameState.roomPIN, pin: gameState.roomPIN });
 });
 
 // Tạo thư mục cần thiết khi khởi động
@@ -1418,17 +1515,7 @@ io.on('connection', (socket) => {
     // --- MULTI-ROOM SOCKET JOIN & AUTH HANDLERS ---
     socket.on('joinRoom', async (pin, callback) => {
         const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0');
-        let room = roomManager.getRoom(roomPin);
-        if (!room) {
-            // Try cloud restore before failing
-            try {
-                await loadRoomsFromCloud();
-                room = roomManager.getRoom(roomPin);
-                if (room) console.log('[JoinRoom] Room', roomPin, 'restored from cloud on join');
-            } catch(e) {
-                console.error('[JoinRoom] Cloud restore error:', e.message);
-            }
-        }
+        let room = await getOrRestoreRoom(roomPin);
         if (room) {
             socket.join(roomPin);
             socket.currentRoomPin = roomPin;
@@ -1490,7 +1577,7 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         if (typeof callback === 'function') callback({ success: true, message: `Đã gỡ phòng ${targetPin}` });
     });
 
-    socket.on('adminLogin', (data, callback) => {
+    socket.on('adminLogin', async (data, callback) => {
         let pin = '';
         let pass = '';
         if (typeof data === 'string') {
@@ -1513,6 +1600,7 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
             return;
         }
 
+        if (pin) { await getOrRestoreRoom(pin); }
         const result = roomManager.verifyAdmin(pin, pass);
         if (result.success) {
             socket.isAdmin = true;
@@ -1525,7 +1613,7 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         if (typeof callback === 'function') callback(result);
     });
 
-    socket.on('mcLogin', (data, callback) => {
+    socket.on('mcLogin', async (data, callback) => {
         let pin = '';
         let pass = '';
         if (typeof data === 'string') {
@@ -1548,6 +1636,7 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
             return;
         }
 
+        if (pin) { await getOrRestoreRoom(pin); }
         const result = roomManager.verifyMC(pin, pass);
         if (result.success) {
             socket.isMC = true;
