@@ -725,6 +725,7 @@ app.post('/api/room/buzz', async (req, res) => {
 
         if (!state.isBuzzerLocked && state.buzzedTeam === null && !state.pendingBuzzerTeam) {
             playSoundInRoom(null, 'buzzed', normalizedPin);
+            io.to(normalizedPin).emit('pauseCountdown');
             
             let delay = state.settings && state.settings.buzzerDelayMs !== undefined ? state.settings.buzzerDelayMs : 500;
             if (delay > 0) {
@@ -3007,8 +3008,8 @@ state.activeBankSlot = slotId;
         }
         updateTurnOrder(state); // Sort after score change
         broadcastState(socket);
-        if (socket.currentRoomPin) io.to(socket.currentRoomPin).emit('stopCountdown');
-        else io.emit('stopCountdown');
+        if (socket.currentRoomPin) io.to(socket.currentRoomPin).emit('pauseCountdown');
+        else io.emit('pauseCountdown');
         playSoundInRoom(socket, 'correct');
     });
 
@@ -3091,12 +3092,14 @@ state.activeBankSlot = slotId;
         let hideBar = (state.settings && state.settings.disableBuzzerTimerBar) || false;
         if (!hideBar) {
             if (roomPin) {
-                io.to(roomPin).emit('startCountdown', duration);
                 io.to(roomPin).emit('startBuzzerCountdown', { seconds: duration });
             } else {
-                io.emit('startCountdown', duration);
                 io.emit('startBuzzerCountdown', { seconds: duration });
             }
+        } else {
+            // Setting "Không chạy thanh thời gian ở 5s bấm chuông": giữ thanh đứng yên tại vị trí hiện tại (100% hoặc vị trí dừng)!
+            if (roomPin) io.to(roomPin).emit('pauseCountdown');
+            else io.emit('pauseCountdown');
         }
 
         setRoomBuzzerTimeout(roomPin, setTimeout(() => {
@@ -3153,8 +3156,8 @@ state.activeBankSlot = slotId;
         }
         updateTurnOrder(state); // Sort after score change
         broadcastState(socket);
-        if (socket.currentRoomPin) io.to(socket.currentRoomPin).emit('stopCountdown');
-        else io.emit('stopCountdown');
+        if (socket.currentRoomPin) io.to(socket.currentRoomPin).emit('pauseCountdown');
+        else io.emit('pauseCountdown');
         playSoundInRoom(socket, 'correct');
     });
 
@@ -3180,8 +3183,8 @@ state.activeBankSlot = slotId;
         clearBuzzerTimeout(typeof state !== 'undefined' ? state : gameState);
 
         broadcastState(socket);
-        if (socket.currentRoomPin) io.to(socket.currentRoomPin).emit('stopCountdown');
-        else io.emit('stopCountdown');
+        if (socket.currentRoomPin) io.to(socket.currentRoomPin).emit('pauseCountdown');
+        else io.emit('pauseCountdown');
         playSoundInRoom(socket, 'wrong');
     });
 
@@ -3994,8 +3997,8 @@ if (newCount < 2 || newCount > 6) return;
         if (!state.isBuzzerLocked && state.buzzedTeam === null && !state.pendingBuzzerTeam) {
             playSoundInRoom(socket, 'buzzed');
             const buzzRoomPin = socket.currentRoomPin || (state && state.roomPIN) || null;
-            if (buzzRoomPin) io.to(buzzRoomPin).emit('stopCountdown');
-            else io.emit('stopCountdown');
+            if (buzzRoomPin) io.to(buzzRoomPin).emit('pauseCountdown');
+            else io.emit('pauseCountdown');
             
             let delay = state.settings && state.settings.buzzerDelayMs !== undefined ? state.settings.buzzerDelayMs : 500;
             const roomPin = socket.currentRoomPin || (state && state.roomPIN) || null;

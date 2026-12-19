@@ -1516,7 +1516,7 @@
 
                 <label style="display: flex; align-items: center; gap: 7px; color: #f8fafc; font-size: 12px; cursor: pointer; background: var(--eco-sub); padding: 7px 9px; border-radius: 8px; border: 1px solid var(--eco-border);">
                     <input type="checkbox" id="settingDisableBuzzerTimerBar" onchange="applySettings()">
-                    <span>Ẩn thanh thời gian chạy khi mở chuông 5s</span>
+                    <span>Không chạy lại thanh thời gian ở 5s bấm chuông (giữ đứng yên)</span>
                 </label>
             </div>
         </div>
@@ -4274,7 +4274,7 @@
             }
         }
 
-        socket.on('startCountdown', (seconds) => {
+        function startAdminQuestionCountdownUI(seconds) {
             adminQuestionCountdownSeconds = parseInt(seconds, 10);
             if (isNaN(adminQuestionCountdownSeconds)) adminQuestionCountdownSeconds = 0;
             
@@ -4294,13 +4294,33 @@
                 } else {
                     clearInterval(adminQuestionCountdownInterval);
                     adminQuestionCountdownInterval = null;
-                    if (document.getElementById('adminQuestionTimerOverlay')) {
-                        setTimeout(() => {
-                            document.getElementById('adminQuestionTimerOverlay').style.display = 'none';
-                        }, 1000);
-                    }
                 }
             }, 1000);
+        }
+
+        socket.on('startCountdown', (seconds) => {
+            startAdminQuestionCountdownUI(seconds);
+        });
+
+        socket.on('startBuzzerCountdown', (data) => {
+            startAdminQuestionCountdownUI((data && data.seconds) ? data.seconds : 5);
+        });
+
+        socket.on('pauseCountdown', () => {
+            if (adminQuestionCountdownInterval) {
+                clearInterval(adminQuestionCountdownInterval);
+                adminQuestionCountdownInterval = null;
+            }
+        });
+
+        socket.on('stopCountdown', () => {
+            if (adminQuestionCountdownInterval) {
+                clearInterval(adminQuestionCountdownInterval);
+                adminQuestionCountdownInterval = null;
+            }
+            if (document.getElementById('adminQuestionTimerOverlay')) {
+                document.getElementById('adminQuestionTimerOverlay').style.display = 'none';
+            }
         });
         // ---- TOGGLE ẨN ĐỒ HỌA VÒNG 2 ----
         function toggleRound2Graphics() {

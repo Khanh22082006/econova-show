@@ -642,11 +642,8 @@
             this._propsRound = (!banner && !introVideoActive && !waiting && PROP_ROUNDS[roundKey]) ? roundKey : null;
 
             const seasonNum = Number(state.settings?.season || 26);
-            // Số vạch chia động cho thanh thời gian Theme Đỏ (Crimson3D):
-            // - KĐ O23–O27: đúng số câu lượt đó (6 lượt riêng, 3x lượt chung O24–27, 2x/3x/4x O23)
-            // - KĐ O13–O22: chia đều theo thời lượng (30s->6, 60s->12, 90s+->12..18)
-            // - Tăng tốc: mặc định 10 vạch ở mọi câu
-            // - Về đích, VCNV, Câu hỏi phụ: mặc định 5 vạch
+            // If externally driven by Econova bridge (running OR held/frozen at progress > 0), never overwrite timer state!
+            if (!this._externalTimer) {
             if (roundKey === 'tangtoc') {
                 this._timerSegments = 10;
             } else if (roundKey === 'vcnv' || roundKey === 'vedich' || roundKey === 'cauphu') {
@@ -666,8 +663,6 @@
             }
 
             if (roundKey === 'khoidong' && seasonNum >= 23) {
-                // O23–O27 Khởi Động: Bottom 3D energy bar shows turn progress (currentQ / totalQ)
-                // with a fast, smooth 320ms easeOutCubic surge animation on every question change!
                 const kd = state.khoiDong || {};
                 const qNum = Number(kd.currentQ || 0);
                 const totalQ = Math.max(1, Number(kd.totalQ || (kd.phase === 'shared' ? 12 : 6)));
@@ -716,6 +711,7 @@
                     this._progress = 0;
                     this._lastDomFill = -1;
                 }
+            }
             }
 
             this._animUntil = Math.max(this._animUntil || 0, performance.now() + 360);
@@ -858,17 +854,18 @@
             if (hudOn) this.hud.draw({ vw, vh });
         }
 
-        setExternalTimer({ running = false, progress = 0, segments = 10, isBuzzer = false } = {}) {
-            this._externalTimer = !!running;
+        setExternalTimer({ running = false, progress = 0, segments = 10, isBuzzer = false, active } = {}) {
+            const p = Math.max(0, Math.min(1, Number(progress) || 0));
+            this._externalTimer = (active !== undefined) ? !!active : (!!running || p > 0.001);
             this._timerRunning = !!running;
-            this._progress = Math.max(0, Math.min(1, Number(progress) || 0));
+            this._progress = p;
             this._timerSegments = Math.max(1, Math.min(36, Math.round(segments || 10)));
             this._timerIsBuzzer = !!isBuzzer;
             if (running) {
                 this._animUntil = Math.max(this._animUntil || 0, performance.now() + 250);
                 this.start();
             }
-            this.renderNow(false);
+            this.renderNow(!running);
         }
 
         renderNow(force) {

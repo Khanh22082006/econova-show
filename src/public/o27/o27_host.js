@@ -85,6 +85,11 @@
             postToFrame({ type: 'o27:stopCountdown' });
         },
 
+        onPauseCountdown() {
+            if (!latestState || !isO27Theme(latestState.settings?.theme)) return;
+            postToFrame({ type: 'o27:pauseCountdown' });
+        },
+
         onResumeVisible() {
             if (!latestState || !isO27Theme(latestState.settings?.theme)) return;
             postToFrame({ type: 'o27:resumeVisible' });

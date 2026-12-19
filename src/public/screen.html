@@ -1237,17 +1237,25 @@
             if (activeCircleAsc) activeCircleAsc.classList.remove('active-pulse');
         }
 
-        socket.on('stopCountdown', () => {
-            stopCountdown();
-        });
+        function pauseCountdown() {
+            clearInterval(timerInterval);
+            stopCountdownAudio();
+            if (window.EconovaO27) window.EconovaO27.onPauseCountdown();
+            var elsDefault = { c: document.getElementById('timerContainerDefault'), b: document.getElementById('timerBarDefault') };
+            var elsAscend = { c: document.getElementById('timerContainerAscend'), b: document.getElementById('timerBarAscend') };
+            var elsV3 = { c: document.getElementById('timerContainerV3'), b: document.getElementById('timerBarV3') };
+            if (elsV3.b) {
+                var handle = elsV3.b.querySelector('#timerHandleV3');
+                if (handle) handle.style.animationPlayState = 'paused';
+            }
+            let activeCircle = elsDefault.c ? elsDefault.c.querySelector('.timer-circle') : null;
+            if (activeCircle) activeCircle.classList.remove('active-pulse');
+            let activeCircleAsc = elsAscend.c ? elsAscend.c.querySelector('.timer-circle') : null;
+            if (activeCircleAsc) activeCircleAsc.classList.remove('active-pulse');
+        }
 
-        socket.on('startBuzzerCountdown', (data) => {
-            const secs = (data && data.seconds) ? data.seconds : 5;
-            if (window.EconovaO27) window.EconovaO27.onStartCountdown(secs, true);
-        });
-
-        socket.on('startCountdown', (seconds) => {
-            if (window.EconovaO27) window.EconovaO27.onStartCountdown(seconds, false);
+        function runCountdownBar(seconds, isBuzzer) {
+            if (window.EconovaO27) window.EconovaO27.onStartCountdown(seconds, Boolean(isBuzzer));
             var els = getTimerEls();
             if (els.c) els.c.style.display = (els.c.id === 'timerContainerDefault' || els.c.id === 'timerContainerV3') ? 'flex' : 'block';
             if (els.b) {
@@ -1256,7 +1264,7 @@
                 els.b.offsetHeight; // trigger reflow
                 els.b.style.transition = 'width 0.05s linear';
                 els.b.classList.remove('warning');
-                if (els.b.id !== 'timerBarV3') els.b.style.background = '';
+                if (els.b.id !== 'timerBarV3') els.b.style.background = isBuzzer ? 'linear-gradient(90deg, #d97706, #fbbf24)' : '';
                 var handle = els.b.querySelector('#timerHandleV3');
                 if (handle) {
                     handle.style.display = 'none';
@@ -1275,7 +1283,7 @@
             }
             
             var startTime = Date.now();
-            var duration = seconds * 1000;
+            var duration = (parseInt(seconds, 10) || 5) * 1000;
             
             clearInterval(timerInterval);
             timerInterval = setInterval(() => {
@@ -1306,11 +1314,28 @@
                     var handle = els.b.querySelector('#timerHandleV3');
                     if (handle) handle.style.display = (percent <= 0) ? 'none' : 'block';
                 }
-                var ind = els.c.querySelector('.timer-circle');
-                if (ind) {
-                    ind.style.left = percent + '%';
+                var indTick = els.c ? els.c.querySelector('.timer-circle') : null;
+                if (indTick) {
+                    indTick.style.left = percent + '%';
                 }
             }, 50);
+        }
+
+        socket.on('stopCountdown', () => {
+            stopCountdown();
+        });
+
+        socket.on('pauseCountdown', () => {
+            pauseCountdown();
+        });
+
+        socket.on('startBuzzerCountdown', (data) => {
+            const secs = (data && data.seconds) ? data.seconds : 5;
+            runCountdownBar(secs, true);
+        });
+
+        socket.on('startCountdown', (seconds) => {
+            runCountdownBar(seconds, false);
         });
 
         socket.on('toggleQRCode', () => {
@@ -1384,9 +1409,10 @@
             var qId = (state.currentQuestion && state.currentQuestion.active) ? (state.currentQuestion.id || state.currentQuestion._id || state.currentQuestion.questionId || state.currentQuestion.idx) : null;
             var buzzed = state.buzzedTeam;
             var questionChanged = (qId !== lastQuestionId);
-            var buzzerTurnedOff = (lastBuzzedTeam && !buzzed);
-            if (questionChanged || buzzerTurnedOff) {
+            if (questionChanged) {
                 stopCountdown();
+            } else if (buzzed && !lastBuzzedTeam) {
+                pauseCountdown();
             }
             lastQuestionId = qId;
             lastBuzzedTeam = buzzed;

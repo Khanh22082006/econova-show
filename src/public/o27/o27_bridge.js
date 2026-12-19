@@ -72,13 +72,15 @@
     let inLockHold = false;
     let inOutro = false;
 
-    // Timer tracking (LEFT -> RIGHT 0% -> 100%)
+    // Timer tracking (LEFT -> RIGHT 0% -> 100%, holds frozen at 100% or buzz point until next question/close)
     let timerRaf = null;
     let timerStartMs = 0;
     let timerDurationMs = 0;
     let timerSegments = 15;
     let timerIsBuzzer = false;
     let timerRunning = false;
+    let timerProgress = 0;
+    let lastQuestionSig = '';
 
     // Rolling score memory { [teamId]: displayedValue }
     const displayedScores = {};
@@ -736,7 +738,7 @@
         if (IS_OVERLAY) renderOverlayMode(state, stageKind);
         else renderDisplayMode(state, stageKind);
 
-        if (stageKind !== 'question' && timerRunning) {
+        if (stageKind !== 'question' && (timerRunning || timerProgress > 0)) {
             stopCountdown();
         }
 
@@ -759,9 +761,18 @@
         if (!state) return;
         currentState = state;
 
-        // Automatically stop & clear timer bar if someone buzzes or question gets resolved!
+        const qObj = state.currentQuestion || {};
+        const qSig = qObj.active ? `${qObj.points || 0}|${qObj.idx ?? ''}|${qObj.text || ''}` : '';
+        if (qSig !== lastQuestionSig) {
+            if (lastQuestionSig !== '' || !qObj.active) {
+                stopCountdown();
+            }
+            lastQuestionSig = qSig;
+        }
+
+        // Freeze (HOLD IN PLACE) when someone buzzes or question gets resolved — NEVER wipe to 0%!
         if (timerRunning && (state.buzzedTeam != null || (state.currentQuestion && state.currentQuestion.resolved))) {
-            stopCountdown();
+            pauseCountdown();
         }
 
         if (state.showOverallScoreboard || state.showQRCode || state.isVideoPlaying || state.activeRound === 1) {
@@ -864,6 +875,39 @@
         timerBeamTicks.style.backgroundImage = `repeating-linear-gradient(90deg, transparent 0, transparent calc(${pct}% - 2px), rgba(38, 2, 10, 0.72) calc(${pct}% - 2px), rgba(38, 2, 10, 0.72) ${pct}%)`;
     }
 
+    function renderTimerProgress(p, running) {
+        const clamped = Math.max(0, Math.min(1, Number(p) || 0));
+        timerProgress = clamped;
+        const hasBar = clamped > 0.001;
+
+        if (activeEngine === 'realtime3d' && olympia3D && typeof olympia3D.setExternalTimer === 'function') {
+            olympia3D.setExternalTimer({
+                active: running || hasBar,
+                running: Boolean(running),
+                progress: clamped,
+                segments: timerSegments,
+                isBuzzer: timerIsBuzzer
+            });
+        } else if (timerBeamWrap && timerBeamFill && timerBeamFlare) {
+            if (running || hasBar) {
+                positionWebmTimerBeam();
+                buildCrimsonTicksBg(timerSegments);
+                timerBeamWrap.classList.toggle('buzzer-mode', timerIsBuzzer);
+                timerBeamWrap.style.display = 'block';
+                const pct = (clamped * 100).toFixed(3) + '%';
+                timerBeamFill.style.width = pct;
+                timerBeamFlare.style.left = pct;
+                timerBeamFlare.style.opacity = (running && clamped > 0.004 && clamped < 0.996) ? '1' : '0';
+            } else {
+                timerBeamWrap.style.display = 'none';
+                timerBeamWrap.classList.remove('buzzer-mode');
+                timerBeamFill.style.width = '0%';
+                timerBeamFlare.style.left = '0%';
+                timerBeamFlare.style.opacity = '0';
+            }
+        }
+    }
+
     function startCountdown(seconds, isBuzzer = false) {
         const secs = Math.max(1, parseInt(seconds, 10) || 15);
         timerStartMs = performance.now();
@@ -871,64 +915,48 @@
         timerSegments = secs;
         timerIsBuzzer = Boolean(isBuzzer);
         timerRunning = true;
+        timerProgress = 0;
         if (timerRaf) cancelAnimationFrame(timerRaf);
-
-        if (activeEngine === 'webm_alpha' && timerBeamWrap) {
-            positionWebmTimerBeam();
-            buildCrimsonTicksBg(timerSegments);
-            timerBeamWrap.classList.toggle('buzzer-mode', timerIsBuzzer);
-            timerBeamWrap.style.display = 'block';
-        }
 
         const tick = (now) => {
             if (!timerRunning) return;
             const elapsed = Math.max(0, now - timerStartMs);
             const p = Math.min(1, elapsed / timerDurationMs);
-
-            if (activeEngine === 'realtime3d' && olympia3D && typeof olympia3D.setExternalTimer === 'function') {
-                olympia3D.setExternalTimer({
-                    running: p < 1,
-                    progress: p,
-                    segments: timerSegments,
-                    isBuzzer: timerIsBuzzer
-                });
-            } else if (timerBeamWrap && timerBeamFill && timerBeamFlare) {
-                const pct = (p * 100).toFixed(3) + '%';
-                timerBeamFill.style.width = pct;
-                timerBeamFlare.style.left = pct;
-                timerBeamFlare.style.opacity = (p > 0.004 && p < 0.996) ? '1' : '0';
-            }
-
             if (p < 1) {
+                renderTimerProgress(p, true);
                 timerRaf = requestAnimationFrame(tick);
             } else {
-                // Q8: Cleanly clear & hide beam right when countdown finishes (ZERO leftover dot/bar!)
-                setTimeout(() => {
-                    if (timerRunning && (performance.now() - timerStartMs) >= timerDurationMs - 20) {
-                        stopCountdown();
-                    }
-                }, 120);
+                // Hold FULL at 100% (standing still, flare off) until 5s buzzer restarts it or next question clears it!
+                pauseCountdown(1);
             }
         };
         timerRaf = requestAnimationFrame(tick);
     }
 
-    function stopCountdown() {
+    function pauseCountdown(overrideProgress) {
+        if (timerRunning && overrideProgress === undefined && timerDurationMs > 0) {
+            const elapsed = Math.max(0, performance.now() - timerStartMs);
+            timerProgress = Math.min(1, elapsed / timerDurationMs);
+        } else if (typeof overrideProgress === 'number') {
+            timerProgress = Math.max(0, Math.min(1, overrideProgress));
+        }
         timerRunning = false;
-        timerIsBuzzer = false;
         if (timerRaf) {
             cancelAnimationFrame(timerRaf);
             timerRaf = null;
         }
-        if (timerBeamWrap) {
-            timerBeamWrap.style.display = 'none';
-            timerBeamWrap.classList.remove('buzzer-mode');
+        renderTimerProgress(timerProgress, false);
+    }
+
+    function stopCountdown() {
+        timerRunning = false;
+        timerIsBuzzer = false;
+        timerProgress = 0;
+        if (timerRaf) {
+            cancelAnimationFrame(timerRaf);
+            timerRaf = null;
         }
-        if (timerBeamFill) timerBeamFill.style.width = '0%';
-        if (timerBeamFlare) timerBeamFlare.style.left = '0%';
-        if (olympia3D && typeof olympia3D.setExternalTimer === 'function') {
-            olympia3D.setExternalTimer({ running: false, progress: 0, segments: timerSegments, isBuzzer: false });
-        }
+        renderTimerProgress(0, false);
     }
 
     // Q15: 0ms Tab-Switch / OBS Hide-Show Recovery WITHOUT replaying intro!
@@ -951,6 +979,9 @@
                 webmCtx.drawImage(webmVideo, 0, 0, webmCanvas.width, webmCanvas.height);
             }
         }
+        if (timerProgress > 0.001 && !timerRunning) {
+            renderTimerProgress(timerProgress, false);
+        }
     }
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden) recoverOnVisible();
@@ -964,6 +995,7 @@
         if (!d || typeof d !== 'object') return;
         if (d.type === 'o27:state') applyEconovaState(d.state);
         else if (d.type === 'o27:countdown') startCountdown(d.seconds, Boolean(d.isBuzzer));
+        else if (d.type === 'o27:pauseCountdown') pauseCountdown();
         else if (d.type === 'o27:stopCountdown') stopCountdown();
         else if (d.type === 'o27:resumeVisible') recoverOnVisible();
     });
@@ -972,6 +1004,7 @@
     window.O27Stage = {
         applyState: applyEconovaState,
         startCountdown,
+        pauseCountdown,
         stopCountdown,
         recoverOnVisible,
         setBakeCanvasOnly: (flag) => {
