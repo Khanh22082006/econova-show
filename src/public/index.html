@@ -4,6 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" type="image/png" href="/assets/logo-owl.png">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="/assets/icon-192.png">
+    <meta name="theme-color" content="#07090f">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Econova Show">
+    <script src="/pwa-register.js" defer></script>
     <title>ECONOVA 2026: ASCEND | EEC - NEU</title>
     
     <!-- GOOGLE FONTS: BE VIETNAM PRO & MONTSERRAT CHUẨN 100% TIẾNG VIỆT -->
@@ -582,6 +589,7 @@
 <body>
 
     <div class="account-topbar" id="accountTopbar">
+        <button type="button" class="acc-btn" id="pwaInstallBtn" onclick="installEconovaPWA()" style="display:none; align-items:center; gap:5px; border-color:rgba(56,189,248,0.45); color:#7dd3fc;">📲 Cài App (PWA)</button>
         <span class="acc-pill" id="accGuestHint">🛡️ Bảo mật đa lớp: Tài khoản Host + PIN &amp; Mật khẩu phòng</span>
         <button type="button" class="acc-btn primary" id="btnOpenAuthModal" onclick="openAccountModal('login')">👤 Đăng nhập / Lập tài khoản</button>
     </div>
@@ -1260,9 +1268,11 @@
         function renderAccountTopbar() {
             const bar = document.getElementById('accountTopbar');
             if (!bar) return;
+            const pwaBtnHtml = `<button type="button" class="acc-btn" id="pwaInstallBtn" onclick="installEconovaPWA()" style="display:none; align-items:center; gap:5px; border-color:rgba(56,189,248,0.45); color:#7dd3fc;">📲 Cài App (PWA)</button>`;
             if (currentAccountUser) {
                 const roleLabel = currentAccountUser.role === 'superadmin' ? 'SUPERADMIN' : 'HOST';
                 bar.innerHTML = `
+                    ${pwaBtnHtml}
                     <span class="acc-pill">👤 <b>${currentAccountUser.displayName}</b> (@${currentAccountUser.username}) <span class="acc-badge-role">${roleLabel}</span></span>
                     <button type="button" class="acc-btn primary" onclick="openMyRoomsModal()">📂 Phòng của tôi</button>
                     <button type="button" class="acc-btn" onclick="openAccountModal('password')">🔐 Đổi MK</button>
@@ -1270,10 +1280,12 @@
                 `;
             } else {
                 bar.innerHTML = `
+                    ${pwaBtnHtml}
                     <span class="acc-pill">🛡️ Bảo mật đa lớp: Tài khoản Host + PIN &amp; Mật khẩu phòng</span>
                     <button type="button" class="acc-btn primary" onclick="openAccountModal('login')">👤 Đăng nhập / Lập tài khoản</button>
                 `;
             }
+            if (typeof window.syncEconovaPwaBtn === 'function') window.syncEconovaPwaBtn();
         }
 
         async function refreshAccountSession() {

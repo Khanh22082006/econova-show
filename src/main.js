@@ -55,7 +55,7 @@ function createWindow() {
         height: 720,
         show: false,
         autoHideMenuBar: true, // Ẩn thanh menu trên cùng
-        icon: path.join(__dirname, 'public/assets/logo-owl.png'), // Logo Cú Econova chính thức
+        icon: path.join(__dirname, 'public/assets/icon-512.png'), // Logo Cú Econova chính thức (512x512 đa nền tảng)
         webPreferences: {
             nodeIntegration: false,
             contextIsolation: true,
@@ -131,7 +131,7 @@ function createWindow() {
         if (input.key === 'F11') {
             event.preventDefault();
         }
-        if (input.control && input.shift && input.key.toLowerCase() === 'q') {
+        if ((input.control || input.meta) && input.shift && input.key.toLowerCase() === 'q') {
             console.log('Emergency exit triggered');
             global.isQuitting = true;
             app.quit();
@@ -271,7 +271,7 @@ app.whenReady().then(() => {
 
 app.on('browser-window-created', (e, window) => {
     window.webContents.on('before-input-event', (event, input) => {
-        if (input.key === 'F5' || (input.control && (input.key === 'r' || input.key === 'R'))) {
+        if (input.key === 'F5' || ((input.control || input.meta) && (input.key === 'r' || input.key === 'R'))) {
             window.reload();
             event.preventDefault();
         }

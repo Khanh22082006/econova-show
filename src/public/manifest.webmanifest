@@ -1,0 +1,45 @@
+{
+  "name": "Econova Show — Sân Khấu & Thi Đấu",
+  "short_name": "Econova Show",
+  "description": "Hệ thống trình chiếu, điều hành & bấm chuông trực tuyến cho cuộc thi Econova (EEC - NEU).",
+  "start_url": "/index.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#07090f",
+  "theme_color": "#07090f",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Thí Sinh (Bấm Chuông)",
+      "short_name": "Thí Sinh",
+      "url": "/contestant.html",
+      "icons": [{ "src": "/assets/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "MC Dashboard",
+      "short_name": "MC",
+      "url": "/mc.html",
+      "icons": [{ "src": "/assets/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Quản Trị Viên (Admin)",
+      "short_name": "Admin",
+      "url": "/admin.html",
+      "icons": [{ "src": "/assets/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

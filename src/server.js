@@ -785,10 +785,13 @@ app.use(express.static(path.join(__dirname, 'public'), staticOptions));
 app.get('/api/capabilities', (req, res) => {
     const isDesktop = process.env.IS_DESKTOP_APP === 'true';
     const isWindows = process.platform === 'win32';
+    const isMac = process.platform === 'darwin';
     res.json({
         isDesktopApp: isDesktop,
         isWindows,
-        pptAvailable: isDesktop && isWindows,
+        isMac,
+        platform: process.platform,
+        pptAvailable: isDesktop && (isWindows || isMac),
         cloudMode: !isDesktop,
         hasCloudPersistence: Boolean(UPSTASH_URL && UPSTASH_TOKEN)
     });
