@@ -1,8 +1,10 @@
 /**
- * ECONOVA ↔ OLYMPIA 27 AUTHENTIC 3D / WEBM ALPHA BRIDGE
- * - Desktop Electron App (`auto` or `realtime3d`): runs authentic Olympia3DEngine + Olympia3DScene (Three.js v0.149).
- * - Web (`auto` or `webm_alpha`): plays exact VP9 Alpha WebM clips baked directly from Olympia3DScene (0% WebGL cost!),
- *   keeping the identical DOM + olympia3d-themes.css typography, packages, scores, timer & hope_star.webm on top!
+ * ECONOVA ↔ AUTHENTIC 3D BROADCAST ENGINE BRIDGE (Sapphire3D & Crimson3D)
+ * - Default (`auto`) on BOTH Web & Desktop App: runs authentic 60fps Three.js Olympia3DScene when WebGL is available.
+ * - Automatic Fallback (no-WebGL / weak GPU or `webm_alpha` setting): plays REAL multi-frame animated VP9/Alpha WebM
+ *   clips via an anti-IDM offscreen-video -> Canvas 2D blitter, paired with 160 pixel-exact pure-3D WebP sprites
+ *   and pixel-exact recessed 3D bottom timer beam.
+ * - 0ms Tab-Switch recovery, rolling score counter + flash glow, strict 0/3 unhighlighted rule, 5s amber-gold buzzer bar.
  */
 (function () {
     'use strict';
@@ -22,16 +24,46 @@
     const idleLogo = document.getElementById('o27IdleLogo');
     const canvas3D = document.getElementById('olympia3dCanvas');
     const mediaStage = document.getElementById('o27MediaStage');
-    const webmVideo = document.getElementById('o27WebmLayer');
+    const webmCanvas = document.getElementById('o27WebmCanvas');
+    const webmCtx = webmCanvas ? webmCanvas.getContext('2d') : null;
     const activeSprite = document.getElementById('o27ActiveSprite');
     const buzzedSprite = document.getElementById('o27BuzzedSprite');
+    const timerBeamWrap = document.getElementById('o27TimerBeamWrap');
+    const timerBeamFill = document.getElementById('o27TimerBeamFill');
+    const timerBeamTicks = document.getElementById('o27TimerBeamTicks');
+    const timerBeamFlare = document.getElementById('o27TimerBeamFlare');
 
-    let isDesktopApp = /Electron/i.test(navigator.userAgent || '');
+    // Offscreen <video> NEVER mounted in DOM -> prevents IDM ("Download this video") overlay on LED browsers!
+    const webmVideo = document.createElement('video');
+    webmVideo.muted = true;
+    webmVideo.playsInline = true;
+    webmVideo.preload = 'auto';
+    webmVideo.crossOrigin = 'anonymous';
+
+    let webglSupported = null;
+    function hasHardwareWebGL() {
+        if (webglSupported !== null) return webglSupported;
+        try {
+            const c = document.createElement('canvas');
+            const gl = c.getContext('webgl2') || c.getContext('webgl') || c.getContext('experimental-webgl');
+            webglSupported = Boolean(gl && !gl.isContextLost());
+        } catch (_) {
+            webglSupported = false;
+        }
+        return webglSupported;
+    }
+
     let activeEngine = null; // 'realtime3d' | 'webm_alpha'
-    let activeO27Theme = 'sapphire3d'; // 'sapphire3d' | 'crimson3d'
+    let activeO27Theme = 'sapphire3d';
     let olympia3D = null;
     let currentState = null;
+    let currentStageKind = 'hidden';
     let spriteManifest = null;
+
+    // Anti-IDM canvas blit loop
+    let blitRaf = null;
+    let currentWebmSrc = '';
+    let pendingLoopSrc = '';
 
     // Lifecycle tracking (AGENTS.md: 1s hold after lockPackage before transitioning to question)
     let lastLockedAt = null;
@@ -40,41 +72,35 @@
     let inLockHold = false;
     let inOutro = false;
 
-    // Timer tracking
+    // Timer tracking (LEFT -> RIGHT 0% -> 100%)
     let timerRaf = null;
     let timerStartMs = 0;
     let timerDurationMs = 0;
-    let currentWebmSrc = '';
+    let timerSegments = 15;
+    let timerIsBuzzer = false;
+    let timerRunning = false;
 
-    // Scale 1920x1080 containers cleanly to viewport
+    // Rolling score memory { [teamId]: displayedValue }
+    const displayedScores = {};
+    const scoreAnimRafs = {};
+
     function updateViewportScale() {
         const vw = window.innerWidth || 1920;
         const vh = window.innerHeight || 1080;
         const scale = Math.min(vw / 1920, vh / 1080);
+        const leftPx = `${(vw - 1920 * scale) / 2}px`;
+        const topPx = `${(vh - 1080 * scale) / 2}px`;
         document.documentElement.style.setProperty('--stage-scale', String(scale));
-        if (mainContainer) {
-            mainContainer.style.transformOrigin = 'top left';
-            mainContainer.style.width = '1920px';
-            mainContainer.style.height = '1080px';
-            mainContainer.style.position = 'fixed';
-            mainContainer.style.left = `${(vw - 1920 * scale) / 2}px`;
-            mainContainer.style.top = `${(vh - 1080 * scale) / 2}px`;
-            mainContainer.style.transform = `scale(${scale})`;
-        }
-        if (mediaStage) {
-            mediaStage.style.transformOrigin = 'top left';
-            mediaStage.style.width = '1920px';
-            mediaStage.style.height = '1080px';
-            mediaStage.style.left = `${(vw - 1920 * scale) / 2}px`;
-            mediaStage.style.top = `${(vh - 1080 * scale) / 2}px`;
-            mediaStage.style.transform = `scale(${scale})`;
-        }
-        if (vdPkgOverlay) {
-            vdPkgOverlay.style.transformOrigin = 'top left';
-            vdPkgOverlay.style.left = `${(vw - 1920 * scale) / 2}px`;
-            vdPkgOverlay.style.top = `${(vh - 1080 * scale) / 2}px`;
-            vdPkgOverlay.style.transform = `scale(${scale})`;
-        }
+        [mainContainer, mediaStage, vdPkgOverlay].forEach(el => {
+            if (!el) return;
+            el.style.transformOrigin = 'top left';
+            el.style.width = '1920px';
+            el.style.height = '1080px';
+            el.style.position = 'fixed';
+            el.style.left = leftPx;
+            el.style.top = topPx;
+            el.style.transform = `scale(${scale})`;
+        });
         if (olympia3D && typeof olympia3D.renderNow === 'function') {
             olympia3D.renderNow(true);
         }
@@ -83,17 +109,7 @@
     updateViewportScale();
 
     if (!IS_BAKE) {
-        fetch('/api/capabilities')
-            .then(r => r.ok ? r.json() : null)
-            .then(cap => {
-                if (cap && typeof cap.isDesktopApp === 'boolean') {
-                    isDesktopApp = cap.isDesktopApp;
-                    if (currentState) applyEconovaState(currentState);
-                }
-            })
-            .catch(() => {});
-
-        fetch('/o27/media/sprites/manifest.json?v=2')
+        fetch('/o27/media/sprites/manifest.json?v=3')
             .then(r => r.ok ? r.json() : null)
             .then(m => {
                 if (m && typeof m === 'object') {
@@ -111,10 +127,14 @@
 
     function resolveEngineMode(state) {
         if (IS_BAKE) return 'realtime3d';
+        const urlEngine = new URLSearchParams(window.location.search).get('engine');
+        if (urlEngine === '3d' || urlEngine === 'realtime3d') return 'realtime3d';
+        if (urlEngine === 'webm' || urlEngine === 'webm_alpha') return 'webm_alpha';
         const pref = (state && state.settings && state.settings.v4EngineMode) || 'auto';
-        if (pref === 'realtime3d') return 'realtime3d';
+        if (pref === 'realtime3d') return hasHardwareWebGL() ? 'realtime3d' : 'webm_alpha';
         if (pref === 'webm_alpha') return 'webm_alpha';
-        return isDesktopApp ? 'realtime3d' : 'webm_alpha';
+        // Auto default on BOTH Web & Desktop: real-time 60fps Three.js 3D whenever WebGL is supported; WebM fallback otherwise!
+        return hasHardwareWebGL() ? 'realtime3d' : 'webm_alpha';
     }
 
     function applyThemeClasses(o27Theme) {
@@ -125,14 +145,51 @@
         document.documentElement.classList.add('o3d-active');
     }
 
+    function startWebmBlitLoop() {
+        if (blitRaf) return;
+        const step = () => {
+            if (activeEngine !== 'webm_alpha' || !webmCtx || !webmCanvas) {
+                blitRaf = null;
+                return;
+            }
+            if (webmVideo.readyState >= 2 && webmVideo.videoWidth > 0) {
+                webmCtx.clearRect(0, 0, webmCanvas.width, webmCanvas.height);
+                webmCtx.drawImage(webmVideo, 0, 0, webmCanvas.width, webmCanvas.height);
+            }
+            blitRaf = requestAnimationFrame(step);
+        };
+        blitRaf = requestAnimationFrame(step);
+    }
+
+    function stopWebmBlitLoop() {
+        if (blitRaf) {
+            cancelAnimationFrame(blitRaf);
+            blitRaf = null;
+        }
+    }
+
+    // Seamless Intro -> Loop chaining with zero black flash (canvas keeps last drawn frame!)
+    webmVideo.addEventListener('ended', () => {
+        if (pendingLoopSrc && currentWebmSrc !== pendingLoopSrc) {
+            currentWebmSrc = pendingLoopSrc;
+            pendingLoopSrc = '';
+            webmVideo.loop = true;
+            webmVideo.src = currentWebmSrc;
+            webmVideo.load();
+            webmVideo.play().catch(() => {});
+        }
+    });
+
     function ensureEngine(engineType, o27Theme) {
         applyThemeClasses(o27Theme);
         if (engineType === 'realtime3d') {
             document.documentElement.classList.remove('o27-webm-on');
+            stopWebmBlitLoop();
             if (mediaStage) mediaStage.style.display = 'none';
-            webmVideo.style.display = 'none';
-            if (activeSprite) activeSprite.style.display = 'none';
-            if (buzzedSprite) buzzedSprite.style.display = 'none';
+            if (webmCanvas) webmCanvas.style.display = 'none';
+            if (activeSprite) { activeSprite.classList.remove('visible'); activeSprite.style.display = 'none'; }
+            if (buzzedSprite) { buzzedSprite.classList.remove('visible'); buzzedSprite.style.display = 'none'; }
+            if (timerBeamWrap) timerBeamWrap.style.display = 'none';
             try { webmVideo.pause(); } catch (e) {}
             canvas3D.style.display = 'block';
             if (!olympia3D && typeof window.Olympia3DEngine !== 'undefined') {
@@ -150,19 +207,24 @@
             document.documentElement.classList.add('o27-webm-on');
             canvas3D.style.display = 'none';
             if (mediaStage) mediaStage.style.display = 'block';
+            if (webmCanvas) webmCanvas.style.display = 'block';
             activeEngine = 'webm_alpha';
+            startWebmBlitLoop();
         }
     }
 
     function applyPlateSprite(imgEl, o27Theme, tc, slotIdx, stateName) {
         if (!imgEl) return;
-        if (slotIdx < 0 || !spriteManifest) {
+        const map = (spriteManifest && spriteManifest.sprites) ? spriteManifest.sprites : spriteManifest;
+        if (slotIdx < 0 || !map) {
+            imgEl.classList.remove('visible');
             imgEl.style.display = 'none';
             return;
         }
         const key = `${o27Theme}_${MODE}_${tc}t_s${slotIdx}_${stateName}`;
-        const rect = spriteManifest[key];
+        const rect = map[key];
         if (!rect) {
+            imgEl.classList.remove('visible');
             imgEl.style.display = 'none';
             return;
         }
@@ -170,18 +232,19 @@
         imgEl.style.top = (rect.y * 100) + '%';
         imgEl.style.width = (rect.w * 100) + '%';
         imgEl.style.height = (rect.h * 100) + '%';
-        const url = `/o27/media/sprites/${key}.webp?v=2`;
+        const url = `/o27/media/sprites/${key}.webp?v=3`;
         if (imgEl.dataset.src !== url) {
             imgEl.dataset.src = url;
             imgEl.src = url;
         }
         imgEl.style.display = 'block';
+        requestAnimationFrame(() => imgEl.classList.add('visible'));
     }
 
     function updatePlateSprites(o27Theme, stageKind, state) {
         if (activeEngine !== 'webm_alpha' || stageKind !== 'question') {
-            if (activeSprite) activeSprite.style.display = 'none';
-            if (buzzedSprite) buzzedSprite.style.display = 'none';
+            if (activeSprite) { activeSprite.classList.remove('visible'); activeSprite.style.display = 'none'; }
+            if (buzzedSprite) { buzzedSprite.classList.remove('visible'); buzzedSprite.style.display = 'none'; }
             return;
         }
         const teams = (state && state.teams) || [];
@@ -198,50 +261,64 @@
             ? teams.findIndex(t => Number(t.id) === Number(state.buzzedTeam))
             : -1;
 
-        // If the same team is both active and buzzed, buzzed gold takes visual priority cleanly
         applyPlateSprite(activeSprite, o27Theme, tc, (activeIdx === buzzedIdx ? -1 : activeIdx), 'active');
         applyPlateSprite(buzzedSprite, o27Theme, tc, buzzedIdx, 'buzzed');
     }
 
-    function setWebmClip(o27Theme, stageKind, customMedia, teamCount) {
+    function setWebmClip(o27Theme, stageKind, customMedia, teamCount, stageChanged) {
         if (activeEngine !== 'webm_alpha') return;
-        // On OBS Overlay, Idle has NO video (100% transparent!)
-        if (IS_OVERLAY && (stageKind === 'idle' || stageKind === 'hidden')) {
+        if ((IS_OVERLAY && stageKind === 'idle') || stageKind === 'hidden') {
             if (mediaStage) mediaStage.style.display = 'none';
-            webmVideo.style.display = 'none';
+            if (webmCanvas) webmCanvas.style.display = 'none';
             try { webmVideo.pause(); } catch (e) {}
             currentWebmSrc = '';
-            return;
-        }
-        if (stageKind === 'hidden') {
-            if (mediaStage) mediaStage.style.display = 'none';
-            webmVideo.style.display = 'none';
-            try { webmVideo.pause(); } catch (e) {}
-            currentWebmSrc = '';
+            pendingLoopSrc = '';
             return;
         }
 
-        const customKeyMap = {
-            idle: 'stage_idle',
-            package: 'grid_loop',
-            question: 'question_loop'
-        };
+        const customKeyMap = { idle: 'stage_idle', package: 'grid_loop', question: 'question_loop' };
         const cKey = customKeyMap[stageKind];
         const customUrl = (customMedia && cKey && customMedia[cKey]) ? customMedia[cKey] : '';
         const tc = Math.max(2, Math.min(6, Number(teamCount) || 4));
-        const defaultUrl = stageKind === 'question'
-            ? `/o27/media/${o27Theme}_${MODE}_question_${tc}t.webm?v=2`
-            : `/o27/media/${o27Theme}_${MODE}_${stageKind}.webm?v=2`;
-        const targetUrl = customUrl || defaultUrl;
+
+        let loopUrl = '';
+        let introUrl = '';
+        if (customUrl) {
+            loopUrl = customUrl;
+        } else if (stageKind === 'question') {
+            loopUrl = `/o27/media/${o27Theme}_${MODE}_question_${tc}t.webm?v=3`;
+            introUrl = `/o27/media/${o27Theme}_${MODE}_question_${tc}t_intro.webm?v=3`;
+        } else if (stageKind === 'package') {
+            loopUrl = `/o27/media/${o27Theme}_${MODE}_package.webm?v=3`;
+            introUrl = `/o27/media/${o27Theme}_${MODE}_package_intro.webm?v=3`;
+        } else {
+            loopUrl = `/o27/media/${o27Theme}_${MODE}_idle.webm?v=3`;
+        }
 
         if (mediaStage) mediaStage.style.display = 'block';
-        webmVideo.style.display = 'block';
-        if (currentWebmSrc !== targetUrl) {
-            currentWebmSrc = targetUrl;
-            webmVideo.src = targetUrl;
+        if (webmCanvas) webmCanvas.style.display = 'block';
+        startWebmBlitLoop();
+
+        const hasIntro = Boolean(introUrl && spriteManifest && spriteManifest.intros && spriteManifest.intros[`${o27Theme}_${MODE}_${stageKind === 'question' ? 'question_' + tc + 't' : stageKind}`]);
+
+        if (stageChanged && hasIntro) {
+            currentWebmSrc = introUrl;
+            pendingLoopSrc = loopUrl;
+            webmVideo.loop = false;
+            webmVideo.src = introUrl;
+            webmVideo.load();
+            webmVideo.play().catch(() => {});
+            return;
+        }
+
+        if (currentWebmSrc !== loopUrl && currentWebmSrc !== introUrl) {
+            currentWebmSrc = loopUrl;
+            pendingLoopSrc = '';
+            webmVideo.loop = true;
+            webmVideo.src = loopUrl;
             webmVideo.load();
         }
-        webmVideo.play().catch(() => {});
+        if (webmVideo.paused) webmVideo.play().catch(() => {});
     }
 
     function buildPackageStageHtml(state) {
@@ -274,10 +351,11 @@
             return `<div class="vd-pkg-row" data-pkg-mode="dots">${colsHtml}</div>`;
         }
 
-        // Mode 2 & Mode 3: 3 columns (10 / 20 / 40 ĐIỂM) with qPerTeam dots
-        const list = (pkgSource && Array.isArray(pkgSource.questions))
+        // Mode 2 & Mode 3: strictly EXACTLY qPerTeam dots per column (NEVER 4 dots for 3 questions!)
+        const rawList = (pkgSource && Array.isArray(pkgSource.questions))
             ? pkgSource.questions
             : (pkgSource && Array.isArray(pkgSource.package) ? pkgSource.package : []);
+        const list = rawList.slice(0, qPerTeam);
 
         const colsHtml = levels.map(pt => {
             const hasAnyAtPt = list.some(q => q && Number(q.points) === pt);
@@ -302,30 +380,47 @@
     }
 
     function buildMappedO27State(state, stageKind) {
-        const pkg = state.lockedPackage;
         const q = state.currentQuestion || {};
-        const mainTeamId = (pkg && pkg.mainTeamId) || q.mainTeamId || (state.turnOrder && state.turnOrder[0]) || 1;
-        const pkgList = (pkg && Array.isArray(pkg.questions))
-            ? pkg.questions.map(x => ({ points: x.points }))
-            : (q.active ? [{ points: q.points || 10 }] : []);
+        const pkg = state.lockedPackage;
+        const mainTeamId = state.bakeNeutral
+            ? null
+            : ((pkg && pkg.mainTeamId) || q.mainTeamId || (state.turnOrder && state.turnOrder[0]) || 1);
         const isRevealed = Boolean(q.active && !q.isHidden);
-        const phase = stageKind === 'package' ? 'choosing' : (stageKind === 'question' ? 'question' : 'idle');
+        const pkgList = (pkg && Array.isArray(pkg.questions))
+            ? pkg.questions.map(x => ({ points: x.points || 10, result: x.result || null }))
+            : (q.active ? [{ points: q.points || 10 }] : []);
 
+        const o27Theme = mapThemeName(state.settings?.theme);
         return {
-            currentRound: stageKind === 'idle' ? 'waiting' : 'vedich',
+            currentRound: stageKind === 'idle' || stageKind === 'hidden' ? 'setup' : 'vedich',
             settings: {
-                visualTheme: activeO27Theme,
+                visualTheme: o27Theme,
+                displayTheme: o27Theme,
                 graphicsQuality: 'ultra',
-                season: 26
+                season: 27,
+                quality: 'ultra'
             },
-            teams: (state.teams || []).map(t => ({ id: t.id, name: t.name, score: t.score })),
-            buzzer: { buzzedTeam: state.buzzedTeam != null ? state.buzzedTeam : null },
+            matchConfig: {
+                teams: (state.teams || []).map(t => ({
+                    id: t.id,
+                    name: t.name,
+                    score: t.score
+                }))
+            },
+            buzzer: {
+                buzzedTeam: state.buzzedTeam != null ? String(state.buzzedTeam) : ''
+            },
+            players: (state.teams || []).map(t => ({
+                id: t.id,
+                name: t.name,
+                score: t.score
+            })),
             veDich: {
-                phase,
+                phase: stageKind === 'package' ? 'choosing' : (state.buzzedTeam ? 'stealing' : 'question'),
                 currentPlayer: state.bakeNeutral ? null : mainTeamId,
                 currentQIndex: isRevealed ? (pkg ? pkg.currentIndex : 0) : -1,
                 layoutRevealed: stageKind === 'question',
-                packages: { [mainTeamId]: pkgList },
+                packages: { [mainTeamId || 1]: pkgList },
                 hopeStar: { active: Boolean(q.isHopeStar) }
             }
         };
@@ -343,16 +438,67 @@
         inner.textContent = text || '';
         let sz = startSize;
         const len = (text || '').length;
-        // Gentle proportional scaling from each view's native broadcast size
         if (len > 340) sz = Math.round(startSize * 0.72);
         else if (len > 240) sz = Math.round(startSize * 0.82);
         else if (len > 170) sz = Math.round(startSize * 0.90);
         el.style.fontSize = sz + 'px';
-        // Measure natural wrapped height of inner <span> (100% immune to parent height: 100%!)
         while (inner.offsetHeight > maxHeightPx && sz > minSize) {
             sz -= 2;
             el.style.fontSize = sz + 'px';
         }
+    }
+
+    function applyRollingScore(el, key, targetVal) {
+        if (!el) return;
+        const num = Number(targetVal);
+        if (!Number.isFinite(num)) {
+            el.textContent = String(targetVal ?? '—');
+            return;
+        }
+        const prev = displayedScores[key];
+        const updateDigits = (v) => {
+            const s = String(Math.round(v));
+            el.textContent = s;
+            el.classList.toggle('score-4digit', s.length >= 4);
+        };
+        if (IS_BAKE || prev === undefined || prev === num) {
+            displayedScores[key] = num;
+            updateDigits(num);
+            return;
+        }
+        if (scoreAnimRafs[key]) cancelAnimationFrame(scoreAnimRafs[key]);
+        const from = prev;
+        const t0 = performance.now();
+        const dur = 380;
+        el.classList.remove('o27-score-flash');
+        void el.offsetWidth;
+        el.classList.add('o27-score-flash');
+
+        const step = (now) => {
+            const k = Math.min(1, (now - t0) / dur);
+            const eased = 1 - Math.pow(1 - k, 3);
+            const cur = from + (num - from) * eased;
+            updateDigits(cur);
+            if (k < 1) {
+                scoreAnimRafs[key] = requestAnimationFrame(step);
+            } else {
+                displayedScores[key] = num;
+                updateDigits(num);
+                delete scoreAnimRafs[key];
+            }
+        };
+        scoreAnimRafs[key] = requestAnimationFrame(step);
+    }
+
+    function pkgClassSuffix(pkg, p, i, isRevealed) {
+        // Strict AGENTS.md + Q6/Q10: At 0/3 (currentIndex < 0 or !isRevealed), ZERO pills highlighted!
+        if (!pkg) return isRevealed ? ' active' : '';
+        const ci = typeof pkg.currentIndex === 'number' ? pkg.currentIndex : -1;
+        if (isRevealed && ci === i) return ' active';
+        if (p && p.result === 'correct') return ' vd-res-correct';
+        if (p && p.result === 'wrong') return ' vd-res-wrong';
+        if (ci > i) return ' done';
+        return '';
     }
 
     function renderDisplayMode(state, stageKind) {
@@ -374,7 +520,6 @@
             return;
         }
 
-        // stageKind === 'question'
         vdPkgOverlay.style.display = 'none';
         mainContainer.style.display = 'block';
         layoutFocus.classList.add('visible');
@@ -389,14 +534,6 @@
         const activeTeam = teams.find(t => Number(t.id) === Number(mainTeamId));
         const pkgs = (pkg && Array.isArray(pkg.questions)) ? pkg.questions : (q.active ? [{ points: q.points || 10 }] : []);
 
-        // Strictly obey AGENTS.md: NEVER highlight package pills while isHidden === true!
-        const pkgClassSuffix = (i) => {
-            if (!pkg) return isRevealed ? ' active' : '';
-            if (isRevealed && pkg.currentIndex === i) return ' active';
-            if (typeof pkg.currentIndex === 'number' && pkg.currentIndex > i) return ' done';
-            return '';
-        };
-
         for (let i = 0; i < 5; i++) {
             const p = pkgs[i];
             const el = document.getElementById('lfPkg' + i);
@@ -404,12 +541,12 @@
                 el.style.display = p ? '' : 'none';
                 if (p) {
                     el.textContent = p.points;
-                    el.className = 'lf-pkg' + pkgClassSuffix(i);
+                    el.className = 'lf-pkg' + pkgClassSuffix(pkg, p, i, isRevealed);
                 }
             }
         }
 
-        const capPillsHtml = pkgs.map((p, i) => `<span class="o3d-cap-pkg${pkgClassSuffix(i)}">${p.points}</span>`).join('');
+        const capPillsHtml = pkgs.map((p, i) => `<span class="o3d-cap-pkg${pkgClassSuffix(pkg, p, i, isRevealed)}">${p.points}</span>`).join('');
         const lfCenterCap = document.getElementById('lfCenterCap');
         if (lfCenterCap) lfCenterCap.innerHTML = capPillsHtml;
         const lfScoreCap = document.getElementById('lfScoreCap');
@@ -422,15 +559,28 @@
             lfBottomBar.style.setProperty('--team-cols', String(cols));
             lfBottomBar.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
             if (lfTopbar) lfTopbar.classList.toggle('multi-row', teams.length >= 5);
-            lfBottomBar.innerHTML = teams.map(t => {
-                let cls = 'lf-bb-card';
-                if (mainTeamId != null && Number(t.id) === Number(mainTeamId)) cls += ' active';
-                if (state.buzzedTeam != null && Number(state.buzzedTeam) === Number(t.id)) cls += ' buzzed';
-                return `<div class="${cls}" data-t="${t.id}">
-                    <div class="name-slot"><span class="name-text lf-bb-name">${t.name}</span></div>
-                    <div class="lf-bb-score score-slot">${t.score}</div>
-                </div>`;
-            }).join('');
+
+            // Reuse existing card DOM nodes when team count matches so rolling score animations run smoothly!
+            const existingCards = lfBottomBar.querySelectorAll('.lf-bb-card');
+            if (existingCards.length !== teams.length) {
+                lfBottomBar.innerHTML = teams.map(t => `<div class="lf-bb-card" data-t="${t.id}">
+                    <div class="name-slot"><span class="name-text lf-bb-name"></span></div>
+                    <div class="lf-bb-score score-slot"></div>
+                </div>`).join('');
+            }
+            const cards = lfBottomBar.querySelectorAll('.lf-bb-card');
+            teams.forEach((t, idx) => {
+                const card = cards[idx];
+                if (!card) return;
+                card.dataset.t = String(t.id);
+                const isAct = mainTeamId != null && Number(t.id) === Number(mainTeamId);
+                const isBuz = state.buzzedTeam != null && Number(state.buzzedTeam) === Number(t.id);
+                card.className = 'lf-bb-card' + (isAct ? ' active' : '') + (isBuz ? ' buzzed' : '');
+                const nameEl = card.querySelector('.lf-bb-name');
+                if (nameEl) nameEl.textContent = t.name;
+                const scoreEl = card.querySelector('.lf-bb-score');
+                applyRollingScore(scoreEl, `d_${t.id}`, t.score ?? 0);
+            });
         }
 
         const lfShell = document.querySelector('#layoutFocus .o3d-stage-shell');
@@ -440,7 +590,7 @@
         const lfMainPill = document.getElementById('lfMainScorePill');
         const lfMainVal = document.getElementById('lfMainScoreVal');
         if (lfMainPill) lfMainPill.textContent = isRevealed ? `${curPts} ĐIỂM` : '';
-        if (lfMainVal) lfMainVal.textContent = activeTeam ? String(activeTeam.score ?? 0) : '—';
+        if (lfMainVal) applyRollingScore(lfMainVal, 'd_main', activeTeam ? (activeTeam.score ?? 0) : '—');
 
         const hopeActive = Boolean(q.isHopeStar);
         const lfStar = document.getElementById('lfHopeStar');
@@ -485,7 +635,6 @@
             return;
         }
 
-        // stageKind === 'question'
         ovVdPackage.style.display = 'none';
         ovVD.style.display = 'block';
         ovVD.classList.add('ov-visible');
@@ -516,23 +665,28 @@
             chipsGrid.style.setProperty('--team-count', String(teams.length));
             chipsGrid.style.setProperty('--team-cols', String(cols));
             if (scoresRow) scoresRow.classList.toggle('multi-row', teams.length >= 5);
-            chipsGrid.innerHTML = teams.map(t => {
-                let cls = 'ov-score-chip';
-                if (mainTeamId != null && Number(t.id) === Number(mainTeamId)) cls += ' active';
-                if (state.buzzedTeam != null && Number(state.buzzedTeam) === Number(t.id)) cls += ' buzzed';
-                return `<div class="${cls}" data-t="${t.id}">
-                    <div class="name-slot card-name-wrap"><span class="name-text ov-chip-name">${t.name}</span></div>
-                    <span class="ov-chip-score score-slot">${t.score}</span>
-                </div>`;
-            }).join('');
-        }
 
-        const pkgClassSuffix = (i) => {
-            if (!pkg) return isRevealed ? ' active' : '';
-            if (isRevealed && pkg.currentIndex === i) return ' active';
-            if (typeof pkg.currentIndex === 'number' && pkg.currentIndex > i) return ' done';
-            return '';
-        };
+            const existingChips = chipsGrid.querySelectorAll('.ov-score-chip');
+            if (existingChips.length !== teams.length) {
+                chipsGrid.innerHTML = teams.map(t => `<div class="ov-score-chip" data-t="${t.id}">
+                    <div class="name-slot card-name-wrap"><span class="name-text ov-chip-name"></span></div>
+                    <span class="ov-chip-score score-slot"></span>
+                </div>`).join('');
+            }
+            const chips = chipsGrid.querySelectorAll('.ov-score-chip');
+            teams.forEach((t, idx) => {
+                const chip = chips[idx];
+                if (!chip) return;
+                chip.dataset.t = String(t.id);
+                const isAct = mainTeamId != null && Number(t.id) === Number(mainTeamId);
+                const isBuz = state.buzzedTeam != null && Number(state.buzzedTeam) === Number(t.id);
+                chip.className = 'ov-score-chip' + (isAct ? ' active' : '') + (isBuz ? ' buzzed' : '');
+                const nameEl = chip.querySelector('.ov-chip-name');
+                if (nameEl) nameEl.textContent = t.name;
+                const scoreEl = chip.querySelector('.ov-chip-score');
+                applyRollingScore(scoreEl, `o_${t.id}`, t.score ?? 0);
+            });
+        }
 
         for (let i = 0; i < 5; i++) {
             const p = pkgs[i];
@@ -541,17 +695,17 @@
                 el.style.display = p ? '' : 'none';
                 if (p) {
                     el.textContent = p.points;
-                    el.className = 'ov-vd-pkg' + pkgClassSuffix(i);
+                    el.className = 'ov-vd-pkg' + pkgClassSuffix(pkg, p, i, isRevealed);
                 }
             }
         }
         const ovVdCap = document.getElementById('ovVdScoreCap');
         if (ovVdCap) {
-            ovVdCap.innerHTML = pkgs.map((p, i) => `<span class="o3d-cap-pkg${pkgClassSuffix(i)}">${p.points}</span>`).join('');
+            ovVdCap.innerHTML = pkgs.map((p, i) => `<span class="o3d-cap-pkg${pkgClassSuffix(pkg, p, i, isRevealed)}">${p.points}</span>`).join('');
         }
 
         const ovVal = document.getElementById('ovVdMainScoreVal');
-        if (ovVal) ovVal.textContent = activeTeam ? String(activeTeam.score ?? 0) : '—';
+        if (ovVal) applyRollingScore(ovVal, 'o_main', activeTeam ? (activeTeam.score ?? 0) : '—');
 
         const hopeActive = Boolean(q.isHopeStar);
         const ovStar = document.getElementById('ovVdHopeStar');
@@ -571,6 +725,10 @@
     }
 
     function renderStage(state, stageKind) {
+        const prevKind = currentStageKind;
+        const stageChanged = prevKind !== stageKind;
+        currentStageKind = stageKind;
+
         const o27Theme = mapThemeName(state.settings?.theme);
         const engineType = resolveEngineMode(state);
         ensureEngine(engineType, o27Theme);
@@ -578,14 +736,21 @@
         if (IS_OVERLAY) renderOverlayMode(state, stageKind);
         else renderDisplayMode(state, stageKind);
 
+        if (stageKind !== 'question' && timerRunning) {
+            stopCountdown();
+        }
+
         if (engineType === 'realtime3d' && olympia3D) {
             const mapped = buildMappedO27State(state, stageKind);
+            if (stageChanged && !IS_BAKE && (stageKind === 'package' || stageKind === 'question')) {
+                olympia3D.triggerEntrance();
+            }
             olympia3D.updateFromState(mapped);
             olympia3D.renderNow(true);
             setTimeout(() => { if (olympia3D) olympia3D.renderNow(true); }, 60);
         } else {
             const tc = (state.teams && state.teams.length) || 4;
-            setWebmClip(o27Theme, stageKind, state.settings?.v4CustomMedia, tc);
+            setWebmClip(o27Theme, stageKind, state.settings?.v4CustomMedia, tc, stageChanged);
             updatePlateSprites(o27Theme, stageKind, state);
         }
     }
@@ -594,7 +759,11 @@
         if (!state) return;
         currentState = state;
 
-        // Yield cleanly to Overall Scoreboard, Video, QR Code, or Round 1
+        // Automatically stop & clear timer bar if someone buzzes or question gets resolved!
+        if (timerRunning && (state.buzzedTeam != null || (state.currentQuestion && state.currentQuestion.resolved))) {
+            stopCountdown();
+        }
+
         if (state.showOverallScoreboard || state.showQRCode || state.isVideoPlaying || state.activeRound === 1) {
             renderStage(state, 'hidden');
             return;
@@ -603,11 +772,11 @@
         const pkg = state.lockedPackage;
         const q = state.currentQuestion || {};
 
-        // AGENTS.md rule: hold selection grid for 1s after lockPackage, then outro -> reveal Question Monolith
+        // AGENTS.md rule: hold selection grid for 1s after lockPackage, then 3D outro -> reveal Question Monolith
         if (pkg && pkg.lockedAt && pkg.lockedAt !== lastLockedAt) {
             lastLockedAt = pkg.lockedAt;
             const isFresh = !q.active && (Date.now() - Number(pkg.lockedAt) < 4000);
-            if (isFresh) {
+            if (isFresh && !IS_BAKE) {
                 clearTimeout(lockHoldTimer);
                 clearTimeout(outroTimer);
                 inLockHold = true;
@@ -657,66 +826,171 @@
         renderStage(state, 'idle');
     }
 
-    function startCountdown(seconds) {
-        const secs = parseInt(seconds, 10) || 15;
+    function positionWebmTimerBeam() {
+        if (!timerBeamWrap) return false;
+        const timers = spriteManifest && spriteManifest.timers;
+        const key = `${activeO27Theme}_${MODE}`;
+        const rect = timers && timers[key];
+        if (rect) {
+            timerBeamWrap.style.left = (rect.x * 100) + '%';
+            timerBeamWrap.style.top = (rect.y * 100) + '%';
+            timerBeamWrap.style.width = (rect.w * 100) + '%';
+            timerBeamWrap.style.height = (rect.h * 100) + '%';
+            return true;
+        }
+        // Fallback exact math matching olympia3d-scene.js pedestal trough
+        const qBox = document.getElementById(IS_OVERLAY ? 'ovVdQBox' : 'lfQArea');
+        if (!qBox || !mediaStage) return false;
+        const sr = mediaStage.getBoundingClientRect();
+        const qr = qBox.getBoundingClientRect();
+        if (sr.width <= 0 || qr.width <= 0) return false;
+        const ratioW = IS_OVERLAY ? 0.78 : 0.72;
+        const wFrac = (qr.width * ratioW) / sr.width;
+        const cxFrac = ((qr.left + qr.width * 0.5) - sr.left) / sr.width;
+        const hFrac = (IS_OVERLAY ? 10 : 12) / 1080;
+        const bottomFrac = (qr.bottom - sr.top) / sr.height;
+        const yFrac = bottomFrac - (IS_OVERLAY ? 0.011 : 0.014);
+        timerBeamWrap.style.left = ((cxFrac - wFrac * 0.5) * 100) + '%';
+        timerBeamWrap.style.top = (yFrac * 100) + '%';
+        timerBeamWrap.style.width = (wFrac * 100) + '%';
+        timerBeamWrap.style.height = (hFrac * 100) + '%';
+        return true;
+    }
+
+    function buildCrimsonTicksBg(segCount) {
+        if (!timerBeamTicks) return;
+        const n = Math.max(2, Math.min(36, segCount));
+        const pct = (100 / n).toFixed(4);
+        timerBeamTicks.style.backgroundImage = `repeating-linear-gradient(90deg, transparent 0, transparent calc(${pct}% - 2px), rgba(38, 2, 10, 0.72) calc(${pct}% - 2px), rgba(38, 2, 10, 0.72) ${pct}%)`;
+    }
+
+    function startCountdown(seconds, isBuzzer = false) {
+        const secs = Math.max(1, parseInt(seconds, 10) || 15);
         timerStartMs = performance.now();
         timerDurationMs = secs * 1000;
+        timerSegments = secs;
+        timerIsBuzzer = Boolean(isBuzzer);
+        timerRunning = true;
         if (timerRaf) cancelAnimationFrame(timerRaf);
 
-        const rowEl = IS_OVERLAY ? document.getElementById('ovVdThinkRow') : document.getElementById('lfTimers');
-        const fillEl = IS_OVERLAY ? document.getElementById('ovVdThinkFill') : document.getElementById('lfThinkFill');
-        const valEl = IS_OVERLAY ? document.getElementById('ovVdThinkVal') : document.getElementById('lfThinkValue');
-        if (rowEl) rowEl.style.display = 'flex';
+        if (activeEngine === 'webm_alpha' && timerBeamWrap) {
+            positionWebmTimerBeam();
+            buildCrimsonTicksBg(timerSegments);
+            timerBeamWrap.classList.toggle('buzzer-mode', timerIsBuzzer);
+            timerBeamWrap.style.display = 'block';
+        }
 
         const tick = (now) => {
-            const elapsed = now - timerStartMs;
+            if (!timerRunning) return;
+            const elapsed = Math.max(0, now - timerStartMs);
             const p = Math.min(1, elapsed / timerDurationMs);
-            const rem = Math.max(0, Math.ceil((timerDurationMs - elapsed) / 1000));
-            if (fillEl) {
-                fillEl.style.transformOrigin = 'left center';
-                fillEl.style.transform = `scaleX(${1 - p})`;
-                fillEl.style.width = '100%';
+
+            if (activeEngine === 'realtime3d' && olympia3D && typeof olympia3D.setExternalTimer === 'function') {
+                olympia3D.setExternalTimer({
+                    running: p < 1,
+                    progress: p,
+                    segments: timerSegments,
+                    isBuzzer: timerIsBuzzer
+                });
+            } else if (timerBeamWrap && timerBeamFill && timerBeamFlare) {
+                const pct = (p * 100).toFixed(3) + '%';
+                timerBeamFill.style.width = pct;
+                timerBeamFlare.style.left = pct;
+                timerBeamFlare.style.opacity = (p > 0.004 && p < 0.996) ? '1' : '0';
             }
-            if (valEl) valEl.textContent = `${rem}s`;
-            if (olympia3D && typeof olympia3D.renderNow === 'function') {
-                olympia3D.renderNow(false);
+
+            if (p < 1) {
+                timerRaf = requestAnimationFrame(tick);
+            } else {
+                // Q8: Cleanly clear & hide beam right when countdown finishes (ZERO leftover dot/bar!)
+                setTimeout(() => {
+                    if (timerRunning && (performance.now() - timerStartMs) >= timerDurationMs - 20) {
+                        stopCountdown();
+                    }
+                }, 120);
             }
-            if (p < 1) timerRaf = requestAnimationFrame(tick);
         };
         timerRaf = requestAnimationFrame(tick);
     }
 
     function stopCountdown() {
+        timerRunning = false;
+        timerIsBuzzer = false;
         if (timerRaf) {
             cancelAnimationFrame(timerRaf);
             timerRaf = null;
         }
-        const rowEl = IS_OVERLAY ? document.getElementById('ovVdThinkRow') : document.getElementById('lfTimers');
-        const fillEl = IS_OVERLAY ? document.getElementById('ovVdThinkFill') : document.getElementById('lfThinkFill');
-        if (fillEl) fillEl.style.transform = 'scaleX(1)';
-        if (rowEl) rowEl.style.display = 'none';
-        if (olympia3D && typeof olympia3D.renderNow === 'function') olympia3D.renderNow(true);
+        if (timerBeamWrap) {
+            timerBeamWrap.style.display = 'none';
+            timerBeamWrap.classList.remove('buzzer-mode');
+        }
+        if (timerBeamFill) timerBeamFill.style.width = '0%';
+        if (timerBeamFlare) timerBeamFlare.style.left = '0%';
+        if (olympia3D && typeof olympia3D.setExternalTimer === 'function') {
+            olympia3D.setExternalTimer({ running: false, progress: 0, segments: timerSegments, isBuzzer: false });
+        }
     }
+
+    // Q15: 0ms Tab-Switch / OBS Hide-Show Recovery WITHOUT replaying intro!
+    function recoverOnVisible() {
+        updateViewportScale();
+        if (activeEngine === 'realtime3d' && olympia3D) {
+            if (olympia3D.contextLost && typeof olympia3D._initGL === 'function') {
+                olympia3D.contextLost = false;
+                olympia3D._initGL();
+            }
+            olympia3D.renderNow(true);
+            setTimeout(() => { if (olympia3D) olympia3D.renderNow(true); }, 80);
+        } else if (activeEngine === 'webm_alpha') {
+            startWebmBlitLoop();
+            if (currentWebmSrc && webmVideo.paused) {
+                webmVideo.play().catch(() => {});
+            }
+            if (webmCtx && webmCanvas && webmVideo.readyState >= 2 && webmVideo.videoWidth > 0) {
+                webmCtx.clearRect(0, 0, webmCanvas.width, webmCanvas.height);
+                webmCtx.drawImage(webmVideo, 0, 0, webmCanvas.width, webmCanvas.height);
+            }
+        }
+    }
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) recoverOnVisible();
+    });
+    window.addEventListener('pageshow', recoverOnVisible);
+    window.addEventListener('focus', recoverOnVisible);
 
     // Listen to parent window (screen.html / overlay.html) messages
     window.addEventListener('message', (ev) => {
         const d = ev && ev.data;
         if (!d || typeof d !== 'object') return;
         if (d.type === 'o27:state') applyEconovaState(d.state);
-        else if (d.type === 'o27:countdown') startCountdown(d.seconds);
+        else if (d.type === 'o27:countdown') startCountdown(d.seconds, Boolean(d.isBuzzer));
         else if (d.type === 'o27:stopCountdown') stopCountdown();
+        else if (d.type === 'o27:resumeVisible') recoverOnVisible();
     });
 
-    // Expose direct API for automated baker & parent same-origin fast calls
+    // Direct API for automated baker & tests
     window.O27Stage = {
         applyState: applyEconovaState,
         startCountdown,
         stopCountdown,
+        recoverOnVisible,
         setBakeCanvasOnly: (flag) => {
             document.documentElement.classList.toggle('o27-bake-canvas-only', Boolean(flag));
         },
         forceRenderNow: () => {
             if (olympia3D) olympia3D.renderNow(true);
+        },
+        triggerEntrance: () => {
+            if (olympia3D) olympia3D.triggerEntrance();
+        },
+        skipEntranceSettled: () => {
+            if (olympia3D) olympia3D.skipEntranceSettled();
+        },
+        setBakeTimerProgress: (p) => {
+            if (olympia3D && typeof olympia3D.setExternalTimer === 'function') {
+                olympia3D.setExternalTimer({ running: p > 0, progress: p, segments: 10, isBuzzer: false });
+                olympia3D.renderNow(true);
+            }
         },
         getPlateRects: () => {
             const sel = IS_OVERLAY ? '#ovVdChipsGrid .ov-score-chip' : '#lfBottomBar .lf-bb-card';
@@ -724,10 +998,31 @@
                 const r = el.getBoundingClientRect();
                 return { x: r.left, y: r.top, w: r.width, h: r.height };
             });
+        },
+        getTimerRect: () => {
+            const qBox = document.getElementById(IS_OVERLAY ? 'ovVdQBox' : 'lfQArea');
+            if (!qBox) return null;
+            const qr = qBox.getBoundingClientRect();
+            const vw = window.innerWidth || 1280;
+            const vh = window.innerHeight || 720;
+            const scale = Math.min(vw / 1920, vh / 1080);
+            const wall = (IS_OVERLAY ? 20 : 28) * scale;
+            const ratioW = IS_OVERLAY ? 0.78 : 0.72;
+            const cw = Math.max(96, qr.width * ratioW);
+            const ch = (IS_OVERLAY ? 11 : 14) * scale;
+            const cx = qr.left + qr.width * 0.5;
+            // Pedestal center in olympia3d-scene.js: tb.bottom - wall * 0.62 (note WebGL Y is bottom-up, screen Y is top-down!)
+            const cy = qr.bottom + wall * 0.62 - (IS_OVERLAY ? 2 : 3) * scale;
+            const bh = Math.max(4, ch - 3 * scale);
+            return {
+                x: Number(((cx - cw * 0.5) / vw).toFixed(6)),
+                y: Number(((cy - bh * 0.5) / vh).toFixed(6)),
+                w: Number((cw / vw).toFixed(6)),
+                h: Number((bh / vh).toFixed(6))
+            };
         }
     };
 
-    // Signal ready to parent
     if (window.parent && window.parent !== window) {
         window.parent.postMessage({ type: 'o27:ready', mode: MODE }, '*');
     }

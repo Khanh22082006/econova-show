@@ -75,14 +75,19 @@
             postToFrame({ type: 'o27:state', state });
         },
 
-        onStartCountdown(seconds) {
+        onStartCountdown(seconds, isBuzzer = false) {
             if (!latestState || !isO27Theme(latestState.settings?.theme)) return;
-            postToFrame({ type: 'o27:countdown', seconds });
+            postToFrame({ type: 'o27:countdown', seconds, isBuzzer: Boolean(isBuzzer) });
         },
 
         onStopCountdown() {
             if (!latestState || !isO27Theme(latestState.settings?.theme)) return;
             postToFrame({ type: 'o27:stopCountdown' });
+        },
+
+        onResumeVisible() {
+            if (!latestState || !isO27Theme(latestState.settings?.theme)) return;
+            postToFrame({ type: 'o27:resumeVisible' });
         },
 
         onPlaySound() {
@@ -93,4 +98,14 @@
     if (window.currentState) {
         window.EconovaO27.handleState(window.currentState);
     }
+
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && window.EconovaO27) window.EconovaO27.onResumeVisible();
+    });
+    window.addEventListener('pageshow', () => {
+        if (window.EconovaO27) window.EconovaO27.onResumeVisible();
+    });
+    window.addEventListener('focus', () => {
+        if (window.EconovaO27) window.EconovaO27.onResumeVisible();
+    });
 })();

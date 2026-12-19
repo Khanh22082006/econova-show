@@ -1,10 +1,11 @@
 /**
  * tools/bake_o27_webm.js
- * Captures the EXACT authentic Olympia3DScene (#olympia3dCanvas) for BOTH themes
- * (`sapphire3d` & `crimson3d`) across Display LED and Transparent OBS Overlay:
- *  1. Base WebM clips: idle, package, and neutral question layouts for 2, 3, 4, 5, and 6 teams (`2t`..`6t`).
- *  2. Pixel-exact 3D alpha WebP plate sprites for EVERY team slot (`s0..s(tc-1)`) in BOTH `active` & `buzzed`
- *     states, extracted directly from Three.js via RGBA diff so Web renders 100% pure 3D with ZERO 2D CSS shapes!
+ * Captures the EXACT authentic Olympia3DScene (#olympia3dCanvas) for BOTH themes (`sapphire3d` & `crimson3d`)
+ * across Display LED and Transparent OBS Overlay:
+ *  1. Real multi-frame animated 3D Intro WebM clips (`*_intro.webm`, 20fps genuine 3D fly-in/unfold!)
+ *  2. Clean neutral loop WebM clips (`idle`, `package` with ZERO dots baked, `question_2t..6t` with uniform score widths)
+ *  3. 160 pixel-exact pure-3D alpha WebP sprites (`active` & `buzzed` for 2..6 teams)
+ *  4. Pixel-exact recessed 3D bottom timer trough coordinates (`timers`) measured directly from WebGL diff!
  */
 const http = require('http');
 const fs = require('fs');
@@ -40,7 +41,7 @@ function makeSampleState(themeId, stageKind, teamCount = 4, opts = {}) {
   const teams = Array.from({ length: teamCount }, (_, i) => ({
     id: i + 1,
     name: `Đội ${i + 1}`,
-    score: 120 - i * 10
+    score: 245 // Uniform 3-digit score during bake (plus CSS fixed width!)
   }));
   const bakeNeutral = Boolean(opts.bakeNeutral);
   const mainTeamId = bakeNeutral ? null : (opts.mainTeamId ?? null);
@@ -71,7 +72,7 @@ function makeSampleState(themeId, stageKind, teamCount = 4, opts = {}) {
       mode: 2,
       mainTeamId,
       questions: [{ points: 10, idx: 0 }, { points: 20, idx: 1 }, { points: 40, idx: 2 }],
-      currentIndex: 0,
+      currentIndex: -1,
       lockedAt: Date.now() - 10000
     };
     base.currentQuestion = {
@@ -83,10 +84,8 @@ function makeSampleState(themeId, stageKind, teamCount = 4, opts = {}) {
       text: 'Sample question text for 3D layout geometry calculation.'
     };
   } else if (stageKind === 'package') {
-    base.pendingPackage = {
-      mode: 2,
-      package: [{ points: 10, idx: 0 }, { points: 20, idx: 1 }, { points: 40, idx: 2 }]
-    };
+    // Neutral package (all 3 cards clean, ZERO dots rendered during bake!)
+    base.pendingPackage = { mode: 2, package: [] };
     base.currentQuestion = { active: false, isHidden: true };
   } else {
     base.currentQuestion = { active: false, isHidden: true };
@@ -118,18 +117,9 @@ function encodePngToWebM(pngBuffer, outPath, alpha) {
     const tmpPng = outPath + '.tmp.png';
     fs.writeFileSync(tmpPng, pngBuffer);
     const args = [
-      '-y',
-      '-loop', '1',
-      '-framerate', '30',
-      '-i', tmpPng,
-      '-t', '2',
-      '-c:v', 'libvpx-vp9',
-      '-pix_fmt', alpha ? 'yuva420p' : 'yuv420p',
-      '-b:v', '0',
-      '-crf', '22',
-      '-auto-alt-ref', '0',
-      '-an',
-      outPath
+      '-y', '-loop', '1', '-framerate', '20', '-i', tmpPng, '-t', '1.5',
+      '-c:v', 'libvpx-vp9', '-pix_fmt', alpha ? 'yuva420p' : 'yuv420p',
+      '-b:v', '0', '-crf', '22', '-auto-alt-ref', '0', '-an', outPath
     ];
     const ff = spawn('ffmpeg', args, { stdio: ['ignore', 'ignore', 'pipe'] });
     let err = '';
@@ -142,28 +132,123 @@ function encodePngToWebM(pngBuffer, outPath, alpha) {
   });
 }
 
+function encodeFramesToWebM(frameBuffers, outPath, alpha, fps = 20) {
+  return new Promise((resolve, reject) => {
+    const tmpDir = outPath + '_frames';
+    fs.mkdirSync(tmpDir, { recursive: true });
+    frameBuffers.forEach((buf, i) => {
+      fs.writeFileSync(path.join(tmpDir, `f_${String(i).padStart(3, '0')}.png`), buf);
+    });
+    const args = [
+      '-y', '-framerate', String(fps), '-i', path.join(tmpDir, 'f_%03d.png'),
+      '-c:v', 'libvpx-vp9', '-pix_fmt', alpha ? 'yuva420p' : 'yuv420p',
+      '-b:v', '0', '-crf', '26', '-auto-alt-ref', '0', '-an', outPath
+    ];
+    const ff = spawn('ffmpeg', args, { stdio: ['ignore', 'ignore', 'pipe'] });
+    let err = '';
+    ff.stderr.on('data', d => { err += d.toString(); });
+    ff.on('close', code => {
+      try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch {}
+      if (code === 0) resolve();
+      else reject(new Error(`ffmpeg frames exited ${code}: ${err.slice(-300)}`));
+    });
+  });
+}
+
+async function captureReal3DIntro(page, outPath, alpha, frameCount = 18, stepMs = 70) {
+  await page.evaluate(() => {
+    window.O27Stage.setBakeCanvasOnly(true);
+    window.O27Stage.triggerEntrance();
+  });
+  const frames = [];
+  for (let i = 0; i < frameCount; i++) {
+    await page.evaluate(() => window.O27Stage.forceRenderNow());
+    const buf = await page.screenshot({ omitBackground: alpha });
+    frames.push(buf);
+    await new Promise(r => setTimeout(r, stepMs));
+  }
+  // Ensure final frame is settled crisp
+  await page.evaluate(() => {
+    window.O27Stage.skipEntranceSettled();
+    window.O27Stage.forceRenderNow();
+  });
+  await new Promise(r => setTimeout(r, 60));
+  frames.push(await page.screenshot({ omitBackground: alpha }));
+  await encodeFramesToWebM(frames, outPath, alpha, 20);
+  return fs.statSync(outPath).size;
+}
+
+async function measureTimerRectByDiff(page, emptyB64, fullB64, vw, vh) {
+  return page.evaluate(async ({ emptyB64, fullB64, vw, vh }) => {
+    const loadImg = b64 => new Promise((res, rej) => {
+      const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = 'data:image/png;base64,' + b64;
+    });
+    const [i0, i1] = await Promise.all([loadImg(emptyB64), loadImg(fullB64)]);
+    const c0 = document.createElement('canvas'); c0.width = vw; c0.height = vh;
+    const x0 = c0.getContext('2d'); x0.drawImage(i0, 0, 0);
+    const d0 = x0.getImageData(0, 0, vw, vh).data;
+
+    const c1 = document.createElement('canvas'); c1.width = vw; c1.height = vh;
+    const x1 = c1.getContext('2d'); x1.drawImage(i1, 0, 0);
+    const d1 = x1.getImageData(0, 0, vw, vh).data;
+
+    // Scan bottom half (y >= vh * 0.55) where the recessed timer trough lives
+    const yStart = Math.floor(vh * 0.55);
+    let minX = vw, minY = vh, maxX = -1, maxY = -1;
+    // Use high diff threshold (>= 50) to capture the solid glowing beam core (excluding wide soft flare halo!)
+    for (let y = yStart; y < vh; y++) {
+      for (let x = 0; x < vw; x++) {
+        const k = (y * vw + x) * 4;
+        const diff = Math.max(Math.abs(d1[k] - d0[k]), Math.abs(d1[k + 1] - d0[k + 1]), Math.abs(d1[k + 2] - d0[k + 2]));
+        if (diff >= 55) {
+          if (x < minX) minX = x;
+          if (y < minY) minY = y;
+          if (x > maxX) maxX = x;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX <= minX || maxY <= minY) return null;
+    // Trim right-side flare overhang slightly (flare is centered on right tip, extends ~10px past beam right)
+    const trimRight = Math.min(10, Math.round((maxX - minX) * 0.015));
+    const bx0 = minX;
+    const bx1 = maxX - trimRight;
+    // Measure tight beam height using central 50% X span (immune to flare orb vertical bulge!)
+    const midX0 = Math.floor(bx0 + (bx1 - bx0) * 0.2);
+    const midX1 = Math.floor(bx0 + (bx1 - bx0) * 0.75);
+    let bMinY = vh, bMaxY = -1;
+    for (let y = minY; y <= maxY; y++) {
+      for (let x = midX0; x <= midX1; x++) {
+        const k = (y * vw + x) * 4;
+        const diff = Math.max(Math.abs(d1[k] - d0[k]), Math.abs(d1[k + 1] - d0[k + 1]), Math.abs(d1[k + 2] - d0[k + 2]));
+        if (diff >= 55) {
+          if (y < bMinY) bMinY = y;
+          if (y > bMaxY) bMaxY = y;
+        }
+      }
+    }
+    if (bMaxY < bMinY) { bMinY = minY; bMaxY = maxY; }
+    return {
+      x: Number((bx0 / vw).toFixed(6)),
+      y: Number((bMinY / vh).toFixed(6)),
+      w: Number(((bx1 - bx0 + 1) / vw).toFixed(6)),
+      h: Number(((bMaxY - bMinY + 1) / vh).toFixed(6))
+    };
+  }, { emptyB64, fullB64, vw, vh });
+}
+
 async function extractDiffSpriteWebP(page, baseB64, stateB64, rw, rh, rx0, ry0, vw, vh) {
   return page.evaluate(async ({ baseB64, stateB64, rw, rh, rx0, ry0, vw, vh }) => {
-    function loadImg(b64) {
-      return new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => resolve(img);
-        img.onerror = reject;
-        img.src = 'data:image/png;base64,' + b64;
-      });
-    }
+    const loadImg = b64 => new Promise((res, rej) => {
+      const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = 'data:image/png;base64,' + b64;
+    });
     const [baseImg, stateImg] = await Promise.all([loadImg(baseB64), loadImg(stateB64)]);
-
-    const c0 = document.createElement('canvas');
-    c0.width = rw; c0.height = rh;
-    const x0 = c0.getContext('2d');
-    x0.drawImage(baseImg, rx0, ry0, rw, rh, 0, 0, rw, rh);
+    const c0 = document.createElement('canvas'); c0.width = rw; c0.height = rh;
+    const x0 = c0.getContext('2d'); x0.drawImage(baseImg, rx0, ry0, rw, rh, 0, 0, rw, rh);
     const d0 = x0.getImageData(0, 0, rw, rh).data;
 
-    const c1 = document.createElement('canvas');
-    c1.width = rw; c1.height = rh;
-    const x1 = c1.getContext('2d');
-    x1.drawImage(stateImg, 0, 0, rw, rh);
+    const c1 = document.createElement('canvas'); c1.width = rw; c1.height = rh;
+    const x1 = c1.getContext('2d'); x1.drawImage(stateImg, 0, 0, rw, rh);
     const d1 = x1.getImageData(0, 0, rw, rh).data;
 
     const out = x1.createImageData(rw, rh);
@@ -173,52 +258,30 @@ async function extractDiffSpriteWebP(page, baseB64, stateB64, rw, rh, rx0, ry0, 
     for (let y = 0; y < rh; y++) {
       for (let x = 0; x < rw; x++) {
         const i = (y * rw + x) * 4;
-        const dr = Math.abs(d1[i] - d0[i]);
-        const dg = Math.abs(d1[i + 1] - d0[i + 1]);
-        const db = Math.abs(d1[i + 2] - d0[i + 2]);
-        const da = Math.abs(d1[i + 3] - d0[i + 3]);
-        const diff = Math.max(dr, dg, db, da);
+        const diff = Math.max(Math.abs(d1[i] - d0[i]), Math.abs(d1[i + 1] - d0[i + 1]), Math.abs(d1[i + 2] - d0[i + 2]), Math.abs(d1[i + 3] - d0[i + 3]));
         if (diff >= 10) {
-          od[i] = d1[i];
-          od[i + 1] = d1[i + 1];
-          od[i + 2] = d1[i + 2];
-          od[i + 3] = d1[i + 3];
+          od[i] = d1[i]; od[i + 1] = d1[i + 1]; od[i + 2] = d1[i + 2]; od[i + 3] = d1[i + 3];
           if (d1[i + 3] > 0) {
-            if (x < minX) minX = x;
-            if (y < minY) minY = y;
-            if (x > maxX) maxX = x;
-            if (y > maxY) maxY = y;
+            if (x < minX) minX = x; if (y < minY) minY = y;
+            if (x > maxX) maxX = x; if (y > maxY) maxY = y;
           }
         } else if (diff >= 5) {
-          const blend = (diff - 4) / 6;
-          const alpha = Math.round(d1[i + 3] * blend);
-          od[i] = d1[i];
-          od[i + 1] = d1[i + 1];
-          od[i + 2] = d1[i + 2];
-          od[i + 3] = alpha;
+          const alpha = Math.round(d1[i + 3] * ((diff - 4) / 6));
+          od[i] = d1[i]; od[i + 1] = d1[i + 1]; od[i + 2] = d1[i + 2]; od[i + 3] = alpha;
           if (alpha > 0) {
-            if (x < minX) minX = x;
-            if (y < minY) minY = y;
-            if (x > maxX) maxX = x;
-            if (y > maxY) maxY = y;
+            if (x < minX) minX = x; if (y < minY) minY = y;
+            if (x > maxX) maxX = x; if (y > maxY) maxY = y;
           }
         }
       }
     }
-
     if (maxX < minX || maxY < minY) return null;
-
     x1.putImageData(out, 0, 0);
-    const cw = maxX - minX + 1;
-    const ch = maxY - minY + 1;
-    const crop = document.createElement('canvas');
-    crop.width = cw;
-    crop.height = ch;
+    const cw = maxX - minX + 1, ch = maxY - minY + 1;
+    const crop = document.createElement('canvas'); crop.width = cw; crop.height = ch;
     crop.getContext('2d').drawImage(c1, minX, minY, cw, ch, 0, 0, cw, ch);
-
-    const dataUrl = crop.toDataURL('image/webp', 0.94);
     return {
-      b64: dataUrl.split(',')[1],
+      b64: crop.toDataURL('image/webp', 0.94).split(',')[1],
       rect: {
         x: Number(((rx0 + minX) / vw).toFixed(6)),
         y: Number(((ry0 + minY) / vh).toFixed(6)),
@@ -240,30 +303,24 @@ async function extractDiffSpriteWebP(page, baseB64, stateB64, rw, rh, rx0, ry0, 
 
   const VW = 1280, VH = 720;
   const manifestPath = path.join(SPRITE_DIR, 'manifest.json');
-  const manifest = fs.existsSync(manifestPath) ? JSON.parse(fs.readFileSync(manifestPath, 'utf8')) : {};
-  let totalSpriteBytes = 0;
-  let totalSpriteCount = 0;
-  let totalWebmBytes = 0;
-  let totalWebmCount = 0;
+  let manifest = { sprites: {}, timers: {}, intros: {} };
+  if (fs.existsSync(manifestPath)) {
+    const loaded = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    if (loaded && loaded.sprites) manifest = loaded;
+  }
 
   const argMode = (process.argv.find(a => a.startsWith('--mode=')) || '').split('=')[1] || '';
   const argTheme = (process.argv.find(a => a.startsWith('--theme=')) || '').split('=')[1] || '';
+  const argPart = (process.argv.find(a => a.startsWith('--part=')) || '').split('=')[1] || 'all';
   const modesToRun = argMode ? [argMode] : ['display', 'overlay'];
   const themesToRun = argTheme ? THEMES.filter(t => t.o27 === argTheme) : THEMES;
-
-  // Clean obsolete 4-team-only question files if present
-  for (const t of THEMES) {
-    for (const m of ['display', 'overlay']) {
-      const oldF = path.join(OUT_DIR, `${t.o27}_${m}_question.webm`);
-      if (fs.existsSync(oldF)) fs.unlinkSync(oldF);
-    }
-  }
+  const runBase = argPart === 'all' || argPart === '1';
+  const teamCountsToRun = argPart === '1' ? [2, 3] : (argPart === '2' ? [4, 5, 6] : TEAM_COUNTS);
 
   try {
     for (const mode of modesToRun) {
       const alpha = mode === 'overlay';
       for (const th of themesToRun) {
-        // Fresh Edge browser process per (mode, theme) so SwiftShader GPU heap stays 100% clean!
         const browser = await puppeteer.launch(launchOpts);
         try {
           const p = await browser.newPage();
@@ -272,56 +329,69 @@ async function extractDiffSpriteWebP(page, baseB64, stateB64, rw, rh, rx0, ry0, 
           await p.goto(`http://127.0.0.1:${port}/o27/stage.html?mode=${mode}&bake=1`, { waitUntil: 'domcontentloaded' });
           await p.waitForFunction(() => Boolean(window.O27Stage), { timeout: 10000 });
 
-          // 1. Idle (display only) + Package (display & overlay)
-          const baseStages = mode === 'display' ? ['idle', 'package'] : ['package'];
-          for (const stage of baseStages) {
-            const st = makeSampleState(th.theme, stage, 4, { bakeNeutral: true });
-            await p.evaluate((s) => {
-              window.O27Stage.setBakeCanvasOnly(false);
-              window.O27Stage.applyState(s);
-            }, st);
-            await new Promise(r => setTimeout(r, 1750));
-            await p.evaluate(() => window.O27Stage.forceRenderNow());
-            await new Promise(r => setTimeout(r, 120));
-            await p.evaluate(() => window.O27Stage.setBakeCanvasOnly(true));
+          // 1. Idle (display only)
+          if (runBase && mode === 'display') {
+            const st = makeSampleState(th.theme, 'idle', 4, { bakeNeutral: true });
+            await p.evaluate(s => { window.O27Stage.setBakeCanvasOnly(false); window.O27Stage.applyState(s); }, st);
+            await new Promise(r => setTimeout(r, 1500));
+            await p.evaluate(() => { window.O27Stage.forceRenderNow(); window.O27Stage.setBakeCanvasOnly(true); });
             await new Promise(r => setTimeout(r, 50));
-
-            const pngBuf = await p.screenshot({ omitBackground: alpha });
-            const fileName = `${th.o27}_${mode}_${stage}.webm`;
-            const outPath = path.join(OUT_DIR, fileName);
-            await encodePngToWebM(pngBuf, outPath, alpha);
-            const sz = fs.statSync(outPath).size;
-            totalWebmBytes += sz;
-            totalWebmCount++;
-            console.log(`✅ WebM ${fileName} -> ${(sz / 1024).toFixed(1)} KB`);
+            const png = await p.screenshot({ omitBackground: false });
+            const out = path.join(OUT_DIR, `${th.o27}_display_idle.webm`);
+            await encodePngToWebM(png, out, false);
+            console.log(`✅ WebM ${th.o27}_display_idle.webm -> ${(fs.statSync(out).size / 1024).toFixed(1)} KB`);
           }
 
-          // 2. Question layouts for 2, 3, 4, 5, 6 teams + exact 3D active/buzzed sprites per slot!
-          for (const tc of TEAM_COUNTS) {
-            // 2a. Neutral base (ALL teams normal 3D)
-            const neutralSt = makeSampleState(th.theme, 'question', tc, { bakeNeutral: true });
-            await p.evaluate((s) => {
-              window.O27Stage.setBakeCanvasOnly(false);
-              window.O27Stage.applyState(s);
-            }, neutralSt);
-            await new Promise(r => setTimeout(r, 1750));
-            await p.evaluate(() => window.O27Stage.forceRenderNow());
-            await new Promise(r => setTimeout(r, 120));
-            const plateRects = await p.evaluate(() => window.O27Stage.getPlateRects());
-            await p.evaluate(() => window.O27Stage.setBakeCanvasOnly(true));
-            await new Promise(r => setTimeout(r, 50));
+          // 2. Package Selection (ZERO dots baked + REAL multi-frame 3D fly-in intro!)
+          if (runBase) {
+            const st = makeSampleState(th.theme, 'package', 4, { bakeNeutral: true });
+            await p.evaluate(s => { window.O27Stage.setBakeCanvasOnly(false); window.O27Stage.applyState(s); }, st);
+            await new Promise(r => setTimeout(r, 200));
+            const introOut = path.join(OUT_DIR, `${th.o27}_${mode}_package_intro.webm`);
+            const introSz = await captureReal3DIntro(p, introOut, alpha, 16, 65);
+            manifest.intros[`${th.o27}_${mode}_package`] = true;
+            console.log(`🎬 Intro ${th.o27}_${mode}_package_intro.webm -> ${(introSz / 1024).toFixed(1)} KB`);
 
+            const png = await p.screenshot({ omitBackground: alpha });
+            const out = path.join(OUT_DIR, `${th.o27}_${mode}_package.webm`);
+            await encodePngToWebM(png, out, alpha);
+            console.log(`✅ WebM ${th.o27}_${mode}_package.webm (ZERO dots) -> ${(fs.statSync(out).size / 1024).toFixed(1)} KB`);
+          }
+
+          // 3. Question layouts for 2..6 teams + Real 3D Intro + Uniform 3D sprites + Pixel-exact Timer Rect!
+          let timerMeasured = Boolean(manifest.timers[`${th.o27}_${mode}`]);
+          for (const tc of teamCountsToRun) {
+            const neutralSt = makeSampleState(th.theme, 'question', tc, { bakeNeutral: true });
+            await p.evaluate(s => { window.O27Stage.setBakeCanvasOnly(false); window.O27Stage.applyState(s); }, neutralSt);
+            await new Promise(r => setTimeout(r, 200));
+
+            // Record genuine multi-frame 3D fly-in intro!
+            const introOut = path.join(OUT_DIR, `${th.o27}_${mode}_question_${tc}t_intro.webm`);
+            const introSz = await captureReal3DIntro(p, introOut, alpha, 16, 65);
+            manifest.intros[`${th.o27}_${mode}_question_${tc}t`] = true;
+
+            const plateRects = await p.evaluate(() => window.O27Stage.getPlateRects());
             const basePng = await p.screenshot({ omitBackground: alpha });
             const baseB64 = basePng.toString('base64');
-            const fileName = `${th.o27}_${mode}_question_${tc}t.webm`;
-            const outPath = path.join(OUT_DIR, fileName);
-            await encodePngToWebM(basePng, outPath, alpha);
-            const sz = fs.statSync(outPath).size;
-            totalWebmBytes += sz;
-            totalWebmCount++;
-            console.log(`✅ WebM ${fileName} -> ${(sz / 1024).toFixed(1)} KB (${plateRects.length} slots)`);
+            const out = path.join(OUT_DIR, `${th.o27}_${mode}_question_${tc}t.webm`);
+            await encodePngToWebM(basePng, out, alpha);
+            console.log(`✅ WebM ${th.o27}_${mode}_question_${tc}t.webm (${(fs.statSync(out).size / 1024).toFixed(1)} KB) + intro (${(introSz / 1024).toFixed(1)} KB)`);
 
-            // 2b. Per-slot Active & Buzzed true 3D sprites (cropped clip screenshot = 10x faster!)
+            // Measure EXACT pixel-perfect recessed timer channel ONCE per (theme, mode)!
+            if (!timerMeasured) {
+              await p.evaluate(() => window.O27Stage.setBakeTimerProgress(1.0));
+              await new Promise(r => setTimeout(r, 80));
+              const fullPng = await p.screenshot({ omitBackground: alpha });
+              const tRect = await measureTimerRectByDiff(p, baseB64, fullPng.toString('base64'), VW, VH);
+              await p.evaluate(() => window.O27Stage.setBakeTimerProgress(0));
+              if (tRect) {
+                manifest.timers[`${th.o27}_${mode}`] = tRect;
+                console.log(`   ⏱ Measured exact 3D timer trough ${th.o27}_${mode}: ${JSON.stringify(tRect)}`);
+              }
+              timerMeasured = true;
+            }
+
+            // Per-slot uniform-width pure-3D sprites (active & buzzed)
             for (let sIdx = 0; sIdx < tc; sIdx++) {
               const rect = plateRects[sIdx];
               if (!rect) continue;
@@ -338,46 +408,37 @@ async function extractDiffSpriteWebP(page, baseB64, stateB64, rw, rh, rx0, ry0, 
                   ? { bakeNeutral: false, mainTeamId: sIdx + 1, buzzedTeam: null }
                   : { bakeNeutral: true, mainTeamId: null, buzzedTeam: sIdx + 1 };
                 const slotSt = makeSampleState(th.theme, 'question', tc, slotOpts);
-                await p.evaluate((s) => {
+                await p.evaluate(s => {
                   window.O27Stage.setBakeCanvasOnly(false);
                   window.O27Stage.applyState(s);
+                  window.O27Stage.skipEntranceSettled();
                   window.O27Stage.forceRenderNow();
                 }, slotSt);
-                await new Promise(r => setTimeout(r, 90));
+                await new Promise(r => setTimeout(r, 80));
                 await p.evaluate(() => {
                   window.O27Stage.forceRenderNow();
                   window.O27Stage.setBakeCanvasOnly(true);
                 });
                 await new Promise(r => setTimeout(r, 30));
 
-                const stPng = await p.screenshot({
-                  omitBackground: alpha,
-                  clip: { x: rx0, y: ry0, width: rw, height: rh }
-                });
+                const stPng = await p.screenshot({ omitBackground: alpha, clip: { x: rx0, y: ry0, width: rw, height: rh } });
                 const res = await extractDiffSpriteWebP(p, baseB64, stPng.toString('base64'), rw, rh, rx0, ry0, VW, VH);
                 if (res && res.b64) {
                   const key = `${th.o27}_${mode}_${tc}t_s${sIdx}_${stateName}`;
-                  const spPath = path.join(SPRITE_DIR, `${key}.webp`);
-                  const buf = Buffer.from(res.b64, 'base64');
-                  fs.writeFileSync(spPath, buf);
-                  manifest[key] = res.rect;
-                  totalSpriteBytes += buf.length;
-                  totalSpriteCount++;
+                  fs.writeFileSync(path.join(SPRITE_DIR, `${key}.webp`), Buffer.from(res.b64, 'base64'));
+                  manifest.sprites[key] = res.rect;
                 }
               }
             }
-            console.log(`   ✨ Baked ${tc * 2} pure-3D sprites for ${th.o27} ${mode} ${tc}t`);
           }
-
           await p.close();
         } finally {
           await browser.close();
         }
-        fs.writeFileSync(path.join(SPRITE_DIR, 'manifest.json'), JSON.stringify(manifest, null, 2));
+        fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
       }
     }
-
-    console.log(`\n🎬 DONE! Baked ${totalWebmCount} WebMs (${(totalWebmBytes / 1024).toFixed(1)} KB) + ${totalSpriteCount} pure-3D WebP sprites (${(totalSpriteBytes / 1024).toFixed(1)} KB)!`);
+    console.log('\n🎬 BATCH DONE! Manifest updated with intros, uniform 3D sprites & exact timer troughs!');
   } finally {
     server.close();
   }

@@ -806,6 +806,12 @@ if (!fs.existsSync(v4CustomMediaDir)) {
     fs.mkdirSync(v4CustomMediaDir, { recursive: true });
 }
 app.use('/v4_custom_media', express.static(v4CustomMediaDir));
+
+const slideDecksDir = path.join(basePath, 'slide_decks');
+if (!fs.existsSync(slideDecksDir)) {
+    fs.mkdirSync(slideDecksDir, { recursive: true });
+}
+app.use('/slide_decks', express.static(slideDecksDir));
 // NOTE: /questions is intentionally NOT exposed statically — access only via authenticated /api/questions
 app.get('/ping', (req, res) => res.send('ok'));
 
@@ -1480,6 +1486,128 @@ app.delete('/api/questions/:setId', (req, res) => {
     res.json({ success: true });
 });
 
+// =============================================
+// ROUND 1 SLIDE DECK UPLOAD / CLEAR (PDF RENDERED WEBP/JPG OR IMAGE BATCH)
+// =============================================
+app.post('/api/slides/upload', (req, res) => {
+    if (!verifyAdminHeader(req)) {
+        return res.status(401).json({ success: false, message: 'Unauthorized: Cần đăng nhập Quản Trị Viên!' });
+    }
+    try {
+        const body = req.body || {};
+        const roomPinRaw = req.headers['x-room-pin'] || body.pin || '';
+        const cleanPin = roomPinRaw ? roomPinRaw.toString().trim().replace(/\D/g, '').padStart(6, '0') : '000000';
+        const deckKeyRaw = String(body.deckKey || 'shared').trim().toLowerCase();
+        const deckKey = (deckKeyRaw === 'shared' || /^team_[1-6]$/.test(deckKeyRaw)) ? deckKeyRaw : 'shared';
+        const deckName = String(body.deckName || 'Bộ Slide Vòng 1').trim().slice(0, 140);
+        const slidesIn = Array.isArray(body.slides) ? body.slides : [];
+        if (slidesIn.length === 0 || slidesIn.length > 80) {
+            return res.status(400).json({ success: false, message: 'Số lượng slide phải từ 1 đến 80 trang!' });
+        }
+
+        const deckFolder = path.join(slideDecksDir, cleanPin, deckKey);
+        if (!isPathInsideDir(deckFolder, slideDecksDir)) {
+            return res.status(400).json({ success: false, message: 'Đường dẫn slide không hợp lệ!' });
+        }
+        // Clean previous slides in this deck folder
+        if (fs.existsSync(deckFolder)) {
+            fs.readdirSync(deckFolder).forEach(f => {
+                try { fs.unlinkSync(path.join(deckFolder, f)); } catch (_) {}
+            });
+        } else {
+            fs.mkdirSync(deckFolder, { recursive: true });
+        }
+
+        const stamp = Date.now();
+        const savedUrls = [];
+        for (let i = 0; i < slidesIn.length; i++) {
+            const raw = String(slidesIn[i] || '');
+            const m = raw.match(/^data:image\/(webp|jpeg|jpg|png);base64,(.+)$/i);
+            if (!m) {
+                return res.status(400).json({ success: false, message: `Slide #${i + 1} không đúng định dạng ảnh hợp lệ!` });
+            }
+            const ext = m[1].toLowerCase() === 'jpeg' ? 'jpg' : m[1].toLowerCase();
+            const buf = Buffer.from(m[2], 'base64');
+            if (buf.length < 32 || buf.length > 4 * 1024 * 1024) {
+                return res.status(400).json({ success: false, message: `Slide #${i + 1} vượt quá 4MB hoặc bị lỗi!` });
+            }
+            const fileName = `slide_${String(i + 1).padStart(3, '0')}_${stamp}.${ext}`;
+            const outFile = path.join(deckFolder, fileName);
+            fs.writeFileSync(outFile, buf);
+            savedUrls.push(`/slide_decks/${cleanPin}/${deckKey}/${fileName}`);
+        }
+
+        const room = roomManager.getRoom(cleanPin);
+        let status = null;
+        if (room) {
+            status = roomManager.setSlideDeck(cleanPin, { deckKey, deckName, slideList: savedUrls });
+            scheduleSaveRooms(300);
+            io.to(cleanPin).emit('ppt-status', status);
+            io.to(cleanPin).emit('updateState', { ...room.gameState, serverNow: Date.now() });
+        } else {
+            gameState.round1Slide = {
+                activeDeckKey: deckKey,
+                deckName,
+                currentSlide: 1,
+                totalSlides: savedUrls.length,
+                slideImage: savedUrls[0] || null,
+                nextSlideImage: savedUrls[1] || null,
+                notes: ''
+            };
+            status = {
+                activeDeckKey: deckKey,
+                decksMeta: { [deckKey]: { deckName, totalSlides: savedUrls.length } },
+                currentSlide: 1,
+                totalSlides: savedUrls.length,
+                deckName,
+                notes: '',
+                slideImage: savedUrls[0] || null,
+                nextSlideImage: savedUrls[1] || null,
+                slideList: savedUrls,
+                isWebDeck: true
+            };
+            io.emit('ppt-status', status);
+            io.emit('updateState', { ...gameState, serverNow: Date.now() });
+        }
+        res.json({ success: true, status });
+    } catch (err) {
+        console.error('[SLIDES UPLOAD ERROR]', err);
+        res.status(500).json({ success: false, message: err.message });
+    }
+});
+
+app.delete('/api/slides/clear', (req, res) => {
+    if (!verifyAdminHeader(req)) {
+        return res.status(401).json({ success: false, message: 'Unauthorized: Cần đăng nhập Quản Trị Viên!' });
+    }
+    try {
+        const roomPinRaw = req.headers['x-room-pin'] || req.query.pin || (req.body && req.body.pin) || '';
+        const cleanPin = roomPinRaw ? roomPinRaw.toString().trim().replace(/\D/g, '').padStart(6, '0') : '000000';
+        const deckKeyRaw = String(req.query.deckKey || (req.body && req.body.deckKey) || 'shared').trim().toLowerCase();
+        const deckKey = (deckKeyRaw === 'shared' || /^team_[1-6]$/.test(deckKeyRaw)) ? deckKeyRaw : 'shared';
+        const deckFolder = path.join(slideDecksDir, cleanPin, deckKey);
+        if (isPathInsideDir(deckFolder, slideDecksDir) && fs.existsSync(deckFolder)) {
+            fs.readdirSync(deckFolder).forEach(f => {
+                try { fs.unlinkSync(path.join(deckFolder, f)); } catch (_) {}
+            });
+        }
+        const room = roomManager.getRoom(cleanPin);
+        if (room) {
+            const status = roomManager.clearSlideDeck(cleanPin, deckKey);
+            scheduleSaveRooms(300);
+            io.to(cleanPin).emit('ppt-status', status);
+            io.to(cleanPin).emit('updateState', { ...room.gameState, serverNow: Date.now() });
+            return res.json({ success: true, status });
+        }
+        gameState.round1Slide = { activeDeckKey: deckKey, deckName: '', currentSlide: 0, totalSlides: 0, slideImage: null, nextSlideImage: null, notes: '' };
+        io.emit('ppt-status', { activeDeckKey: deckKey, decksMeta: {}, currentSlide: 0, totalSlides: 0, deckName: '', notes: '', slideImage: null, nextSlideImage: null, slideList: [], isWebDeck: false });
+        io.emit('updateState', { ...gameState, serverNow: Date.now() });
+        res.json({ success: true });
+    } catch (err) {
+        res.status(500).json({ success: false, message: err.message });
+    }
+});
+
 let authorizedVideoPath = null;
 
 // Stream video an toàn (chặn Path Traversal & chỉ cho phép file video trong thư mục hợp lệ)
@@ -1936,10 +2064,48 @@ function getActiveState(socket) {
     return gameState;
 }
 
+function ensureRound1State(state) {
+    if (!state) return null;
+    if (!state.round1 || typeof state.round1 !== 'object') {
+        const firstId = (state.teams && state.teams[0]) ? state.teams[0].id : 1;
+        state.round1 = {
+            activeTeamId: firstId,
+            phase: 'pitching',
+            topic: '',
+            durationSec: 180,
+            remainingSec: 180,
+            isRunning: false,
+            startedAt: null,
+            allowOvertime: true,
+            warnYellowSec: 30,
+            warnRedSec: 10,
+            soundEnabled: true,
+            displayMode: 'hud',
+            finishedTeams: [],
+            scores: {}
+        };
+    }
+    if (!Array.isArray(state.round1.finishedTeams)) state.round1.finishedTeams = [];
+    if (!state.round1.scores || typeof state.round1.scores !== 'object') state.round1.scores = {};
+    return state.round1;
+}
+
+function getRound1LiveRemaining(r1) {
+    if (!r1) return 0;
+    const base = Number(r1.remainingSec) || 0;
+    if (!r1.isRunning || !r1.startedAt) return base;
+    const elapsed = Math.floor((Date.now() - r1.startedAt) / 1000);
+    const live = base - elapsed;
+    return r1.allowOvertime ? live : Math.max(0, live);
+}
+
 function emitToSocketFiltered(targetSocket, event, data) {
     if (event === 'updateState' && data) {
+        ensureRound1State(data);
         const role = getSocketStateRole(targetSocket);
-        targetSocket.emit(event, buildFilteredState(data, role));
+        const filtered = buildFilteredState(data, role);
+        const payload = (filtered && typeof filtered === 'object') ? { ...filtered, serverNow: Date.now() } : filtered;
+        targetSocket.emit(event, payload);
         return;
     }
     targetSocket.emit(event, data);
@@ -2182,7 +2348,8 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
     const mcAllowedEvents = [
         'correctMainTeam', 'startBuzzer', 'correctBuzzedTeam', 'wrongBuzzedTeam',
         'startCountdown', 'playSound', 'closeQuestion', 'timer-action', 'stop-timer',
-        'ppt-next', 'ppt-prev', 'ppt-jump', 'ppt-sync'
+        'round1:timer', 'round1:update',
+        'ppt-next', 'ppt-prev', 'ppt-jump', 'ppt-sync', 'ppt-switch-deck', 'ppt-save-notes'
     ];
 
     socket.use(([event, ...args], next) => {
@@ -2627,7 +2794,7 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
                 active: false,
                 resolved: false,
                 points: 0,
-                mainTeamId: mainTeamId,
+                mainTeamId: null,
                 isHopeStar: false,
                 deductedFromMain: false,
                 text: "",
@@ -2654,6 +2821,8 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         try {
             const state = getActiveState(socket);
             ensureTurnRuleArrays(state);
+            if (socket.currentRoomPin) io.to(socket.currentRoomPin).emit('stopCountdown');
+            else io.emit('stopCountdown');
             if (!data) data = {};
             let pkg = state.lockedPackage;
 
@@ -2823,6 +2992,12 @@ state.activeBankSlot = slotId;
             if (state.scoreLog.length > 50) state.scoreLog.pop();
         }
         q.resolved = true;
+        if (state.lockedPackage && Array.isArray(state.lockedPackage.questions)) {
+            const ci = state.lockedPackage.currentIndex;
+            if (ci >= 0 && state.lockedPackage.questions[ci]) {
+                state.lockedPackage.questions[ci].result = 'correct';
+            }
+        }
         if (q.isHopeStar && q.mainTeamId) {
             markHopeStarUsed(state, q.mainTeamId);
         }
@@ -2832,6 +3007,8 @@ state.activeBankSlot = slotId;
         }
         updateTurnOrder(state); // Sort after score change
         broadcastState(socket);
+        if (socket.currentRoomPin) io.to(socket.currentRoomPin).emit('stopCountdown');
+        else io.emit('stopCountdown');
         playSoundInRoom(socket, 'correct');
     });
 
@@ -2875,6 +3052,13 @@ state.activeBankSlot = slotId;
             q.deductedFromMain = true;
         }
 
+        if (state.lockedPackage && Array.isArray(state.lockedPackage.questions)) {
+            const ci = state.lockedPackage.currentIndex;
+            if (ci >= 0 && state.lockedPackage.questions[ci]) {
+                state.lockedPackage.questions[ci].result = 'wrong';
+            }
+        }
+
         const duration = (typeof customDuration === 'number' && customDuration > 0) ? customDuration : ((state.settings && state.settings.buzzerDuration) ? state.settings.buzzerDuration : 5);
 
         state.buzzedTeam = null;
@@ -2908,8 +3092,10 @@ state.activeBankSlot = slotId;
         if (!hideBar) {
             if (roomPin) {
                 io.to(roomPin).emit('startCountdown', duration);
+                io.to(roomPin).emit('startBuzzerCountdown', { seconds: duration });
             } else {
                 io.emit('startCountdown', duration);
+                io.emit('startBuzzerCountdown', { seconds: duration });
             }
         }
 
@@ -2967,6 +3153,8 @@ state.activeBankSlot = slotId;
         }
         updateTurnOrder(state); // Sort after score change
         broadcastState(socket);
+        if (socket.currentRoomPin) io.to(socket.currentRoomPin).emit('stopCountdown');
+        else io.emit('stopCountdown');
         playSoundInRoom(socket, 'correct');
     });
 
@@ -2992,6 +3180,8 @@ state.activeBankSlot = slotId;
         clearBuzzerTimeout(typeof state !== 'undefined' ? state : gameState);
 
         broadcastState(socket);
+        if (socket.currentRoomPin) io.to(socket.currentRoomPin).emit('stopCountdown');
+        else io.emit('stopCountdown');
         playSoundInRoom(socket, 'wrong');
     });
 
@@ -3018,6 +3208,8 @@ state.activeBankSlot = slotId;
         state.buzzedTeam = null;
         state.isBuzzerLocked = true;
         clearBuzzerTimeout(typeof state !== 'undefined' ? state : gameState);
+        if (socket.currentRoomPin) io.to(socket.currentRoomPin).emit('stopCountdown');
+        else io.emit('stopCountdown');
 
         // Mode 2/3 (đang có lockedPackage): không tăng turnStats trùng và không mở lại grid giữa gói!
         if (state.lockedPackage) {
@@ -3203,6 +3395,46 @@ let oldQuestionsPerTeam = state.settings.questionsPerTeam || 3;
     });
 
     socket.on('timer-action', (action) => {
+        const state = getActiveState(socket);
+        const r1 = ensureRound1State(state);
+        if (r1 && action && typeof action === 'object') {
+            if (action.type === 'SET_TIME') {
+                const secs = Math.max(0, Math.min(7200, parseInt(action.seconds, 10) || 0));
+                r1.durationSec = secs;
+                r1.remainingSec = secs;
+                r1.isRunning = false;
+                r1.startedAt = null;
+            } else if (action.type === 'PLAY') {
+                if (!r1.isRunning) {
+                    if (r1.remainingSec <= 0 && !r1.allowOvertime) {
+                        r1.remainingSec = r1.durationSec || 180;
+                    }
+                    r1.isRunning = true;
+                    r1.startedAt = Date.now();
+                }
+            } else if (action.type === 'PAUSE') {
+                if (r1.isRunning) {
+                    r1.remainingSec = getRound1LiveRemaining(r1);
+                    r1.isRunning = false;
+                    r1.startedAt = null;
+                }
+            } else if (action.type === 'RESET') {
+                r1.remainingSec = r1.durationSec || 180;
+                r1.isRunning = false;
+                r1.startedAt = null;
+            } else if (action.type === 'ADJUST') {
+                const delta = parseInt(action.delta, 10) || 0;
+                if (r1.isRunning) {
+                    r1.remainingSec = getRound1LiveRemaining(r1) + delta;
+                    r1.startedAt = Date.now();
+                } else {
+                    r1.remainingSec = r1.remainingSec + delta;
+                }
+                if (!r1.allowOvertime && r1.remainingSec < 0) r1.remainingSec = 0;
+                if (r1.remainingSec > r1.durationSec) r1.durationSec = r1.remainingSec;
+            }
+            broadcastState(socket);
+        }
         if (socket.currentRoomPin) {
             io.to(socket.currentRoomPin).emit('timer-action', action);
         } else {
@@ -3210,16 +3442,181 @@ let oldQuestionsPerTeam = state.settings.questionsPerTeam || 3;
         }
     });
 
+    // --- ADMIN / MC: VÒNG 1 PITCHING STUDIO CONTROLS ---
+    socket.on('round1:timer', (action) => {
+        const state = getActiveState(socket);
+        const r1 = ensureRound1State(state);
+        if (!r1 || !action || typeof action !== 'object') return;
+        const type = String(action.type || '').toUpperCase();
+        if (type === 'SET' || type === 'SET_TIME') {
+            const secs = Math.max(5, Math.min(7200, parseInt(action.seconds, 10) || 180));
+            r1.durationSec = secs;
+            r1.remainingSec = secs;
+            r1.isRunning = false;
+            r1.startedAt = null;
+            if (action.phase && ['prep', 'pitching', 'qa'].includes(action.phase)) {
+                r1.phase = action.phase;
+            }
+        } else if (type === 'PLAY') {
+            if (!r1.isRunning) {
+                if (r1.remainingSec <= 0 && !r1.allowOvertime) {
+                    r1.remainingSec = r1.durationSec || 180;
+                }
+                r1.isRunning = true;
+                r1.startedAt = Date.now();
+            }
+        } else if (type === 'PAUSE') {
+            if (r1.isRunning) {
+                r1.remainingSec = getRound1LiveRemaining(r1);
+                r1.isRunning = false;
+                r1.startedAt = null;
+            }
+        } else if (type === 'RESET') {
+            r1.remainingSec = r1.durationSec || 180;
+            r1.isRunning = false;
+            r1.startedAt = null;
+        } else if (type === 'ADJUST') {
+            const delta = parseInt(action.delta, 10) || 0;
+            if (r1.isRunning) {
+                r1.remainingSec = getRound1LiveRemaining(r1) + delta;
+                r1.startedAt = Date.now();
+            } else {
+                r1.remainingSec = r1.remainingSec + delta;
+            }
+            if (!r1.allowOvertime && r1.remainingSec < 0) r1.remainingSec = 0;
+            if (r1.remainingSec > r1.durationSec) r1.durationSec = r1.remainingSec;
+        }
+        broadcastState(socket);
+    });
+
+    socket.on('round1:update', (patch) => {
+        const state = getActiveState(socket);
+        const r1 = ensureRound1State(state);
+        if (!r1 || !patch || typeof patch !== 'object') return;
+        if (patch.activeTeamId !== undefined) {
+            const tid = parseInt(patch.activeTeamId, 10);
+            if (!isNaN(tid) && tid > 0) r1.activeTeamId = tid;
+        }
+        if (patch.phase && ['prep', 'pitching', 'qa'].includes(patch.phase)) {
+            r1.phase = patch.phase;
+        }
+        if (typeof patch.topic === 'string') {
+            r1.topic = patch.topic.slice(0, 160);
+        }
+        if (patch.displayMode && ['off', 'hud', 'stage', 'slide'].includes(patch.displayMode)) {
+            r1.displayMode = patch.displayMode;
+        }
+        if (typeof patch.allowOvertime === 'boolean') {
+            r1.allowOvertime = patch.allowOvertime;
+        }
+        if (typeof patch.soundEnabled === 'boolean') {
+            r1.soundEnabled = patch.soundEnabled;
+        }
+        if (patch.warnYellowSec !== undefined) {
+            r1.warnYellowSec = Math.max(0, Math.min(600, parseInt(patch.warnYellowSec, 10) || 30));
+        }
+        if (patch.warnRedSec !== undefined) {
+            r1.warnRedSec = Math.max(0, Math.min(300, parseInt(patch.warnRedSec, 10) || 10));
+        }
+        broadcastState(socket);
+    });
+
+    socket.on('round1:toggleFinished', (data) => {
+        const state = getActiveState(socket);
+        const r1 = ensureRound1State(state);
+        const tid = parseInt(data && data.teamId, 10);
+        if (!r1 || isNaN(tid) || tid <= 0) return;
+        if (r1.finishedTeams.includes(tid)) {
+            r1.finishedTeams = r1.finishedTeams.filter(id => id !== tid);
+        } else {
+            r1.finishedTeams.push(tid);
+        }
+        broadcastState(socket);
+    });
+
+    socket.on('round1:saveScore', (data) => {
+        const state = getActiveState(socket);
+        const r1 = ensureRound1State(state);
+        const tid = parseInt(data && data.teamId, 10);
+        if (!r1 || isNaN(tid) || tid <= 0) return;
+        const prev = r1.scores[tid] || { pitch: 0, qa: 0, total: 0, appliedDelta: 0 };
+        const pitch = Math.max(0, Math.min(9999, Number(data.pitch ?? prev.pitch) || 0));
+        const qa = Math.max(0, Math.min(9999, Number(data.qa ?? prev.qa) || 0));
+        r1.scores[tid] = {
+            pitch: Math.round(pitch * 10) / 10,
+            qa: Math.round(qa * 10) / 10,
+            total: Math.round((pitch + qa) * 10) / 10,
+            appliedDelta: Number(prev.appliedDelta) || 0
+        };
+        broadcastState(socket);
+    });
+
+    socket.on('round1:applyScores', (data) => {
+        const state = getActiveState(socket);
+        const r1 = ensureRound1State(state);
+        if (!r1 || !Array.isArray(state.teams)) return;
+        const targetTeamId = (data && data.teamId) ? parseInt(data.teamId, 10) : null;
+        let changed = 0;
+        state.teams.forEach(t => {
+            if (targetTeamId && t.id !== targetTeamId) return;
+            const sc = r1.scores[t.id];
+            if (!sc) return;
+            const desired = Math.round(Number(sc.total) || 0);
+            const alreadyApplied = Math.round(Number(sc.appliedDelta) || 0);
+            const diff = desired - alreadyApplied;
+            if (diff !== 0) {
+                t.score = Math.max(0, (Number(t.score) || 0) + diff);
+                sc.appliedDelta = desired;
+                if (!state.scoreLog) state.scoreLog = [];
+                state.scoreLog.unshift({
+                    id: require('crypto').randomUUID(),
+                    time: Date.now(),
+                    teamId: t.id,
+                    delta: diff,
+                    reason: `Chấm điểm Vòng 1 (Pitch ${sc.pitch} + Q&A ${sc.qa})`
+                });
+                if (state.scoreLog.length > 50) state.scoreLog.pop();
+                changed++;
+            }
+        });
+        if (changed > 0) {
+            updateTurnOrder(state);
+        }
+        broadcastState(socket);
+    });
+
     socket.on('change-round', (roundNum) => {
         const state = getActiveState(socket);
-        state.activeRound = roundNum;
-        state.forcedTeamId = null;
-        state.turnStats = {};
-        state.playedTeams = [];
-        state.hopeStarUsedTeams = [];
-        state.turnOrder = [];
-        updateTurnOrder(state, false);
+        const nextRound = parseInt(roundNum, 10) === 1 ? 1 : 2;
+        state.activeRound = nextRound;
+        ensureRound1State(state);
+        // NEVER wipe Round 2 playedTeams / hopeStarUsedTeams / turnStats when switching tabs!
         broadcastState(socket);
+    });
+
+    socket.on('ppt-switch-deck', (deckKey) => {
+        const pin = socket.currentRoomPin;
+        if (!pin) return;
+        const status = roomManager.switchSlideDeck(pin, deckKey);
+        if (status) {
+            scheduleSaveRooms(300);
+            io.to(pin).emit('ppt-status', status);
+            broadcastState(socket);
+        }
+    });
+
+    socket.on('ppt-save-notes', (data) => {
+        const pin = socket.currentRoomPin;
+        if (!pin || !data) return;
+        const slideIdx = parseInt(data.slideIndex, 10) || 1;
+        const notes = String(data.notes || '');
+        const ok = roomManager.setSlideNotes(pin, slideIdx, notes, data.deckKey);
+        if (ok) {
+            const status = roomManager.getSlideStatus(pin);
+            scheduleSaveRooms(300);
+            if (status) io.to(pin).emit('ppt-status', status);
+            broadcastState(socket);
+        }
     });
 
     socket.on('stop-timer', () => {
@@ -3329,6 +3726,7 @@ let oldQuestionsPerTeam = state.settings.questionsPerTeam || 3;
         if (pin) {
             const status = roomManager.nextSlide(pin);
             if (status) io.to(pin).emit('ppt-status', status);
+            broadcastState(socket);
             return;
         }
         const statusStr = await pptController.nextSlideAndGetNotes();
@@ -3340,6 +3738,7 @@ let oldQuestionsPerTeam = state.settings.questionsPerTeam || 3;
         if (pin) {
             const status = roomManager.prevSlide(pin);
             if (status) io.to(pin).emit('ppt-status', status);
+            broadcastState(socket);
             return;
         }
         const statusStr = await pptController.prevSlideAndGetNotes();
@@ -3379,6 +3778,7 @@ let oldQuestionsPerTeam = state.settings.questionsPerTeam || 3;
         if (pin) {
             const status = roomManager.gotoSlide(pin, slideIndex);
             if (status) io.to(pin).emit('ppt-status', status);
+            broadcastState(socket);
             return;
         }
         const statusStr = await pptController.gotoSlide(slideIndex);
@@ -3593,6 +3993,9 @@ if (newCount < 2 || newCount > 6) return;
 
         if (!state.isBuzzerLocked && state.buzzedTeam === null && !state.pendingBuzzerTeam) {
             playSoundInRoom(socket, 'buzzed');
+            const buzzRoomPin = socket.currentRoomPin || (state && state.roomPIN) || null;
+            if (buzzRoomPin) io.to(buzzRoomPin).emit('stopCountdown');
+            else io.emit('stopCountdown');
             
             let delay = state.settings && state.settings.buzzerDelayMs !== undefined ? state.settings.buzzerDelayMs : 500;
             const roomPin = socket.currentRoomPin || (state && state.roomPIN) || null;

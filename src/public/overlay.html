@@ -102,6 +102,26 @@
         .timer-circle.active-pulse {
             animation: pulse-timer-circle 0.6s infinite alternate !important;
         }
+        /* Uniform classic score boxes + Broadcast Round 1 Transparent OBS HUD */
+        body.default .team-score, body.ascend_2026 .team-score { min-width: 78px; text-align: center; font-variant-numeric: tabular-nums; }
+        #round1-timer-container.r1-hud-card {
+            background: linear-gradient(145deg, rgba(10,18,38,0.90), rgba(5,10,24,0.92)) !important;
+            border: 1.5px solid rgba(56,189,248,0.48);
+            border-radius: 16px;
+            padding: 12px 22px 14px;
+            min-width: 270px;
+            box-shadow: 0 12px 32px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.16);
+            font-family: 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', sans-serif;
+        }
+        .r1-hud-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+        .r1-hud-team { font-size: 16px; font-weight: 900; color: #f8fafc; text-transform: uppercase; letter-spacing: 0.04em; max-width: 195px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .r1-hud-phase { font-size: 10.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; background: rgba(56,189,248,0.22); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.45); }
+        .r1-hud-phase.qa { background: rgba(168,85,247,0.24); color: #e9d5ff; border-color: rgba(192,132,252,0.5); }
+        .r1-hud-phase.prep { background: rgba(245,158,11,0.24); color: #fef08a; border-color: rgba(251,191,36,0.5); }
+        .r1-hud-bar { height: 6px; border-radius: 999px; background: rgba(255,255,255,0.14); overflow: hidden; margin-top: 6px; }
+        .r1-hud-bar-fill { height: 100%; width: 100%; border-radius: 999px; transition: width 0.25s linear, background 0.3s; background: linear-gradient(90deg, #0284c7, #38bdf8); }
+        .r1-hud-bar-fill.warn { background: linear-gradient(90deg, #d97706, #fbbf24); }
+        .r1-hud-bar-fill.danger { background: linear-gradient(90deg, #e11d48, #fb7185); }
         body.default .ascend-only { display: none !important; }
         body.default .ascend-frame { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; } 
         body.default .header { text-align: center; padding: 10px 0 10px; z-index: 10; position: relative; }
@@ -618,30 +638,63 @@
             if (window.EconovaO27) window.EconovaO27.onPlaySound(soundId);
         });
 
-        // --- ROUND 1 TIMER (OVERLAY) ---
-        var round1TimerInterval = null;
-        var round1TimeSeconds = 0;
+        // --- SERVER-AUTHORITATIVE ROUND 1 TRANSPARENT OBS HUD ---
+        var round1ServerOffsetMs = 0;
+        var round1LastState = null;
+        var round1TickTimer = null;
 
-        function updateRound1TimerDisplay() {
-            var m = Math.floor(round1TimeSeconds / 60);
-            var s = round1TimeSeconds % 60;
-            var el = document.getElementById('round1-timer-text');
-            if (el) el.innerText = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+        function formatR1Clock(secs) {
+            var neg = secs < 0;
+            var abs = Math.abs(Math.trunc(secs));
+            var m = Math.floor(abs / 60);
+            var s = abs % 60;
+            return (neg ? '+' : '') + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
         }
 
-        socket.on('timer-config-updated', (config) => {
+        function computeR1LiveSeconds(r1) {
+            if (!r1) return 0;
+            var base = Number(r1.remainingSec) || 0;
+            if (!r1.isRunning || !r1.startedAt) return base;
+            var nowServer = Date.now() + round1ServerOffsetMs;
+            var elapsed = Math.floor((nowServer - r1.startedAt) / 1000);
+            var live = base - elapsed;
+            return r1.allowOvertime ? live : Math.max(0, live);
+        }
+
+        function renderR1OverlayTick() {
+            var st = round1LastState;
+            if (!st || st.activeRound !== 1 || !st.round1) return;
+            var r1 = st.round1;
+            var live = computeR1LiveSeconds(r1);
+            var txt = formatR1Clock(live);
+            var dur = Math.max(1, Number(r1.durationSec) || 180);
+            var pct = live <= 0 ? 0 : Math.min(100, (live / dur) * 100);
+            var warnY = Number(r1.warnYellowSec ?? 30);
+            var warnR = Number(r1.warnRedSec ?? 10);
+            var severity = live <= warnR ? 'danger' : (live <= warnY ? 'warn' : 'ok');
+
+            var el = document.getElementById('round1-timer-text');
+            var bar = document.getElementById('r1HudBarFill');
+            if (el) {
+                el.textContent = txt;
+                el.style.color = severity === 'danger' ? '#fb7185' : (severity === 'warn' ? '#fbbf24' : (st.timerConfig && st.timerConfig.fontColor ? st.timerConfig.fontColor : '#ffffff'));
+            }
+            if (bar) {
+                bar.style.width = (live < 0 ? 100 : pct) + '%';
+                bar.className = 'r1-hud-bar-fill' + (severity !== 'ok' ? (' ' + severity) : '');
+            }
+        }
+
+        function applyRound1TimerConfig(config) {
+            if (!config) return;
             var container = document.getElementById('round1-timer-container');
             var text = document.getElementById('round1-timer-text');
             if (!container || !text) return;
-            
-            container.style.top = 'auto';
-            container.style.bottom = 'auto';
-            container.style.left = 'auto';
-            container.style.right = 'auto';
+            container.style.top = 'auto'; container.style.bottom = 'auto';
+            container.style.left = 'auto'; container.style.right = 'auto';
             container.style.transform = 'none';
-
-            var margin = '50px';
-            switch (config.position) {
+            var margin = '36px';
+            switch (config.position || 'bottom-right') {
                 case 'top-left': container.style.top = margin; container.style.left = margin; break;
                 case 'top-center': container.style.top = margin; container.style.left = '50%'; container.style.transform = 'translateX(-50%)'; break;
                 case 'top-right': container.style.top = margin; container.style.right = margin; break;
@@ -649,51 +702,43 @@
                 case 'bottom-center': container.style.bottom = margin; container.style.left = '50%'; container.style.transform = 'translateX(-50%)'; break;
                 case 'bottom-right': container.style.bottom = margin; container.style.right = margin; break;
             }
-
-            text.style.fontSize = config.fontSize + 'px';
-            text.style.color = config.fontColor;
-            text.style.webkitTextStroke = `${config.strokeWidth}px ${config.strokeColor}`;
-            text.style.fontFamily = config.fontFamily;
-            text.style.fontWeight = config.isBold ? 'bold' : 'normal';
+            var sz = Math.max(28, Math.min(120, parseInt(config.fontSize, 10) || 58));
+            text.style.fontSize = sz + 'px';
+            text.style.fontFamily = config.fontFamily ? `${config.fontFamily}, 'Montserrat', 'Be Vietnam Pro', system-ui, sans-serif` : `'Montserrat', 'Be Vietnam Pro', system-ui, sans-serif`;
+            text.style.fontWeight = config.isBold === false ? '600' : '900';
             text.style.fontStyle = config.isItalic ? 'italic' : 'normal';
             text.style.textDecoration = config.isUnderline ? 'underline' : 'none';
-        });
+            var sw = parseInt(config.strokeWidth, 10) || 0;
+            text.style.webkitTextStroke = sw > 0 ? `${sw}px ${config.strokeColor || '#000'}` : '';
+        }
 
-        socket.on('timer-action', (action) => {
+        function syncRound1OverlayHud(state) {
+            round1LastState = state;
+            if (state && state.serverNow) round1ServerOffsetMs = state.serverNow - Date.now();
+            if (state && state.timerConfig) applyRound1TimerConfig(state.timerConfig);
             var container = document.getElementById('round1-timer-container');
-            if (action.type === 'SET_TIME') {
-                round1TimeSeconds = action.seconds;
-                updateRound1TimerDisplay();
-                if (container) container.style.display = 'block';
-            } else if (action.type === 'PLAY') {
-                if (container) container.style.display = 'block';
-                if (!round1TimerInterval) {
-                    round1TimerInterval = setInterval(() => {
-                        if (round1TimeSeconds > 0) {
-                            round1TimeSeconds--;
-                            updateRound1TimerDisplay();
-                            if (round1TimeSeconds === 0) {
-                                playSound('buzzer_5s');
-                            }
-                        } else {
-                            clearInterval(round1TimerInterval);
-                            round1TimerInterval = null;
-                        }
-                    }, 1000);
-                }
-            } else if (action.type === 'PAUSE') {
-                if (round1TimerInterval) {
-                    clearInterval(round1TimerInterval);
-                    round1TimerInterval = null;
-                }
-            } else if (action.type === 'RESET') {
-                if (round1TimerInterval) {
-                    clearInterval(round1TimerInterval);
-                    round1TimerInterval = null;
-                }
-                if (container) container.style.display = 'none';
+            if (!container) return;
+            var r1 = (state && state.round1) || {};
+            var blocked = Boolean(state && (state.showOverallScoreboard || state.showQRCode || state.isVideoPlaying));
+            var shouldShow = Boolean(state && state.activeRound === 1 && !blocked && r1.displayMode !== 'off');
+            container.style.display = shouldShow ? 'block' : 'none';
+            if (!shouldShow) return;
+            var team = (state.teams || []).find(t => Number(t.id) === Number(r1.activeTeamId)) || (state.teams && state.teams[0]);
+            var teamEl = document.getElementById('r1HudTeam');
+            var phaseEl = document.getElementById('r1HudPhase');
+            if (teamEl) teamEl.textContent = team ? team.name : 'ĐỘI 1';
+            if (phaseEl) {
+                var pMap = { pitching: ['PITCHING', ''], qa: ['HỎI ĐÁP BGK', 'qa'], prep: ['CHUẨN BỊ', 'prep'] };
+                var p = pMap[r1.phase] || pMap.pitching;
+                phaseEl.textContent = p[0];
+                phaseEl.className = 'r1-hud-phase' + (p[1] ? ' ' + p[1] : '');
             }
-        });
+            if (!round1TickTimer) round1TickTimer = setInterval(renderR1OverlayTick, 250);
+            renderR1OverlayTick();
+        }
+
+        socket.on('timer-config-updated', (config) => applyRound1TimerConfig(config));
+        socket.on('timer-action', () => renderR1OverlayTick());
         function resolveVideoUrl(url) {
             if (!url) return '';
             let u = url.trim();
@@ -855,7 +900,13 @@
             stopCountdownAudio();
             if (window.EconovaO27) window.EconovaO27.onStopCountdown();
             if (elsDefault.c && currentTheme !== 'default') elsDefault.c.style.display = 'none';
+            if (elsDefault.b) elsDefault.b.style.width = '0%';
+            var indDefOv = document.getElementById('timerIndicatorDefault');
+            if (indDefOv) { indDefOv.style.left = '0%'; indDefOv.style.display = 'none'; }
             if (elsAscend.c && currentTheme !== 'ascend_2026') elsAscend.c.style.display = 'none';
+            if (elsAscend.b) elsAscend.b.style.width = '0%';
+            var indAscOv = document.getElementById('timerIndicatorAscend');
+            if (indAscOv) { indAscOv.style.left = '0%'; indAscOv.style.display = 'none'; }
             if (elsV3.c && currentTheme !== 'v3') elsV3.c.style.display = 'none';
             if (elsV3.b) {
                 elsV3.b.style.transition = 'none';
@@ -870,8 +921,17 @@
             if (activeCircleAsc) activeCircleAsc.classList.remove('active-pulse');
         }
 
+        socket.on('stopCountdown', () => {
+            stopCountdown();
+        });
+
+        socket.on('startBuzzerCountdown', (data) => {
+            const secs = (data && data.seconds) ? data.seconds : 5;
+            if (window.EconovaO27) window.EconovaO27.onStartCountdown(secs, true);
+        });
+
         socket.on('startCountdown', (seconds) => {
-            if (window.EconovaO27) window.EconovaO27.onStartCountdown(seconds);
+            if (window.EconovaO27) window.EconovaO27.onStartCountdown(seconds, false);
             let els = getTimerEls();
             els.c.style.display = (els.c.id === 'timerContainerDefault' || els.c.id === 'timerContainerV3') ? 'flex' : 'block';
             if (els.b) {
@@ -886,6 +946,8 @@
                     handle.style.animationPlayState = 'running';
                 }
             }
+            let indStart = els.c ? els.c.querySelector('.timer-circle') : null;
+            if (indStart) indStart.style.display = 'block';
             let ind = els.c ? els.c.querySelector('.timer-circle') : null;
             if (ind) {
                 ind.style.transition = 'none';
@@ -928,6 +990,7 @@
         function handleUpdateState(state) {
             if (!state) return;
             window.currentState = state;
+            if (typeof syncRound1OverlayHud === 'function') syncRound1OverlayHud(state);
             
             var qId = (state.currentQuestion && state.currentQuestion.active) ? (state.currentQuestion.id || state.currentQuestion._id || state.currentQuestion.questionId || state.currentQuestion.idx) : null;
             var buzzed = state.buzzedTeam;
@@ -1608,8 +1671,15 @@
         setInterval(autoScaleTeamNames, 1000);
     </script>
 
-    <div id="round1-timer-container" style="display: none; position: absolute; background-color: transparent !important; z-index: 1000; transition: all 0.3s; pointer-events: none; text-align: center;">
-        <span id="round1-timer-text">00:00</span>
+    <div id="round1-timer-container" class="r1-hud-card" style="display: none; position: fixed; z-index: 1000; transition: all 0.25s; pointer-events: none; text-align: center;">
+        <div class="r1-hud-meta">
+            <span class="r1-hud-team" id="r1HudTeam">ĐỘI 1</span>
+            <span class="r1-hud-phase" id="r1HudPhase">PITCHING</span>
+        </div>
+        <div style="line-height: 1.05;">
+            <span id="round1-timer-text" style="font-size: 58px; font-weight: 900; color: #ffffff; font-variant-numeric: tabular-nums;">03:00</span>
+        </div>
+        <div class="r1-hud-bar"><div class="r1-hud-bar-fill" id="r1HudBarFill"></div></div>
     </div>
 
     <div id="v3-wrapper-overlay" style="display: none; position: absolute; bottom: 90px; left: 50%; transform: translateX(-50%); width: 1600px; height: 420px; z-index: 5000; pointer-events: none;">

@@ -542,7 +542,11 @@
             } else if (roundKey === 'vedich') {
                 const vd = state.veDich || {};
                 const vdRevealedLocally = (typeof window !== 'undefined' && (window.vdLayoutRevealed === true || window._ovVdLayoutRevealed === true));
-                const _pkgEl = (typeof document !== 'undefined') ? (document.getElementById('vdPackageOverlay') || document.getElementById('ovVdPackage')) : null;
+                const _pkgEl = (typeof document !== 'undefined')
+                    ? (this.transparent
+                        ? (document.getElementById('ovVdPackage') || document.getElementById('vdPackageOverlay'))
+                        : (document.getElementById('vdPackageOverlay') || document.getElementById('ovVdPackage')))
+                    : null;
                 const _pkgDomOpen = !!(_pkgEl && _pkgEl.style.display && _pkgEl.style.display !== 'none');
                 // Giữ nguyên stage 'pkg' suốt khi bảng chọn gói còn đang mở (kể cả 2s chờ outro sau khi Xác nhận gói!)
                 // để KHÔNG restart animation bảng chọn gói và KHÔNG đốt sớm memKey 'play' của khung câu hỏi!
@@ -776,10 +780,9 @@
                 if (t >= 1) {
                     this._progress = tw.to;
                     this._progressTween = null;
-                    // Giữ vòng lặp RAF thêm 360ms sau khi tia tới đích để hiệu ứng chớp sáng vạch chia chạy trọn vẹn 100%!
                     this._animUntil = Math.max(this._animUntil || 0, now + 360);
                 }
-            } else if (this._timerRunning && this._timerTotal > 0) {
+            } else if (!this._externalTimer && this._timerRunning && this._timerTotal > 0) {
                 const domFill = this._readLiveDomTimerProgress();
                 const elapsedMs = Math.max(0, now - this._timerSyncAt);
                 const remMs = Math.max(0, this._timerRemainAtSync - elapsedMs);
@@ -804,6 +807,7 @@
                     progress: this._progress,
                     timerActive: this._timerRunning || !!this._progressTween,
                     timerSegments: this._timerSegments || 10,
+                    timerIsBuzzer: !!this._timerIsBuzzer,
                     vcnvQEnterAt: this._vcnvQEnterAt || 0,
                     vdPkgOutroAt: this._vdPkgOutroAt || 0,
                     vdPkgOutroDur: this._vdPkgOutroDur || 650,
@@ -852,6 +856,19 @@
                 gl.drawArrays(gl.TRIANGLES, 0, 6);
             }
             if (hudOn) this.hud.draw({ vw, vh });
+        }
+
+        setExternalTimer({ running = false, progress = 0, segments = 10, isBuzzer = false } = {}) {
+            this._externalTimer = !!running;
+            this._timerRunning = !!running;
+            this._progress = Math.max(0, Math.min(1, Number(progress) || 0));
+            this._timerSegments = Math.max(1, Math.min(36, Math.round(segments || 10)));
+            this._timerIsBuzzer = !!isBuzzer;
+            if (running) {
+                this._animUntil = Math.max(this._animUntil || 0, performance.now() + 250);
+                this.start();
+            }
+            this.renderNow(false);
         }
 
         renderNow(force) {

@@ -13,6 +13,7 @@
     <script src="/excel_parser.js" defer></script>
     <script src="import_excel.js" defer></script>
     <script src="/socket.io/socket.io.js"></script>
+    <script src="/vendor/pdfjs/pdf.min.js"></script>
     <script src="/lang.js"></script>
     <script>
         const urlParams = new URLSearchParams(window.location.search);
@@ -685,10 +686,6 @@
                 <button type="button" class="sticky-btn" onclick="toggleHotkeyModal()">✕</button>
             </div>
             <div style="display:grid; grid-template-columns: auto 1fr; gap: 9px 14px; font-size:13px; align-items:center;">
-                <span class="kbd-key">1</span><span>Đếm ngược <b>10 giây</b> (Vòng 2)</span>
-                <span class="kbd-key">2</span><span>Đếm ngược <b>15 giây</b> (Vòng 2)</span>
-                <span class="kbd-key">3</span><span>Đếm ngược <b>20 giây</b> (Vòng 2)</span>
-                <span class="kbd-key">4</span><span>Đếm ngược <b>30 giây</b> (Vòng 2)</span>
                 <span class="kbd-key">Y</span><span>Chấm <b>ĐÚNG</b> (Đội bấm chuông hoặc Đội chính)</span>
                 <span class="kbd-key">N</span><span>Chấm <b>SAI</b> (Mở chuông 5s hoặc trừ đội chuông)</span>
                 <span class="kbd-key">H</span><span>Bật / Tắt <b>Ngôi sao Hy vọng</b></span>
@@ -715,51 +712,102 @@
             </div>
         </div>
 
-    <!-- TAB VÒNG 1 -->
+    <!-- TAB VÒNG 1: BROADCAST PITCHING & Q&A STUDIO -->
     <div id="tab-round1" style="display: none;">
-        <div class="r1-grid">
-            <!-- CỘT TRÁI VÒNG 1: ĐỒNG HỒ + ẨN ĐỒ HOẠ V2 -->
-            <div class="panel">
-                <h2>⏱ Đồng hồ Vòng 1 (Pitching &amp; Q&amp;A)</h2>
+        <div class="r1-grid" style="align-items: start;">
+            <!-- CỘT TRÁI VÒNG 1: ĐỘI THI + ĐỒNG HỒ BROADCAST + CHẾ ĐỘ LED/OBS -->
+            <div class="panel" style="display:flex; flex-direction:column; gap:10px;">
+                <h2 style="margin-bottom:0; display:flex; align-items:center; justify-content:space-between;">
+                    <span>🎙️ Điều hành Vòng 1 (Pitching &amp; Q&amp;A)</span>
+                    <button type="button" id="btnR1MarkFinished" class="sticky-btn" onclick="r1ToggleActiveFinished()" style="font-size:11.5px; padding:4px 10px;">✓ Đánh dấu Xong lượt</button>
+                </h2>
 
-                <!-- TOGGLE ẨN ĐỒ HỌA VÒNG 2 -->
-                <div id="round2GraphicsToggleBar" style="background: rgba(244,63,94,0.1); border: 1px solid rgba(244,63,94,0.4); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
-                    <div style="display: flex; align-items: center; gap: 10px;">
-                        <span style="font-size: 18px;">🎬</span>
-                        <div>
-                            <div style="font-size: 13px; font-weight: 800; color: #fda4af;">Ẩn đồ hoạ Vòng 2</div>
-                            <div id="round2GraphicsStatusText" style="font-size: 11.5px; color: #94a3b8;">Đang ẩn đồ hoạ (Chỉ hiện lên khi tắt dấu tích)</div>
-                        </div>
+                <!-- CHỌN ĐỘI ĐANG THUYẾT TRÌNH -->
+                <div id="r1TeamChips" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
+
+                <!-- CHỌN GIAI ĐOẠN + CHỦ ĐỀ -->
+                <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                    <div style="display:flex; gap:4px; background:var(--eco-sub); padding:3px; border-radius:8px; border:1px solid var(--eco-border);">
+                        <button type="button" class="sticky-btn r1-phase-btn" data-phase="pitching" onclick="r1SetPhase('pitching')" style="padding:5px 10px; font-size:11.5px;">🎤 Pitching</button>
+                        <button type="button" class="sticky-btn r1-phase-btn" data-phase="qa" onclick="r1SetPhase('qa')" style="padding:5px 10px; font-size:11.5px;">❓ Hỏi đáp BGK</button>
+                        <button type="button" class="sticky-btn r1-phase-btn" data-phase="prep" onclick="r1SetPhase('prep')" style="padding:5px 10px; font-size:11.5px;">⏳ Chuẩn bị</button>
                     </div>
-                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none;">
-                        <span id="round2GraphicsLabel" style="font-size: 11.5px; font-weight: 800; color: #fda4af;">ẨN ĐỒ HỌA</span>
-                        <div style="position: relative; width: 46px; height: 24px; flex-shrink: 0;">
-                            <input type="checkbox" id="settingHideRound2Graphics" onchange="toggleRound2Graphics()" style="opacity: 0; width: 0; height: 0; position: absolute;">
-                            <div id="round2Toggle" style="position: absolute; inset: 0; background: #e11d48; border-radius: 999px; cursor: pointer; transition: background 0.2s; display: flex; align-items: center; padding: 3px;">
-                                <div id="round2ToggleThumb" style="width: 18px; height: 18px; background: white; border-radius: 50%; transition: transform 0.2s; transform: translateX(22px); box-shadow: 0 2px 5px rgba(0,0,0,0.4);"></div>
-                            </div>
-                        </div>
+                    <input type="text" id="r1TopicInput" placeholder="Tên đề tài / Dự án của đội (hiện trên LED)..." onchange="r1SaveTopic()" style="flex:1; min-width:160px; margin-bottom:0; padding:6px 10px; font-size:12.5px;">
+                </div>
+
+                <!-- ĐỒNG HỒ LỚN + PROGRESS BAR -->
+                <div style="text-align: center; background: var(--eco-sub); padding: 12px 14px; border-radius: 10px; border: 1px solid var(--eco-border);">
+                    <div style="display:flex; align-items:center; justify-content:center; gap:10px;">
+                        <span id="adminRound1Timer" style="font-size: 48px; font-weight: 900; color: #38bdf8; font-family: monospace; font-variant-numeric: tabular-nums; line-height:1;">03:00</span>
+                        <span id="r1OvertimeBadge" style="display:none; font-size:11px; font-weight:800; padding:3px 8px; border-radius:999px; background:rgba(225,29,72,0.28); color:#fda4af; border:1px solid #fb7185;">LỐ GIỜ</span>
+                    </div>
+                    <div style="height:6px; border-radius:999px; background:rgba(255,255,255,0.08); overflow:hidden; margin-top:8px;">
+                        <div id="adminR1ProgressFill" style="height:100%; width:100%; background:linear-gradient(90deg,#0284c7,#38bdf8); transition:width 0.25s linear;"></div>
+                    </div>
+                </div>
+
+                <!-- PRESETS 1-CHẠM + CỘNG/TRỪ SỐNG -->
+                <div style="display:flex; gap:5px; flex-wrap:wrap; align-items:center;">
+                    <button type="button" class="sticky-btn" onclick="r1SetPreset(120)" style="padding:5px 9px; font-size:11.5px;">2p</button>
+                    <button type="button" class="sticky-btn" onclick="r1SetPreset(180)" style="padding:5px 9px; font-size:11.5px;">3p</button>
+                    <button type="button" class="sticky-btn" onclick="r1SetPreset(300)" style="padding:5px 9px; font-size:11.5px;">5p</button>
+                    <button type="button" class="sticky-btn" onclick="r1SetPreset(420)" style="padding:5px 9px; font-size:11.5px;">7p</button>
+                    <button type="button" class="sticky-btn" onclick="r1SetPreset(600)" style="padding:5px 9px; font-size:11.5px;">10p</button>
+                    <button type="button" class="sticky-btn" onclick="r1AdjustTimer(-30)" style="padding:5px 8px; font-size:11.5px; color:#fda4af; border-color:rgba(244,63,94,0.4);">-30s</button>
+                    <button type="button" class="sticky-btn" onclick="r1AdjustTimer(30)" style="padding:5px 8px; font-size:11.5px; color:#6ee7b7; border-color:rgba(16,185,129,0.4);">+30s</button>
+                    <div style="display:flex; gap:4px; margin-left:auto;">
+                        <input type="number" id="timerSetSeconds" placeholder="Giây" value="180" style="width:68px; margin-bottom:0; padding:4px 6px; font-size:12px;">
+                        <button type="button" class="btn-primary" onclick="sendTimerAction('SET_TIME')" style="padding:5px 8px; font-size:11.5px; white-space:nowrap;">Đặt</button>
+                    </div>
+                </div>
+
+                <!-- PLAY / PAUSE / RESET + OVERTIME / SOUND -->
+                <div style="display: flex; gap: 7px;">
+                    <button class="btn-green" onclick="sendTimerAction('PLAY')" style="flex:1.2; padding:9px; font-weight:800;">▶ CHẠY</button>
+                    <button class="btn-yellow" onclick="sendTimerAction('PAUSE')" style="flex:1; padding:9px; font-weight:800;">⏸ DỪNG</button>
+                    <button class="btn-red" onclick="sendTimerAction('RESET')" style="flex:1; padding:9px; font-weight:800;">↺ ĐẶT LẠI</button>
+                </div>
+
+                <div style="display:flex; gap:14px; flex-wrap:wrap; align-items:center; font-size:12px; color:#cbd5e1;">
+                    <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+                        <input type="checkbox" id="r1AllowOvertime" checked onchange="r1UpdateFlag('allowOvertime', this.checked)"> ⏱ Đếm vượt giờ (+00:01)
+                    </label>
+                    <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+                        <input type="checkbox" id="r1SoundEnabled" checked onchange="r1UpdateFlag('soundEnabled', this.checked)"> 🔔 Chuông hết giờ
                     </label>
                 </div>
 
-                <div style="text-align: center; margin-bottom: 10px; background: var(--eco-sub); padding: 12px; border-radius: 10px; border: 1px solid var(--eco-border);">
-                    <span id="adminRound1Timer" style="font-size: 46px; font-weight: 900; color: #fcd34d; font-family: monospace; font-variant-numeric: tabular-nums;">00:00</span>
-                </div>
-                <div style="display: flex; gap: 8px; margin-bottom: 8px;">
-                    <input type="number" id="timerSetSeconds" placeholder="Giây (vd: 180 = 3 phút)" value="180" style="margin-bottom:0; flex:1;">
-                    <button class="btn-primary" onclick="sendTimerAction('SET_TIME')" style="white-space:nowrap;">Cập nhật</button>
-                </div>
-                <div style="display: flex; gap: 8px;">
-                    <button class="btn-green" onclick="sendTimerAction('PLAY')" style="flex:1; padding:10px;">▶ PLAY</button>
-                    <button class="btn-yellow" onclick="sendTimerAction('PAUSE')" style="flex:1; padding:10px;">⏸ PAUSE</button>
-                    <button class="btn-red" onclick="sendTimerAction('RESET')" style="flex:1; padding:10px;">⏹ RESET</button>
+                <!-- CHẾ ĐỘ HIỂN THỊ LÊN MÀN LED & OBS -->
+                <div style="background:var(--eco-sub); border:1px solid var(--eco-border); border-radius:9px; padding:8px 10px;">
+                    <div style="font-size:11px; font-weight:800; color:#94a3b8; margin-bottom:6px; text-transform:uppercase;">📺 Hiển thị Vòng 1 lên LED &amp; OBS Overlay</div>
+                    <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:5px;">
+                        <button type="button" class="sticky-btn r1-mode-btn" data-mode="off" onclick="r1SetDisplayMode('off')" style="padding:6px 4px; font-size:11px;">🚫 Ẩn</button>
+                        <button type="button" class="sticky-btn r1-mode-btn" data-mode="hud" onclick="r1SetDisplayMode('hud')" style="padding:6px 4px; font-size:11px;">⏱ Góc HUD</button>
+                        <button type="button" class="sticky-btn r1-mode-btn" data-mode="stage" onclick="r1SetDisplayMode('stage')" style="padding:6px 4px; font-size:11px;">🏟️ Sân khấu</button>
+                        <button type="button" class="sticky-btn r1-mode-btn" data-mode="slide" onclick="r1SetDisplayMode('slide')" style="padding:6px 4px; font-size:11px;">📊 Slide+HUD</button>
+                    </div>
                 </div>
 
-                <details class="eco-acc">
-                    <summary>🎨 Tùy chỉnh hiển thị đồng hồ (Vị trí, Màu, Font) <span>▾</span></summary>
+                <details class="eco-acc" style="margin-top:0;">
+                    <summary>🎨 Tùy chỉnh HUD góc &amp; Ẩn đồ hoạ Vòng 2 <span>▾</span></summary>
+                    <div id="round2GraphicsToggleBar" style="background: rgba(244,63,94,0.1); border: 1px solid rgba(244,63,94,0.35); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+                        <div>
+                            <div style="font-size: 12px; font-weight: 800; color: #fda4af;">🎬 Ẩn đồ hoạ Vòng 2</div>
+                            <div id="round2GraphicsStatusText" style="font-size: 11px; color: #94a3b8;">Đang ẩn đồ hoạ</div>
+                        </div>
+                        <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                            <span id="round2GraphicsLabel" style="font-size: 11px; font-weight: 800; color: #fda4af;">ẨN ĐỒ HỌA</span>
+                            <div style="position: relative; width: 44px; height: 22px; flex-shrink: 0;">
+                                <input type="checkbox" id="settingHideRound2Graphics" onchange="toggleRound2Graphics()" style="opacity: 0; width: 0; height: 0; position: absolute;">
+                                <div id="round2Toggle" style="position: absolute; inset: 0; background: #e11d48; border-radius: 999px; display: flex; align-items: center; padding: 2px;">
+                                    <div id="round2ToggleThumb" style="width: 18px; height: 18px; background: white; border-radius: 50%; transition: transform 0.2s; transform: translateX(22px);"></div>
+                                </div>
+                            </div>
+                        </label>
+                    </div>
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
                         <div>
-                            <label>Vị trí</label>
+                            <label>Vị trí HUD</label>
                             <select id="timerPos" class="config-input">
                                 <option value="top-left">Trái - Trên</option>
                                 <option value="top-center">Giữa - Trên</option>
@@ -771,19 +819,19 @@
                         </div>
                         <div>
                             <label>Cỡ chữ (px)</label>
-                            <input type="number" id="timerFontSize" value="120" class="config-input">
+                            <input type="number" id="timerFontSize" value="64" class="config-input">
                         </div>
                         <div>
                             <label>Màu chữ</label>
-                            <input type="color" id="timerFontColor" value="#ffffff" style="height: 34px; padding: 2px;" class="config-input">
+                            <input type="color" id="timerFontColor" value="#ffffff" style="height: 32px; padding: 2px;" class="config-input">
                         </div>
                         <div>
                             <label>Màu viền</label>
-                            <input type="color" id="timerStrokeColor" value="#000000" style="height: 34px; padding: 2px;" class="config-input">
+                            <input type="color" id="timerStrokeColor" value="#000000" style="height: 32px; padding: 2px;" class="config-input">
                         </div>
                         <div>
                             <label>Độ dày viền (px)</label>
-                            <input type="number" id="timerStrokeWidth" value="4" class="config-input">
+                            <input type="number" id="timerStrokeWidth" value="0" class="config-input">
                         </div>
                         <div>
                             <label>Font chữ</label>
@@ -793,8 +841,6 @@
                                 <option value="Roboto">Roboto</option>
                                 <option value="Inter">Inter</option>
                                 <option value="Arial">Arial</option>
-                                <option value="Segoe UI">Segoe UI</option>
-                                <option value="Verdana">Verdana</option>
                             </select>
                         </div>
                         <div style="grid-column: span 2; display: flex; gap: 14px; align-items: center;">
@@ -806,36 +852,71 @@
                 </details>
             </div>
 
-            <!-- CỘT PHẢI VÒNG 1: POWERPOINT / SLIDE & LIVE PREVIEW -->
-            <div style="display:flex; flex-direction:column; gap:12px;">
-                <div class="panel" id="pptControlPanel">
-                    <h2>📊 Điều khiển Slide / PowerPoint <span style="font-size:11px; color:var(--eco-text-dim); font-weight:600;">Phím ← / →</span></h2>
-                    <div id="pptCloudBanner" style="display:none; background: rgba(6,182,212,0.12); border: 1px solid rgba(6,182,212,0.38); color: #67e8f9; padding: 8px 10px; border-radius: 8px; font-size: 12px; margin-bottom: 10px;">
-                        🌐 <b>Chế độ Web Cloud:</b> Nút Prev/Next đồng bộ số Slide ảo sang màn hình MC &amp; các thiết bị trong phòng.
-                    </div>
-                    <div style="display: flex; gap: 8px; margin-bottom: 8px;">
-                        <button class="btn-primary" onclick="pptPrev()" style="flex: 1; padding: 10px;">◀ PREV SLIDE</button>
-                        <button class="btn-primary" onclick="pptNext()" style="flex: 1; padding: 10px;">NEXT SLIDE ▶</button>
-                        <button class="btn-yellow" onclick="showSlidePicker()" style="white-space:nowrap;">📑 Lưới Slide</button>
-                    </div>
-                    <div style="font-size: 12px; color: var(--eco-text-dim); margin-bottom: 8px;">
-                        <span id="pptStatusText">Chưa có thông tin Slide.</span>
-                    </div>
-                    <label style="color: #fcd34d; display:block; margin-bottom: 4px;">📝 Speaker Notes (Slide hiện tại)</label>
-                    <textarea id="pptNotesArea" readonly style="min-height: 76px; max-height: 110px; resize: none; margin-bottom:0;" placeholder="Chưa có thông tin ghi chú..."></textarea>
-                </div>
-
-                <div class="panel">
-                    <h2>
-                        <span>📺 Live Preview Slide</span>
-                        <button id="btn-ppt-preview" class="btn-green" onclick="togglePPTPreview()" style="padding: 5px 12px; font-size: 11.5px;">🔴 Kết nối PPT</button>
+            <!-- CỘT PHẢI VÒNG 1: TRÌNH CHIẾU SLIDE THẬT (PDF / ẢNH / PPT) + CHẤM ĐIỂM BGK -->
+            <div style="display:flex; flex-direction:column; gap:10px;">
+                <div class="panel" id="pptControlPanel" style="display:flex; flex-direction:column; gap:8px;">
+                    <h2 style="margin-bottom:0; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+                        <span>📊 Trình chiếu Slide (PDF / Ảnh / PPT) <span style="font-size:11px; color:var(--eco-text-dim); font-weight:600;">← / →</span></span>
+                        <div style="display:flex; gap:5px; align-items:center;">
+                            <select id="r1DeckSelect" onchange="r1SwitchDeck(this.value)" style="width:auto; margin-bottom:0; padding:4px 8px; font-size:11.5px;">
+                                <option value="shared">🌐 Slide Dùng chung</option>
+                            </select>
+                            <input type="file" id="r1SlideFileInput" accept=".pdf,image/png,image/jpeg,image/webp" multiple style="display:none;" onchange="handleR1SlideUpload(event)">
+                            <button type="button" class="btn-green" onclick="document.getElementById('r1SlideFileInput').click()" style="padding:5px 10px; font-size:11.5px;">📤 Tải PDF / Ảnh</button>
+                            <button type="button" class="btn-red" onclick="clearR1SlideDeck()" style="padding:5px 8px; font-size:11.5px;" title="Xoá bộ slide hiện tại">🗑️</button>
+                            <button type="button" id="btn-ppt-preview" class="sticky-btn" onclick="togglePPTPreview()" style="padding:5px 8px; font-size:11px;" title="Chia sẻ cửa sổ PowerPoint cục bộ">🖥️ PPT</button>
+                        </div>
                     </h2>
-                    <div style="height: 200px; background: #03050a; border: 1px solid var(--eco-border); border-radius: 9px; overflow: hidden; display: flex; align-items: center; justify-content: center; position: relative;">
-                        <video id="ppt-preview" autoplay playsinline muted style="width: 100%; height: 100%; object-fit: contain;"></video>
-                        <div id="ppt-preview-placeholder" style="position: absolute; color: var(--eco-text-dim); font-size: 12.5px; text-align: center; pointer-events: none;">
-                            Bấm <b>Kết nối PPT</b> và chọn cửa sổ Slide Show
+
+                    <div id="r1SlideUploadProgress" style="display:none; font-size:12px; color:#67e8f9; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.35); padding:6px 10px; border-radius:7px;"></div>
+                    <div id="pptCloudBanner" style="display:none;"></div>
+
+                    <!-- LIVE PREVIEW SLIDE THẬT + SLIDE KẾ TIẾP -->
+                    <div style="display:grid; grid-template-columns: 1.85fr 1fr; gap:8px;">
+                        <div style="aspect-ratio:16/9; background:#03050a; border:1px solid var(--eco-border); border-radius:9px; overflow:hidden; display:flex; align-items:center; justify-content:center; position:relative;">
+                            <img id="r1LiveSlideImg" alt="Current Slide" style="display:none; width:100%; height:100%; object-fit:contain;">
+                            <video id="ppt-preview" autoplay playsinline muted style="display:none; width:100%; height:100%; object-fit:contain;"></video>
+                            <div id="ppt-preview-placeholder" style="position:absolute; color:var(--eco-text-dim); font-size:12px; text-align:center; padding:10px; pointer-events:none;">
+                                Bấm <b>📤 Tải PDF / Ảnh</b> để chiếu thẳng lên LED<br><span style="font-size:11px; opacity:0.8;">(Hỗ trợ tách trang PDF HD hoặc chọn nhiều ảnh slide)</span>
+                            </div>
+                        </div>
+                        <div style="display:flex; flex-direction:column; gap:6px;">
+                            <div style="aspect-ratio:16/9; background:#050811; border:1px solid var(--eco-border); border-radius:8px; overflow:hidden; display:flex; align-items:center; justify-content:center; position:relative;">
+                                <img id="r1NextSlideImg" alt="Next Slide" style="display:none; width:100%; height:100%; object-fit:contain; opacity:0.82;">
+                                <span id="r1NextSlideLabel" style="position:absolute; top:4px; left:6px; font-size:10px; font-weight:800; background:rgba(0,0,0,0.65); color:#94a3b8; padding:2px 6px; border-radius:4px;">SLIDE TIẾP</span>
+                            </div>
+                            <div style="font-size:11.5px; color:var(--eco-text-dim); display:flex; justify-content:space-between; align-items:center;">
+                                <span id="pptStatusText">Chưa có bộ Slide.</span>
+                            </div>
                         </div>
                     </div>
+
+                    <div style="display: flex; gap: 6px;">
+                        <button class="btn-primary" onclick="pptPrev()" style="flex: 1; padding: 8px; font-weight:800;">◀ PREV SLIDE</button>
+                        <button class="btn-primary" onclick="pptNext()" style="flex: 1; padding: 8px; font-weight:800;">NEXT SLIDE ▶</button>
+                        <button class="btn-yellow" onclick="showSlidePicker()" style="white-space:nowrap; padding: 8px 12px; font-weight:800;">📑 Lưới Slide</button>
+                    </div>
+
+                    <!-- EDITABLE SPEAKER NOTES ĐỒNG BỘ SANG MC -->
+                    <div>
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                            <label style="color: #fcd34d; font-size:11.5px; font-weight:700; margin:0;">📝 Ghi chú MC / Speaker Notes (Slide hiện tại)</label>
+                            <button type="button" class="sticky-btn" onclick="saveCurrentSlideNotes()" style="padding:3px 9px; font-size:11px;">💾 Lưu sang MC</button>
+                        </div>
+                        <textarea id="pptNotesArea" onblur="saveCurrentSlideNotes(true)" style="min-height: 54px; max-height: 84px; resize: vertical; margin-bottom:0; font-size:12px;" placeholder="Gõ lời dẫn MC / ghi chú cho slide này (tự đồng bộ sang màn hình MC)..."></textarea>
+                    </div>
+                </div>
+
+                <!-- CHẤM ĐIỂM BGK VÒNG 1 -->
+                <div class="panel" style="padding:10px 12px;">
+                    <h2 style="margin-bottom:8px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+                        <span>🎯 Chấm điểm BGK Vòng 1</span>
+                        <div style="display:flex; gap:5px;">
+                            <button type="button" class="btn-green" onclick="r1ApplyAllScores()" style="padding:4px 10px; font-size:11.5px;">✅ Cập nhật BĐ Tổng</button>
+                            <button type="button" class="sticky-btn" onclick="toggleOverallScoreboard()" style="padding:4px 9px; font-size:11.5px;">🏆 BĐ Tổng LED</button>
+                        </div>
+                    </h2>
+                    <div id="r1ScoreTable" style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:6px;"></div>
                 </div>
             </div>
         </div>
@@ -1108,10 +1189,10 @@
                         <strong style="color:#0abde3; white-space: nowrap;" data-i18n="adm_timer">⏱ Đếm ngược:</strong>
                         <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
                             <div id="adminQuestionTimerOverlay" style="font-size: 18px; font-weight: bold; color: #ff4757; display: none; background: rgba(0,0,0,0.5); padding: 5px 15px; border-radius: 8px;">00:00</div>
-                            <button class="btn-orange" onclick="startCountdown(10)" data-i18n="adm_cd_10" title="Đếm ngược 10 giây (Phím 1)">⏱ 10S</button>
-                            <button class="btn-blue" onclick="startCountdown(15)" data-i18n="adm_cd_15" title="Đếm ngược 15 giây (Phím 2)">⏱ 15S</button>
-                            <button class="btn-purple" onclick="startCountdown(20)" data-i18n="adm_cd_20" title="Đếm ngược 20 giây (Phím 3)">⏱ 20S</button>
-                            <button class="btn-green" onclick="startCountdown(30)" data-i18n="adm_cd_30" title="Đếm ngược 30 giây (Phím 4)">⏱ 30S</button>
+                            <button class="btn-orange" onclick="startCountdown(10)" data-i18n="adm_cd_10" title="Đếm ngược 10 giây">⏱ 10S</button>
+                            <button class="btn-blue" onclick="startCountdown(15)" data-i18n="adm_cd_15" title="Đếm ngược 15 giây">⏱ 15S</button>
+                            <button class="btn-purple" onclick="startCountdown(20)" data-i18n="adm_cd_20" title="Đếm ngược 20 giây">⏱ 20S</button>
+                            <button class="btn-green" onclick="startCountdown(30)" data-i18n="adm_cd_30" title="Đếm ngược 30 giây">⏱ 30S</button>
                         </div>
                     </div>
                     <button id="btnCloseQuestionBtn" class="btn-secondary" style="margin-top: 10px; width: 100%; border: 1px solid #576574; background: #2f3542;" onclick="closeQuestion()" data-i18n="adm_back">🔙 ĐÓNG CÂU HỎI & TRỞ VỀ BẢNG CHỌN</button>
@@ -1356,11 +1437,11 @@
                     </div>
                 </div>
                 <div id="v4SettingsBox" style="margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--eco-border);">
-                    <label style="color:#7dd3fc;">🎬 Chế độ hiển thị Khối 3D (App 3D thật / Web WebM Alpha):</label>
+                    <label style="color:#7dd3fc;">🎬 Chế độ hiển thị Khối 3D (Real-time 60fps / WebM Alpha):</label>
                     <select id="settingV4EngineMode" onchange="applySettings()" style="margin-bottom: 5px;">
-                        <option value="auto">Tự động (App Desktop: 3D thật / Web: WebM Alpha)</option>
-                        <option value="realtime3d">Ép chạy 3D Real-time</option>
-                        <option value="webm_alpha">Ép chạy WebM Alpha (Siêu nhẹ)</option>
+                        <option value="auto">Tự động (Ưu tiên 3D thật 60fps — dự phòng WebM Alpha)</option>
+                        <option value="realtime3d">Ép chạy 3D Real-time (WebGL 60fps)</option>
+                        <option value="webm_alpha">Ép chạy WebM Alpha (Siêu nhẹ, máy không GPU)</option>
                     </select>
                     <details class="eco-acc" style="margin-top: 3px;">
                         <summary>🎞️ Tuỳ chỉnh clip WebM Alpha riêng <span>▾</span></summary>
@@ -2280,6 +2361,9 @@
                 while (adminSelectedQuestions.length < qPerTeam) {
                     adminSelectedQuestions.push({ points: null, idx: -1, slotIndex: adminSelectedQuestions.length });
                 }
+                if (adminSelectedQuestions.length > qPerTeam) {
+                    adminSelectedQuestions = adminSelectedQuestions.slice(0, qPerTeam);
+                }
                 
                 let selectedTextArr = [];
                 for (let i = 0; i < adminSelectedQuestions.length; i++) {
@@ -2315,6 +2399,9 @@
                 // Ensure adminSelectedQuestions has qPerTeam slots
                 while (adminSelectedQuestions.length < qPerTeam) {
                     adminSelectedQuestions.push({ points: null, idx: -1, slotIndex: adminSelectedQuestions.length });
+                }
+                if (adminSelectedQuestions.length > qPerTeam) {
+                    adminSelectedQuestions = adminSelectedQuestions.slice(0, qPerTeam);
                 }
                 
                 html += '<div style="display:flex; flex-direction:column; gap:8px; margin-top:8px;">';
@@ -2359,7 +2446,9 @@
                 const hasLockedPkg = Boolean(currentState && currentState.lockedPackage);
                 const isLastPkgQ = hasLockedPkg && pkgCount >= totalPkgQ;
                 const nextBtnLabel = hasLockedPkg
-                    ? (isLastPkgQ ? `🏁 KẾT THÚC LƯỢT (${pkgCount}/${totalPkgQ})` : `🚀 MỞ CÂU TIẾP THEO (${pkgCount}/${totalPkgQ})`)
+                    ? (pkgCount === 0
+                        ? `🚀 MỞ CÂU 1 (0/${totalPkgQ})`
+                        : (isLastPkgQ ? `🏁 KẾT THÚC LƯỢT (${pkgCount}/${totalPkgQ})` : `🚀 MỞ CÂU TIẾP THEO (${pkgCount}/${totalPkgQ})`))
                     : '🚀 CHUYỂN CÂU';
                 const lockBtnDisabled = hasLockedPkg || allTeamsFinished;
                 const lockBtnLabel = hasLockedPkg ? '🔒 ĐÃ CHỐT GÓI' : (allTeamsFinished ? '🏁 ĐÃ XONG TẤT CẢ LƯỢT' : 'CHỐT GÓI CÂU HỎI');
@@ -3609,70 +3698,234 @@
         }
         function unlockTeam(id) { socket.emit('unlockTeam', { teamId: id, pin: getAdminRoomPin() }); }
         
-        // --- ADMIN VÒNG 1 (POWERPOINT) ---
+        // --- ADMIN VÒNG 1 (SLIDE PDF / ẢNH / POWERPOINT + SPEAKER NOTES) ---
         let pptCurrentSlide = 0;
         let pptTotalSlides = 0;
+        let pptSlideList = [];
+        let pptActiveDeckKey = 'shared';
+        let pptDecksMeta = {};
         let isManualPptAction = false;
-        
+
         function pptPrev() { isManualPptAction = true; socket.emit('ppt-prev'); }
         function pptNext() { isManualPptAction = true; socket.emit('ppt-next'); }
         function pptSync() { isManualPptAction = true; socket.emit('ppt-sync'); }
         function pptJump(i) { isManualPptAction = true; socket.emit('ppt-jump', i); }
-        function pptRefreshThumbs() { 
-            isManualPptAction = true; 
-            socket.emit('ppt-refresh-thumbs'); 
-            
-            // Ép tải lại ngay lập tức từ bộ đệm nội bộ để hiển thị ảnh ngay lập tức nếu chúng đã tồn tại
-            for (let i = 1; i <= pptTotalSlides; i++) {
-                const img = document.getElementById('thumb-img-' + i);
-                if (img) {
-                    img.style.display = 'block'; // Bật lại nếu trước đó bị ẩn
-                    img.src = `temp_thumbs/slide_${i}.jpg?t=${Date.now()}`;
+        function r1SwitchDeck(deckKey) {
+            pptActiveDeckKey = deckKey || 'shared';
+            socket.emit('ppt-switch-deck', pptActiveDeckKey);
+        }
+        function saveCurrentSlideNotes(silent = false) {
+            if (pptCurrentSlide <= 0) return;
+            const textarea = document.getElementById('pptNotesArea');
+            if (!textarea) return;
+            socket.emit('ppt-save-notes', {
+                slideIndex: pptCurrentSlide,
+                deckKey: pptActiveDeckKey,
+                notes: textarea.value || ''
+            });
+            if (!silent) showAdminToast(`💾 Đã lưu ghi chú Slide ${pptCurrentSlide} sang MC!`, 'success', 1800);
+        }
+
+        function renderR1DeckSelector(teams) {
+            const sel = document.getElementById('r1DeckSelect');
+            if (!sel) return;
+            const list = Array.isArray(teams) ? teams : ((currentState && currentState.teams) || []);
+            const opts = [{ key: 'shared', label: '🌐 Slide Dùng chung' }];
+            list.forEach(t => {
+                opts.push({ key: `team_${t.id}`, label: `👥 ${t.name}` });
+            });
+            const html = opts.map(o => {
+                const meta = pptDecksMeta && pptDecksMeta[o.key];
+                const suffix = meta && meta.totalSlides ? ` (${meta.totalSlides} tr)` : '';
+                return `<option value="${o.key}">${o.label}${suffix}</option>`;
+            }).join('');
+            if (sel.dataset.sig !== html) {
+                sel.dataset.sig = html;
+                sel.innerHTML = html;
+            }
+            sel.value = pptActiveDeckKey || 'shared';
+        }
+
+        async function handleR1SlideUpload(ev) {
+            const files = Array.from((ev && ev.target && ev.target.files) || []);
+            if (ev && ev.target) ev.target.value = '';
+            if (files.length === 0) return;
+
+            const progEl = document.getElementById('r1SlideUploadProgress');
+            const showProg = (msg) => {
+                if (!progEl) return;
+                progEl.textContent = msg;
+                progEl.style.display = msg ? 'block' : 'none';
+            };
+
+            try {
+                const slideDataUrls = [];
+                let deckName = files.length === 1 ? files[0].name : `${files.length} ảnh Slide`;
+
+                const pdfFile = files.find(f => f.name.toLowerCase().endsWith('.pdf') || f.type === 'application/pdf');
+                if (pdfFile) {
+                    if (typeof window.pdfjsLib === 'undefined') {
+                        showAlert('Chưa nạp thư viện PDF.js cục bộ! Hãy tải lại trang (Ctrl+F5).');
+                        return;
+                    }
+                    window.pdfjsLib.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.js';
+                    showProg(`⏳ Đang đọc file PDF "${pdfFile.name}"...`);
+                    const buf = await pdfFile.arrayBuffer();
+                    const pdf = await window.pdfjsLib.getDocument({ data: buf }).promise;
+                    const pageCount = Math.min(pdf.numPages, 80);
+                    const canvas = document.createElement('canvas');
+                    const ctx = canvas.getContext('2d');
+                    for (let p = 1; p <= pageCount; p++) {
+                        showProg(`⏳ Đang xuất trang ${p} / ${pageCount} chuẩn HD...`);
+                        const page = await pdf.getPage(p);
+                        const baseVp = page.getViewport({ scale: 1 });
+                        const scale = Math.min(1280 / baseVp.width, 720 / baseVp.height, 2.0);
+                        const vp = page.getViewport({ scale });
+                        canvas.width = Math.round(vp.width);
+                        canvas.height = Math.round(vp.height);
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, canvas.width, canvas.height);
+                        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+                        slideDataUrls.push(canvas.toDataURL('image/webp', 0.84));
+                    }
+                    deckName = pdfFile.name;
+                } else {
+                    const imgFiles = files
+                        .filter(f => /^image\/(png|jpeg|jpg|webp)$/i.test(f.type) || /\.(png|jpe?g|webp)$/i.test(f.name))
+                        .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }))
+                        .slice(0, 80);
+                    if (imgFiles.length === 0) {
+                        showAlert('Vui lòng chọn file .PDF hoặc ảnh Slide (.PNG, .JPG, .WEBP)!');
+                        return;
+                    }
+                    const canvas = document.createElement('canvas');
+                    const ctx = canvas.getContext('2d');
+                    for (let i = 0; i < imgFiles.length; i++) {
+                        showProg(`⏳ Đang tối ưu ảnh ${i + 1} / ${imgFiles.length}...`);
+                        const dataUrl = await new Promise((resolve, reject) => {
+                            const r = new FileReader();
+                            r.onload = () => resolve(r.result);
+                            r.onerror = reject;
+                            r.readAsDataURL(imgFiles[i]);
+                        });
+                        const img = await new Promise((resolve, reject) => {
+                            const im = new Image();
+                            im.onload = () => resolve(im);
+                            im.onerror = reject;
+                            im.src = dataUrl;
+                        });
+                        const scale = Math.min(1, 1280 / img.width, 720 / img.height);
+                        canvas.width = Math.max(1, Math.round(img.width * scale));
+                        canvas.height = Math.max(1, Math.round(img.height * scale));
+                        ctx.clearRect(0, 0, canvas.width, canvas.height);
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        slideDataUrls.push(canvas.toDataURL('image/webp', 0.86));
+                    }
+                }
+
+                showProg(`☁️ Đang tải ${slideDataUrls.length} slide lên máy chủ phòng...`);
+                const res = await fetch('/api/slides/upload', {
+                    method: 'POST',
+                    headers: getAdminAuthHeaders({ 'Content-Type': 'application/json' }),
+                    body: JSON.stringify({
+                        pin: getAdminRoomPin(),
+                        deckKey: pptActiveDeckKey || 'shared',
+                        deckName,
+                        slides: slideDataUrls
+                    })
+                });
+                const out = await res.json();
+                showProg('');
+                if (!out.success) {
+                    showAlert(out.message || 'Tải lên bộ slide thất bại!');
+                    return;
+                }
+                showAdminToast(`✅ Đã nạp ${slideDataUrls.length} slide (${deckName}) — bật "Slide+HUD" để chiếu lên LED!`, 'success', 3200);
+            } catch (err) {
+                showProg('');
+                showAlert('Lỗi xử lý file Slide: ' + (err.message || err));
+            }
+        }
+
+        async function clearR1SlideDeck() {
+            if (!confirm('Xoá bộ slide đang chọn hiện tại?')) return;
+            try {
+                const res = await fetch(`/api/slides/clear?pin=${encodeURIComponent(getAdminRoomPin())}&deckKey=${encodeURIComponent(pptActiveDeckKey || 'shared')}`, {
+                    method: 'DELETE',
+                    headers: getAdminAuthHeaders()
+                });
+                const out = await res.json();
+                if (out.success) showAdminToast('🗑️ Đã xoá bộ slide!', 'info', 2000);
+            } catch (err) {
+                showAlert('Lỗi xoá slide: ' + err.message);
+            }
+        }
+
+        function pptRefreshThumbs() {
+            isManualPptAction = true;
+            socket.emit('ppt-refresh-thumbs');
+        }
+
+        function applyAdminSlideStatus(status) {
+            if (!status) return;
+            if (status.activeDeckKey) pptActiveDeckKey = status.activeDeckKey;
+            if (status.decksMeta) pptDecksMeta = status.decksMeta;
+            renderR1DeckSelector();
+
+            pptCurrentSlide = status.currentSlide || 0;
+            pptTotalSlides = status.totalSlides || 0;
+            pptSlideList = Array.isArray(status.slideList) ? status.slideList : pptSlideList;
+
+            const textarea = document.getElementById('pptNotesArea');
+            if (textarea && document.activeElement !== textarea) {
+                textarea.value = status.notes || '';
+            }
+
+            const st = document.getElementById('pptStatusText');
+            if (st) {
+                if (pptTotalSlides > 0) {
+                    const dn = status.deckName ? ` — ${status.deckName}` : '';
+                    st.innerHTML = `Slide <b style="color:#38bdf8">${pptCurrentSlide}</b> / ${pptTotalSlides}<span style="opacity:0.75">${dn}</span>`;
+                } else {
+                    st.innerHTML = '<span style="color:#94a3b8">Chưa có bộ Slide (bấm 📤 Tải PDF / Ảnh)</span>';
                 }
             }
+
+            const liveImg = document.getElementById('r1LiveSlideImg');
+            const nextImg = document.getElementById('r1NextSlideImg');
+            const placeholder = document.getElementById('ppt-preview-placeholder');
+            if (liveImg && !currentPPTStream) {
+                if (status.slideImage) {
+                    liveImg.src = status.slideImage;
+                    liveImg.style.display = 'block';
+                    if (placeholder) placeholder.style.display = 'none';
+                } else {
+                    liveImg.style.display = 'none';
+                    if (placeholder) placeholder.style.display = 'block';
+                }
+            }
+            if (nextImg) {
+                if (status.nextSlideImage) {
+                    nextImg.src = status.nextSlideImage;
+                    nextImg.style.display = 'block';
+                } else {
+                    nextImg.style.display = 'none';
+                }
+            }
+            if (typeof updateSlidePickerHighlight === 'function') updateSlidePickerHighlight();
         }
 
         socket.on('ppt-status', (status) => {
             if (!status) return;
-            
             if (status.error) {
-                console.error("PPT Error:", status.error);
-                let msg = "Lỗi kết nối PowerPoint:\n" + status.error;
-                if (status.error.includes("MK_E_UNAVAILABLE") || status.error.includes("0x800401E3")) {
-                    msg = "KHÔNG TÌM THẤY POWERPOINT! (Lỗi MK_E_UNAVAILABLE).\n\nCÁCH KHẮC PHỤC:\n1. Tắt PowerPoint đang mở.\n2. Mở lại PowerPoint bình thường (KHÔNG được chạy bằng Run as Administrator).\n3. Bật Slide Show (F5) lên trước.\n4. Sau đó bấm nút Đồng Bộ PPT ở đây.\n(Do ứng dụng và PPT đang khác quyền hạn Admin/User nên bị chặn kết nối COM).";
-                } else if (status.error.includes("SlideShowWindow")) {
-                    msg = "CHƯA BẬT SLIDE SHOW!\n\nVui lòng bấm F5 (hoặc nút Trình Chiếu) trong PowerPoint để bắt đầu, sau đó mới có thể đồng bộ và điều khiển Slide!";
-                }
-                
                 if (isManualPptAction) {
-                    showAlert(msg);
+                    showAlert('Lỗi PowerPoint: ' + status.error);
                     isManualPptAction = false;
-                } else {
-                    const st = document.getElementById('pptStatusText');
-                    if (st) st.innerHTML = `<span style="color:#7f8fa6">Chưa kết nối PowerPoint</span>`;
                 }
                 return;
             }
-
-            // Reset manual flag after successful connection
             isManualPptAction = false;
-
-            const textarea = document.getElementById('pptNotesArea');
-            if (textarea) {
-                textarea.value = status.notes ? status.notes : '(Slide này không có ghi chú)';
-            }
-            pptCurrentSlide = status.currentSlide;
-            pptTotalSlides = status.totalSlides;
-            
-            const st = document.getElementById('pptStatusText');
-            if (st) {
-                st.innerHTML = `Slide hiện tại: <b style="color:#00d2d3">${pptCurrentSlide}</b> / ${pptTotalSlides}`;
-            }
-
-            // Update modal if open
-            if (typeof updateSlidePickerHighlight === 'function') {
-                updateSlidePickerHighlight();
-            }
+            applyAdminSlideStatus(status);
         });
 
 
@@ -3721,27 +3974,11 @@
                 return;
             }
 
-            // Tab Vòng 2: Live Ops fast hotkeys
+            // Tab Vòng 2: Live Ops fast hotkeys (1, 2, 3, 4 removed per user spec to prevent accidental countdowns)
             const tabMain = document.getElementById('tab-main');
             if (tabMain && tabMain.style.display !== 'none') {
                 const k = e.key.toLowerCase();
-                if (k === '1') {
-                    e.preventDefault();
-                    startCountdown(10);
-                    showAdminToast('⏱ Đếm ngược 10 giây (Phím 1)', 'info', 1800);
-                } else if (k === '2') {
-                    e.preventDefault();
-                    startCountdown(15);
-                    showAdminToast('⏱ Đếm ngược 15 giây (Phím 2)', 'info', 1800);
-                } else if (k === '3') {
-                    e.preventDefault();
-                    startCountdown(20);
-                    showAdminToast('⏱ Đếm ngược 20 giây (Phím 3)', 'info', 1800);
-                } else if (k === '4') {
-                    e.preventDefault();
-                    startCountdown(30);
-                    showAdminToast('⏱ Đếm ngược 30 giây (Phím 4)', 'info', 1800);
-                } else if (k === 'h') {
+                if (k === 'h') {
                     e.preventDefault();
                     toggleHopeStar();
                 } else if (e.key === 'Escape') {
@@ -3861,62 +4098,168 @@
             });
         });
 
+        // === SERVER-AUTHORITATIVE ROUND 1 PITCHING STUDIO CONTROLS ===
+        let adminR1ServerOffsetMs = 0;
+        let adminR1TickTimer = null;
+
+        function formatAdminR1Clock(secs) {
+            const neg = secs < 0;
+            const abs = Math.abs(Math.trunc(secs));
+            const m = Math.floor(abs / 60);
+            const s = abs % 60;
+            return (neg ? '+' : '') + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+        }
+
         function sendTimerAction(action) {
-            let data = { type: action };
             if (action === 'SET_TIME') {
-                data.seconds = parseInt(document.getElementById('timerSetSeconds').value) || 0;
+                const secs = parseInt(document.getElementById('timerSetSeconds')?.value, 10) || 180;
+                socket.emit('round1:timer', { type: 'SET', seconds: secs });
+            } else {
+                socket.emit('round1:timer', { type: action });
             }
-            socket.emit('timer-action', data);
+        }
+        function r1SetPreset(secs) {
+            const inp = document.getElementById('timerSetSeconds');
+            if (inp) inp.value = secs;
+            socket.emit('round1:timer', { type: 'SET', seconds: secs });
+        }
+        function r1AdjustTimer(delta) {
+            socket.emit('round1:timer', { type: 'ADJUST', delta });
+        }
+        function r1SelectTeam(teamId) {
+            socket.emit('round1:update', { activeTeamId: teamId });
+            // Auto-switch to team's slide deck if uploaded for that team!
+            if (pptDecksMeta && pptDecksMeta[`team_${teamId}`]) {
+                r1SwitchDeck(`team_${teamId}`);
+            }
+        }
+        function r1SetPhase(phase) {
+            socket.emit('round1:update', { phase });
+        }
+        function r1SaveTopic() {
+            const inp = document.getElementById('r1TopicInput');
+            if (!inp) return;
+            socket.emit('round1:update', { topic: inp.value || '' });
+        }
+        function r1SetDisplayMode(mode) {
+            socket.emit('round1:update', { displayMode: mode });
+        }
+        function r1UpdateFlag(key, val) {
+            socket.emit('round1:update', { [key]: Boolean(val) });
+        }
+        function r1ToggleActiveFinished() {
+            const r1 = currentState && currentState.round1;
+            const tid = (r1 && r1.activeTeamId) || 1;
+            socket.emit('round1:toggleFinished', { teamId: tid });
+        }
+        function r1SaveTeamScore(teamId) {
+            const pEl = document.getElementById(`r1Pitch_${teamId}`);
+            const qEl = document.getElementById(`r1Qa_${teamId}`);
+            const pitch = parseFloat(pEl && pEl.value) || 0;
+            const qa = parseFloat(qEl && qEl.value) || 0;
+            socket.emit('round1:saveScore', { teamId, pitch, qa });
+        }
+        function r1ApplyAllScores() {
+            socket.emit('round1:applyScores', {});
+            showAdminToast('✅ Đã cập nhật điểm Vòng 1 vào Bảng điểm Tổng (không cộng trùng)!', 'success', 2600);
         }
 
-        let adminRound1TimerInterval = null;
-        let adminRound1TimeSeconds = 0;
-
-        function updateAdminRound1TimerDisplay() {
-            let m = Math.floor(adminRound1TimeSeconds / 60);
-            let s = adminRound1TimeSeconds % 60;
+        function renderAdminR1ClockTick() {
+            const r1 = currentState && currentState.round1;
             const el = document.getElementById('adminRound1Timer');
-            if (el) {
-                el.innerText = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
-                el.style.color = adminRound1TimeSeconds <= 10 && adminRound1TimeSeconds > 0 ? '#ff4757' : '#feca57';
+            const bar = document.getElementById('adminR1ProgressFill');
+            const ot = document.getElementById('r1OvertimeBadge');
+            if (!r1 || !el) return;
+            let live = Number(r1.remainingSec) || 0;
+            if (r1.isRunning && r1.startedAt) {
+                const elapsed = Math.floor(((Date.now() + adminR1ServerOffsetMs) - r1.startedAt) / 1000);
+                live = r1.allowOvertime ? (live - elapsed) : Math.max(0, live - elapsed);
+            }
+            const dur = Math.max(1, Number(r1.durationSec) || 180);
+            const pct = live <= 0 ? 0 : Math.min(100, (live / dur) * 100);
+            const warnY = Number(r1.warnYellowSec ?? 30);
+            const warnR = Number(r1.warnRedSec ?? 10);
+            const sev = live <= warnR ? 'danger' : (live <= warnY ? 'warn' : 'ok');
+
+            el.textContent = formatAdminR1Clock(live);
+            el.style.color = sev === 'danger' ? '#fb7185' : (sev === 'warn' ? '#fbbf24' : '#38bdf8');
+            if (ot) ot.style.display = live < 0 ? 'inline-block' : 'none';
+            if (bar) {
+                bar.style.width = (live < 0 ? 100 : pct) + '%';
+                bar.style.background = sev === 'danger' ? 'linear-gradient(90deg,#e11d48,#fb7185)' : (sev === 'warn' ? 'linear-gradient(90deg,#d97706,#fbbf24)' : 'linear-gradient(90deg,#0284c7,#38bdf8)');
             }
         }
 
-        socket.on('timer-action', (action) => {
-            if (action.type === 'SET_TIME') {
-                adminRound1TimeSeconds = action.seconds;
-                updateAdminRound1TimerDisplay();
-            } else if (action.type === 'PLAY') {
-                if (!adminRound1TimerInterval) {
-                    adminRound1TimerInterval = setInterval(() => {
-                        if (adminRound1TimeSeconds > 0) {
-                            adminRound1TimeSeconds--;
-                            updateAdminRound1TimerDisplay();
-                            if (adminRound1TimeSeconds === 0) {
-                                socket.emit('playSound', 'buzzer_5s');
-                            }
-                        } else {
-                            clearInterval(adminRound1TimerInterval);
-                            adminRound1TimerInterval = null;
-                        }
-                    }, 1000);
-                }
-            } else if (action.type === 'PAUSE') {
-                if (adminRound1TimerInterval) {
-                    clearInterval(adminRound1TimerInterval);
-                    adminRound1TimerInterval = null;
-                }
-            } else if (action.type === 'STOP' || action.type === 'RESET') {
-                if (adminRound1TimerInterval) {
-                    clearInterval(adminRound1TimerInterval);
-                    adminRound1TimerInterval = null;
-                }
-                if (action.type === 'RESET') {
-                    adminRound1TimeSeconds = 0;
-                    updateAdminRound1TimerDisplay();
+        function syncAdminRound1UI(state) {
+            if (!state) return;
+            if (state.serverNow) adminR1ServerOffsetMs = state.serverNow - Date.now();
+            const r1 = state.round1 || {};
+            const teams = state.teams || [];
+            const finished = Array.isArray(r1.finishedTeams) ? r1.finishedTeams : [];
+
+            const chips = document.getElementById('r1TeamChips');
+            if (chips) {
+                chips.innerHTML = teams.map(t => {
+                    const isAct = Number(t.id) === Number(r1.activeTeamId);
+                    const isDone = finished.includes(t.id);
+                    const bg = isAct ? 'background:linear-gradient(135deg,#0284c7,#2563eb); color:#fff; border-color:#7dd3fc;' : (isDone ? 'opacity:0.65; border-color:rgba(16,185,129,0.5); color:#6ee7b7;' : '');
+                    return `<button type="button" class="sticky-btn" onclick="r1SelectTeam(${t.id})" style="padding:5px 11px; font-size:12px; font-weight:800; ${bg}">${isDone ? '✓ ' : ''}${t.name}</button>`;
+                }).join('');
+            }
+
+            const btnFin = document.getElementById('btnR1MarkFinished');
+            if (btnFin) {
+                const actDone = finished.includes(Number(r1.activeTeamId));
+                btnFin.textContent = actDone ? '↺ Mở lại lượt đội này' : '✓ Đánh dấu Xong lượt';
+            }
+
+            document.querySelectorAll('.r1-phase-btn').forEach(b => {
+                const active = b.dataset.phase === (r1.phase || 'pitching');
+                b.style.background = active ? 'rgba(56,189,248,0.28)' : '';
+                b.style.color = active ? '#ffffff' : '';
+                b.style.borderColor = active ? '#38bdf8' : '';
+            });
+            document.querySelectorAll('.r1-mode-btn').forEach(b => {
+                const active = b.dataset.mode === (r1.displayMode || 'hud');
+                b.style.background = active ? 'linear-gradient(135deg,#0284c7,#2563eb)' : '';
+                b.style.color = active ? '#ffffff' : '';
+                b.style.borderColor = active ? '#7dd3fc' : '';
+            });
+
+            const topicInp = document.getElementById('r1TopicInput');
+            if (topicInp && document.activeElement !== topicInp) {
+                topicInp.value = r1.topic || '';
+            }
+            const otChk = document.getElementById('r1AllowOvertime');
+            if (otChk) otChk.checked = r1.allowOvertime !== false;
+            const sndChk = document.getElementById('r1SoundEnabled');
+            if (sndChk) sndChk.checked = r1.soundEnabled !== false;
+
+            const scoreTable = document.getElementById('r1ScoreTable');
+            if (scoreTable) {
+                const focusedId = document.activeElement ? document.activeElement.id : '';
+                if (!focusedId || !focusedId.startsWith('r1')) {
+                    scoreTable.innerHTML = teams.map(t => {
+                        const sc = (r1.scores && r1.scores[t.id]) || { pitch: 0, qa: 0, total: 0, appliedDelta: 0 };
+                        const synced = Math.round(sc.total) === Math.round(sc.appliedDelta) && sc.total > 0;
+                        return `<div style="background:var(--eco-sub); border:1px solid var(--eco-border); border-radius:8px; padding:6px 8px; display:flex; align-items:center; gap:5px; font-size:11.5px;">
+                            <span style="font-weight:800; color:#e2e8f0; min-width:52px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${t.name}</span>
+                            <input id="r1Pitch_${t.id}" type="number" step="0.5" value="${sc.pitch}" placeholder="Pitch" onchange="r1SaveTeamScore(${t.id})" style="width:48px; margin:0; padding:3px 4px; font-size:11.5px; text-align:center;" title="Điểm Pitching">
+                            <span style="opacity:0.5">+</span>
+                            <input id="r1Qa_${t.id}" type="number" step="0.5" value="${sc.qa}" placeholder="Q&A" onchange="r1SaveTeamScore(${t.id})" style="width:48px; margin:0; padding:3px 4px; font-size:11.5px; text-align:center;" title="Điểm Q&A">
+                            <span style="margin-left:auto; font-weight:900; color:${synced ? '#34d399' : '#fbbf24'}; min-width:34px; text-align:right;">=${sc.total}</span>
+                        </div>`;
+                    }).join('');
                 }
             }
-        });
+
+            renderR1DeckSelector(teams);
+            if (state.round1Slide && state.round1Slide.totalSlides > 0) {
+                applyAdminSlideStatus(state.round1Slide);
+            }
+            if (!adminR1TickTimer) adminR1TickTimer = setInterval(renderAdminR1ClockTick, 250);
+            renderAdminR1ClockTick();
+        }
 
         let adminQuestionCountdownInterval = null;
         let adminQuestionCountdownSeconds = 0;
@@ -4191,6 +4534,8 @@
         // STATE UPDATE
         let hasAutoLoadedSlot = false;
         socket.on('updateState', (state) => {
+            currentState = state;
+            if (typeof syncAdminRound1UI === 'function') syncAdminRound1UI(state);
 
             // ================= FONT LOGIC =================
             if (state.settings) {
@@ -4568,8 +4913,15 @@
             
             document.getElementById('actionPanel').style.display = q.active ? 'block' : 'none';
             var language = document.getElementById('settingLanguage')?.value || 'vi';
-            document.getElementById('adminQText').innerText = q.text || t("adm_empty", language);
-            document.getElementById('adminAText').innerText = q.answer || t("adm_empty", language);
+            const isZeroOfN = Boolean(!q.active && state.lockedPackage && state.lockedPackage.currentIndex === -1);
+            if (isZeroOfN) {
+                const totalQ = (state.lockedPackage.questions && state.lockedPackage.questions.length) || 3;
+                document.getElementById('adminQText').innerText = `📦 Đã chốt gói (0/${totalQ}) — Chưa mở câu nào. Bấm "🚀 MỞ CÂU 1 (0/${totalQ})" để bắt đầu.`;
+                document.getElementById('adminAText').innerText = '—';
+            } else {
+                document.getElementById('adminQText').innerText = q.text || t("adm_empty", language);
+                document.getElementById('adminAText').innerText = q.answer || t("adm_empty", language);
+            }
 
             let qMode = getCleanSelectionMode(state.settings?.questionSelectionMode);
             let qMetaText = '';
@@ -5350,68 +5702,39 @@
     <script>
         function showSlidePicker() {
             if (pptTotalSlides === 0) {
-                // Tự động đồng bộ thay vì bắt user bấm tay
-                pptSync();
-                showAlert('Đang tự động lấy thông tin từ PowerPoint...\nVui lòng chờ 2 giây rồi bấm NHẢY ĐẾN SLIDE lại nhé!');
+                showAlert('Chưa có bộ Slide nào! Hãy bấm nút "📤 Tải PDF / Ảnh" để tải bộ slide lên trước.');
                 return;
             }
-            
             const modal = document.getElementById('slidePickerModal');
             const list = document.getElementById('slidePickerList');
-            
-            // Re-render the grid if the number of slides changed or it's empty
-            if (list.children.length !== pptTotalSlides) {
-                list.innerHTML = '';
-                for (let i = 1; i <= pptTotalSlides; i++) {
-                    const item = document.createElement('div');
-                    item.id = 'slide-item-' + i;
-                    item.style.cssText = 'background: #2f3542; padding: 10px; border-radius: 5px; cursor: pointer; text-align: center; border: 3px solid transparent; transition: all 0.2s; position: relative; height: 130px; display: flex; flex-direction: column; justify-content: center; align-items: center;';
-                    item.onmouseover = () => { if (pptCurrentSlide !== i) item.style.borderColor = '#00d2d3'; };
-                    item.onmouseout = () => { if (pptCurrentSlide !== i) item.style.borderColor = 'transparent'; };
-                    item.onclick = () => {
-                        pptJump(i);
-                        modal.style.display = 'none';
-                    };
-                    
-                    const img = document.createElement('img');
-                    img.id = 'thumb-img-' + i;
-                    // Attempt to load from cache immediately
-                    img.src = `temp_thumbs/slide_${i}.jpg?t=${Date.now()}`;
-                    img.style.cssText = 'max-width: 100%; max-height: 90px; object-fit: contain; margin-bottom: 5px; border-radius: 3px;';
-                    // If image not found (not cached yet), show an alt text instead of hiding
-                    img.alt = '⏳ Đang tải...';
-                    img.onerror = () => { 
-                        img.src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90" viewBox="0 0 160 90"><rect width="160" height="90" fill="%231e1e2f"/><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="%23a4b0be" font-family="sans-serif" font-size="14">Đang xuất ảnh...</text></svg>'; 
-                    };
-                    
-                    const name = document.createElement('div');
-                    name.style.color = '#fff';
-                    name.style.fontWeight = 'bold';
-                    name.innerText = 'Slide ' + i;
-                    
-                    item.appendChild(img);
-                    item.appendChild(name);
-                    list.appendChild(item);
-                }
-            } else {
-                // Lưới ảnh đã có sẵn, ta ép tải lại tất cả ảnh từ thư mục temp_thumbs
-                for (let i = 1; i <= pptTotalSlides; i++) {
-                    const img = document.getElementById('thumb-img-' + i);
-                    if (img) {
-                        img.style.display = 'block'; // Bật lại nếu trước đó bị ẩn do lỗi
-                        img.src = `temp_thumbs/slide_${i}.jpg?t=${Date.now()}`;
-                    }
-                }
+            list.innerHTML = '';
+            for (let i = 1; i <= pptTotalSlides; i++) {
+                const item = document.createElement('div');
+                item.id = 'slide-item-' + i;
+                item.style.cssText = 'background: #1e293b; padding: 8px; border-radius: 8px; cursor: pointer; text-align: center; border: 3px solid transparent; transition: all 0.2s; position: relative; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px;';
+                item.onmouseover = () => { if (pptCurrentSlide !== i) item.style.borderColor = '#38bdf8'; };
+                item.onmouseout = () => { if (pptCurrentSlide !== i) item.style.borderColor = 'transparent'; };
+                item.onclick = () => {
+                    pptJump(i);
+                    modal.style.display = 'none';
+                };
+                const img = document.createElement('img');
+                img.id = 'thumb-img-' + i;
+                img.src = (pptSlideList && pptSlideList[i - 1]) ? pptSlideList[i - 1] : `temp_thumbs/slide_${i}.jpg?t=${Date.now()}`;
+                img.style.cssText = 'width: 100%; aspect-ratio: 16/9; object-fit: contain; background: #020617; border-radius: 4px;';
+                const name = document.createElement('div');
+                name.style.cssText = 'color: #fff; font-weight: 800; font-size: 12px;';
+                name.innerText = 'Slide ' + i;
+                item.appendChild(img);
+                item.appendChild(name);
+                list.appendChild(item);
             }
-            
             updateSlidePickerHighlight();
             modal.style.display = 'flex';
-            
-            // Scroll to current slide automatically
             setTimeout(() => {
                 const currentEl = document.getElementById('slide-item-' + pptCurrentSlide);
                 if (currentEl) currentEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            }, 100);
+            }, 80);
         }
 
         function updateSlidePickerHighlight() {

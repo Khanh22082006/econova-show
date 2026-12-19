@@ -1252,7 +1252,34 @@ html.o3d-hud-on .ov-shutter-door {
             return mat;
         }
 
-        _updateTimerVisualsInPlace(progress, timerActive, now = performance.now(), timerSegments = 10) {
+        _getBuzzerTimerMat() {
+            if (!this._buzzerTimerMat) {
+                const THREE = global.THREE;
+                const c = document.createElement('canvas');
+                c.width = 512; c.height = 32;
+                const ctx = c.getContext('2d');
+                const g = ctx.createLinearGradient(0, 0, 512, 0);
+                g.addColorStop(0.0, '#b45309');
+                g.addColorStop(0.35, '#f59e0b');
+                g.addColorStop(0.78, '#fde047');
+                g.addColorStop(1.0, '#fefce8');
+                ctx.fillStyle = g;
+                ctx.fillRect(0, 0, 512, 32);
+                const shine = ctx.createLinearGradient(0, 0, 0, 32);
+                shine.addColorStop(0.0, 'rgba(255,255,255,0.68)');
+                shine.addColorStop(0.45, 'rgba(255,255,255,0.16)');
+                shine.addColorStop(1.0, 'rgba(0,0,0,0.28)');
+                ctx.fillStyle = shine;
+                ctx.fillRect(0, 0, 512, 32);
+                const tex = new THREE.CanvasTexture(c);
+                tex.wrapS = THREE.ClampToEdgeWrapping;
+                tex.wrapT = THREE.ClampToEdgeWrapping;
+                this._buzzerTimerMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.98 });
+            }
+            return this._buzzerTimerMat;
+        }
+
+        _updateTimerVisualsInPlace(progress, timerActive, now = performance.now(), timerSegments = 10, timerIsBuzzer = false) {
             const p = Math.max(0, Math.min(1, progress));
             const isCrimson = this.theme === 'crimson3d';
             const segCount = Math.max(1, Math.min(36, Math.round(timerSegments || 10)));
@@ -1287,9 +1314,15 @@ html.o3d-hud-on .ov-shutter-door {
             const flashT = showTickFlash ? (flashAge / 260) : 1;
 
             for (const tv of this._timerVisuals) {
-                if (isCrimson && tv.segCount !== segCount) {
-                    tv.beamMesh.material = this._getCrimsonTimerMat(segCount);
+                if (timerIsBuzzer) {
+                    const bMat = this._getBuzzerTimerMat();
+                    if (tv.beamMesh.material !== bMat) tv.beamMesh.material = bMat;
+                    tv._wasBuzzer = true;
+                } else if (tv._wasBuzzer || (isCrimson && tv.segCount !== segCount)) {
+                    const mats = this._getMats(this.theme);
+                    tv.beamMesh.material = isCrimson ? this._getCrimsonTimerMat(segCount) : mats.timerBeam;
                     tv.segCount = segCount;
+                    tv._wasBuzzer = false;
                 }
                 const bw = Math.max(2, tv.cw * p);
                 tv.beamMesh.visible = showBeam;
@@ -1543,7 +1576,7 @@ html.o3d-hud-on .ov-shutter-door {
             if (!ctx.force && !vcnvFlipActiveNow && layoutSig === this._lastLayoutSig && this._timerVisuals.length > 0) {
                 this._lastProgressBucket = progressBucket;
                 this._lastSig = fullSig;
-                this._updateTimerVisualsInPlace(progress, timerActive, now, ctx.timerSegments);
+                this._updateTimerVisualsInPlace(progress, timerActive, now, ctx.timerSegments, !!ctx.timerIsBuzzer);
                 this.renderer.render(this.scene, this.camera);
                 return true;
             }
@@ -2903,7 +2936,7 @@ html.o3d-hud-on .ov-shutter-door {
                     scale
                 });
             }
-            this._updateTimerVisualsInPlace(progress, timerActive, now, ctx.timerSegments);
+            this._updateTimerVisualsInPlace(progress, timerActive, now, ctx.timerSegments, !!ctx.timerIsBuzzer);
 
             // 3) VCNV True 3D High-Contrast Spheres + Left-to-Right Domino 180° Flip Color Transition
             const matForSphereState = (stCode) => {

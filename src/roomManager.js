@@ -136,6 +136,34 @@ class RoomManager {
         initialGameState.settings.buzzerDelayMs = parseInt(buzzerDelayMs, 10) || 500;
         initialGameState.settings.antiCheat = (antiCheat === true || antiCheat === "1" || antiCheat === 1);
         initialGameState.settings.language = language || "vi";
+        initialGameState.activeRound = initialGameState.activeRound || 2;
+        initialGameState.timerConfig = initialGameState.timerConfig || {
+            position: 'bottom-right',
+            fontSize: 64,
+            fontColor: '#ffffff',
+            strokeColor: '#000000',
+            strokeWidth: 0,
+            fontFamily: 'Be Vietnam Pro',
+            isBold: true,
+            isItalic: false,
+            isUnderline: false
+        };
+        initialGameState.round1 = {
+            activeTeamId: cleanTeams.length > 0 ? cleanTeams[0].id : 1,
+            phase: 'pitching',
+            topic: '',
+            durationSec: 180,
+            remainingSec: 180,
+            isRunning: false,
+            startedAt: null,
+            allowOvertime: true,
+            warnYellowSec: 30,
+            warnRedSec: 10,
+            soundEnabled: true,
+            displayMode: 'hud',
+            finishedTeams: [],
+            scores: {}
+        };
 
         const roomData = {
             pin: cleanPin,
@@ -151,10 +179,10 @@ class RoomManager {
             lastActive: Date.now(),
             gameState: initialGameState,
             slides: {
-                currentSlide: 1,
-                totalSlides: 50,
-                slideList: [],
-                notes: {}
+                activeDeckKey: 'shared',
+                decks: {
+                    shared: { deckName: '', currentSlide: 0, totalSlides: 0, slideList: [], notes: {} }
+                }
             },
             connectedClients: new Set()
         };
@@ -268,51 +296,178 @@ class RoomManager {
         return list;
     }
 
-    // --- WEB VIRTUAL SLIDE SYNC ENGINE ---
+    // --- WEB / PDF / IMAGE MULTI-DECK SLIDE SYNC ENGINE (SHARED + PER-TEAM) ---
+    _ensureSlides(room) {
+        if (!room.slides || typeof room.slides !== 'object') {
+            room.slides = {
+                activeDeckKey: 'shared',
+                decks: { shared: { deckName: '', currentSlide: 0, totalSlides: 0, slideList: [], notes: {} } }
+            };
+        }
+        // Migrate legacy flat slides structure if loaded from persisted rooms.json
+        if (!room.slides.decks || typeof room.slides.decks !== 'object') {
+            const legacyList = Array.isArray(room.slides.slideList) ? room.slides.slideList : [];
+            room.slides = {
+                activeDeckKey: 'shared',
+                decks: {
+                    shared: {
+                        deckName: room.slides.deckName || '',
+                        currentSlide: legacyList.length > 0 ? Math.max(1, room.slides.currentSlide || 1) : 0,
+                        totalSlides: legacyList.length,
+                        slideList: legacyList,
+                        notes: (room.slides.notes && typeof room.slides.notes === 'object') ? room.slides.notes : {}
+                    }
+                }
+            };
+        }
+        if (!room.slides.activeDeckKey) room.slides.activeDeckKey = 'shared';
+        if (!room.slides.decks[room.slides.activeDeckKey]) {
+            room.slides.decks[room.slides.activeDeckKey] = { deckName: '', currentSlide: 0, totalSlides: 0, slideList: [], notes: {} };
+        }
+        return room.slides;
+    }
+
+    _cleanDeckKey(deckKey) {
+        const raw = String(deckKey || 'shared').trim().toLowerCase();
+        if (raw === 'shared' || /^team_[1-6]$/.test(raw)) return raw;
+        return 'shared';
+    }
+
+    setSlideDeck(pin, { deckKey = 'shared', deckName, slideList }) {
+        const room = this.getRoom(pin);
+        if (!room) return null;
+        const slides = this._ensureSlides(room);
+        const key = this._cleanDeckKey(deckKey);
+        const list = Array.isArray(slideList) ? slideList : [];
+        slides.decks[key] = {
+            deckName: (deckName || '').toString().trim().slice(0, 140),
+            currentSlide: list.length > 0 ? 1 : 0,
+            totalSlides: list.length,
+            slideList: list,
+            notes: {}
+        };
+        slides.activeDeckKey = key;
+        this._syncSlideToGameState(room);
+        return this.getSlideStatus(pin);
+    }
+
+    switchSlideDeck(pin, deckKey) {
+        const room = this.getRoom(pin);
+        if (!room) return null;
+        const slides = this._ensureSlides(room);
+        const key = this._cleanDeckKey(deckKey);
+        if (!slides.decks[key]) {
+            slides.decks[key] = { deckName: '', currentSlide: 0, totalSlides: 0, slideList: [], notes: {} };
+        }
+        slides.activeDeckKey = key;
+        this._syncSlideToGameState(room);
+        return this.getSlideStatus(pin);
+    }
+
+    clearSlideDeck(pin, deckKey) {
+        const room = this.getRoom(pin);
+        if (!room) return null;
+        const slides = this._ensureSlides(room);
+        const key = this._cleanDeckKey(deckKey || slides.activeDeckKey);
+        slides.decks[key] = { deckName: '', currentSlide: 0, totalSlides: 0, slideList: [], notes: {} };
+        this._syncSlideToGameState(room);
+        return this.getSlideStatus(pin);
+    }
+
     nextSlide(pin) {
         const room = this.getRoom(pin);
         if (!room) return null;
-        if (room.slides.currentSlide < room.slides.totalSlides) {
-            room.slides.currentSlide++;
+        const slides = this._ensureSlides(room);
+        const deck = slides.decks[slides.activeDeckKey];
+        const max = deck.slideList.length;
+        if (max > 0 && deck.currentSlide < max) {
+            deck.currentSlide++;
         }
+        this._syncSlideToGameState(room);
         return this.getSlideStatus(pin);
     }
 
     prevSlide(pin) {
         const room = this.getRoom(pin);
         if (!room) return null;
-        if (room.slides.currentSlide > 1) {
-            room.slides.currentSlide--;
+        const slides = this._ensureSlides(room);
+        const deck = slides.decks[slides.activeDeckKey];
+        if (deck.currentSlide > 1) {
+            deck.currentSlide--;
         }
+        this._syncSlideToGameState(room);
         return this.getSlideStatus(pin);
     }
 
     gotoSlide(pin, slideIndex) {
         const room = this.getRoom(pin);
         if (!room) return null;
-        const target = Math.max(1, Math.min(room.slides.totalSlides, parseInt(slideIndex) || 1));
-        room.slides.currentSlide = target;
+        const slides = this._ensureSlides(room);
+        const deck = slides.decks[slides.activeDeckKey];
+        const max = deck.slideList.length;
+        if (max <= 0) return this.getSlideStatus(pin);
+        deck.currentSlide = Math.max(1, Math.min(max, parseInt(slideIndex, 10) || 1));
+        this._syncSlideToGameState(room);
         return this.getSlideStatus(pin);
     }
 
     getSlideStatus(pin) {
         const room = this.getRoom(pin);
         if (!room) return null;
-        const current = room.slides.currentSlide;
-        const notes = room.slides.notes[current] || room.slides.notes[`slide_${current}`] || "";
+        const slides = this._ensureSlides(room);
+        const key = slides.activeDeckKey;
+        const deck = slides.decks[key] || { deckName: '', currentSlide: 0, totalSlides: 0, slideList: [], notes: {} };
+        const list = Array.isArray(deck.slideList) ? deck.slideList : [];
+        const total = list.length;
+        const current = total > 0 ? Math.max(1, Math.min(total, deck.currentSlide || 1)) : 0;
+        const notes = (deck.notes && (deck.notes[current] || deck.notes[`slide_${current}`])) || '';
+        const decksMeta = {};
+        Object.keys(slides.decks).forEach(dk => {
+            const d = slides.decks[dk];
+            if (d && Array.isArray(d.slideList) && d.slideList.length > 0) {
+                decksMeta[dk] = { deckName: d.deckName || '', totalSlides: d.slideList.length };
+            }
+        });
         return {
+            activeDeckKey: key,
+            decksMeta,
             currentSlide: current,
-            totalSlides: room.slides.totalSlides,
-            notes: notes,
-            slideImage: room.slides.slideList[current - 1] || null
+            totalSlides: total,
+            deckName: deck.deckName || '',
+            notes,
+            slideImage: current > 0 ? (list[current - 1] || null) : null,
+            nextSlideImage: (current > 0 && current < list.length) ? (list[current] || null) : null,
+            slideList: list,
+            isWebDeck: list.length > 0
         };
     }
 
-    setSlideNotes(pin, slideIndex, notes) {
+    setSlideNotes(pin, slideIndex, notes, deckKey) {
         const room = this.getRoom(pin);
         if (!room) return false;
-        room.slides.notes[slideIndex] = notes;
+        const slides = this._ensureSlides(room);
+        const key = this._cleanDeckKey(deckKey || slides.activeDeckKey);
+        const deck = slides.decks[key];
+        if (!deck) return false;
+        if (!deck.notes) deck.notes = {};
+        deck.notes[String(slideIndex)] = String(notes || '').slice(0, 4000);
+        this._syncSlideToGameState(room);
         return true;
+    }
+
+    _syncSlideToGameState(room) {
+        if (!room || !room.gameState) return;
+        const st = this.getSlideStatus(room.pin);
+        if (!st) return;
+        room.gameState.round1Slide = {
+            activeDeckKey: st.activeDeckKey,
+            deckName: st.deckName,
+            currentSlide: st.currentSlide,
+            totalSlides: st.totalSlides,
+            slideImage: st.slideImage,
+            nextSlideImage: st.nextSlideImage,
+            notes: st.notes
+        };
     }
 
     deleteRoom(pin) {

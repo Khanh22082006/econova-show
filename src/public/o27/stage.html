@@ -54,12 +54,11 @@
             pointer-events: none;
             display: none;
         }
-        #o27WebmLayer {
+        #o27WebmCanvas {
             position: absolute;
             inset: 0;
             width: 100%;
             height: 100%;
-            object-fit: fill;
             z-index: 0;
             pointer-events: none;
             display: none;
@@ -69,10 +68,198 @@
             z-index: 1;
             pointer-events: none;
             display: none;
+            opacity: 0;
+            transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
             image-rendering: auto;
+        }
+        .o27-plate-sprite.visible {
+            display: block;
+            opacity: 1;
         }
         #o27BuzzedSprite {
             z-index: 2;
+        }
+        /* Pixel-exact recessed 3D bottom timer beam (WebM fallback mode; Real 3D renders inside WebGL!) */
+        #o27TimerBeamWrap {
+            position: absolute;
+            z-index: 3;
+            pointer-events: none;
+            display: none;
+            overflow: visible;
+        }
+        #o27TimerBeamTrack {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            border-radius: 3px;
+            overflow: hidden;
+        }
+        #o27TimerBeamFill {
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 0%;
+            border-radius: 2px;
+            background: linear-gradient(90deg, #0284c7 0%, #38bdf8 48%, #bae6fd 82%, #fde68a 100%);
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.78), inset 0 2px 3px rgba(255, 255, 255, 0.65);
+        }
+        body.theme-crimson3d #o27TimerBeamFill {
+            background: linear-gradient(90deg, #dc2626 0%, #f97316 55%, #fb923c 86%, #fef08a 100%);
+            box-shadow: 0 0 12px rgba(249, 115, 22, 0.8), inset 0 2px 3px rgba(255, 255, 255, 0.65);
+        }
+        #o27TimerBeamTicks {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            display: none;
+        }
+        body.theme-crimson3d #o27TimerBeamTicks {
+            display: block;
+        }
+        #o27TimerBeamWrap.buzzer-mode #o27TimerBeamFill {
+            background: linear-gradient(90deg, #b45309 0%, #f59e0b 45%, #fde047 85%, #fefce8 100%) !important;
+            box-shadow: 0 0 16px rgba(250, 204, 21, 0.92), inset 0 2px 3px rgba(255, 255, 255, 0.72) !important;
+        }
+        #o27TimerBeamWrap.buzzer-mode #o27TimerBeamTicks {
+            display: none !important;
+        }
+        #o27TimerBeamFlare {
+            position: absolute;
+            top: 50%;
+            left: 0%;
+            width: 44px;
+            height: 28px;
+            transform: translate(-50%, -50%);
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255,255,255,0.98) 0%, rgba(186,230,253,0.75) 38%, rgba(56,189,248,0) 72%);
+            pointer-events: none;
+            mix-blend-mode: screen;
+        }
+        body.theme-crimson3d #o27TimerBeamFlare,
+        #o27TimerBeamWrap.buzzer-mode #o27TimerBeamFlare {
+            background: radial-gradient(circle, rgba(255,255,255,0.98) 0%, rgba(254,240,138,0.85) 38%, rgba(249,115,22,0) 72%);
+        }
+        /* NEVER show legacy misaligned DOM timer bars / stray blue circle in either 3D or WebM mode */
+        html.o27-webm-on .lf-timers,
+        html.o27-webm-on .ov-think-row,
+        html.o3d-hud-on .lf-timers,
+        html.o3d-hud-on .ov-think-row {
+            opacity: 0 !important;
+            pointer-events: none !important;
+        }
+        /* UNIFORM FIXED-WIDTH SCORE SOCKETS (2-6 teams, 3-4 digits centered, NEVER overflowing!) */
+        body.mode-display #mainContainer .lf-bb-score {
+            width: 92px !important;
+            min-width: 92px !important;
+            max-width: 92px !important;
+            padding: 0 4px !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            text-align: center !important;
+            box-sizing: border-box !important;
+        }
+        body.mode-display #mainContainer .lf-topbar.multi-row .lf-bb-score {
+            width: 78px !important;
+            min-width: 78px !important;
+            max-width: 78px !important;
+            padding: 0 3px !important;
+        }
+        body.mode-overlay #mainContainer .ov-chip-score {
+            width: 74px !important;
+            min-width: 74px !important;
+            max-width: 74px !important;
+            padding: 0 4px !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            text-align: center !important;
+            box-sizing: border-box !important;
+        }
+        body.mode-overlay #mainContainer .ov-rail-wrap.ov-multi-team .ov-chip-score,
+        body.mode-overlay #mainContainer .ov-scores-row.multi-row .ov-chip-score {
+            width: 64px !important;
+            min-width: 64px !important;
+            max-width: 64px !important;
+            padding: 0 2px !important;
+        }
+        body.mode-display #mainContainer .lf-bb-score.score-4digit {
+            font-size: 26px !important;
+            line-height: 1 !important;
+            min-height: 44px !important;
+            letter-spacing: -0.04em !important;
+        }
+        body.mode-display #mainContainer .lf-topbar.multi-row .lf-bb-score.score-4digit {
+            font-size: 20px !important;
+            min-height: 30px !important;
+        }
+        body.mode-overlay #mainContainer .ov-chip-score.score-4digit {
+            font-size: 18px !important;
+            line-height: 1 !important;
+            min-height: 28px !important;
+            letter-spacing: -0.04em !important;
+        }
+        body.mode-overlay #mainContainer .ov-rail-wrap.ov-multi-team .ov-chip-score.score-4digit,
+        body.mode-overlay #mainContainer .ov-scores-row.multi-row .ov-chip-score.score-4digit {
+            font-size: 15px !important;
+            min-height: 22px !important;
+        }
+        @keyframes o27ScoreFlash {
+            0% { transform: scale(1); filter: brightness(1); }
+            35% { transform: scale(1.22); filter: brightness(1.55) drop-shadow(0 0 12px rgba(254, 240, 138, 0.9)); }
+            100% { transform: scale(1); filter: brightness(1); }
+        }
+        .o27-score-flash {
+            animation: o27ScoreFlash 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        /* High-contrast package pill results: Correct (emerald) / Wrong (crimson-muted) / Active (crisp white) */
+        .o3d-cap-pkg.vd-res-correct,
+        .ov-vd-pkg.vd-res-correct {
+            background: linear-gradient(180deg, #10b981 0%, #047857 100%) !important;
+            border-color: #6ee7b7 !important;
+            color: #ffffff !important;
+            box-shadow: 0 0 10px rgba(16, 185, 129, 0.65) !important;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7) !important;
+        }
+        .o3d-cap-pkg.vd-res-wrong,
+        .ov-vd-pkg.vd-res-wrong {
+            background: linear-gradient(180deg, #991b1b 0%, #450a0a 100%) !important;
+            border-color: rgba(252, 165, 165, 0.65) !important;
+            color: #fecdd3 !important;
+            opacity: 0.92 !important;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7) !important;
+        }
+        /* Clean spacious 3D Package Selection Grid (never touches, dead-center typography, crisp dots!) */
+        #vdPackageOverlay {
+            position: fixed !important;
+            left: 0;
+            top: 0;
+            width: 1920px !important;
+            height: 1080px !important;
+            transform-origin: top left !important;
+        }
+        .vd-pkg-row {
+            gap: 96px !important;
+        }
+        body.theme-crimson3d .vd-pkg-row {
+            gap: 124px !important;
+        }
+        .vd-pkg-card {
+            text-align: center !important;
+        }
+        .vd-pkg-num, .vd-pkg-unit {
+            width: 100% !important;
+            text-align: center !important;
+        }
+        html.o27-webm-on .vd-pkg-col.selected .vd-pkg-card,
+        html.o27-webm-on .vd-pkg-card.active {
+            transform: none !important;
+        }
+        .vd-pkg-dot.filled {
+            color: #ffffff !important;
+            text-shadow: 0 2px 5px rgba(0, 0, 0, 0.85) !important;
+            font-weight: 900 !important;
         }
         #olympia3dCanvas {
             position: fixed;
@@ -160,6 +347,10 @@
         html.o27-bake-canvas-only #o27IdleLogo {
             visibility: hidden !important;
         }
+        html.o27-bake-canvas-only .vd-pkg-dots,
+        html.o27-bake-canvas-only .o27-mode1-cells {
+            display: none !important;
+        }
         /* Subtle centered Econova brand emblem during Idle on LED (never shown on OBS overlay) */
         #o27IdleLogo {
             position: fixed;
@@ -233,9 +424,16 @@
 <body>
     <canvas id="olympia3dCanvas"></canvas>
     <div id="o27MediaStage">
-        <video id="o27WebmLayer" autoplay loop muted playsinline></video>
+        <canvas id="o27WebmCanvas" width="1280" height="720"></canvas>
         <img id="o27ActiveSprite" class="o27-plate-sprite" alt="">
         <img id="o27BuzzedSprite" class="o27-plate-sprite" alt="">
+        <div id="o27TimerBeamWrap">
+            <div id="o27TimerBeamTrack">
+                <div id="o27TimerBeamFill"></div>
+                <div id="o27TimerBeamTicks"></div>
+            </div>
+            <div id="o27TimerBeamFlare"></div>
+        </div>
     </div>
 
     <!-- LED Idle Official Econova Brand Layer (hidden on OBS Overlay) -->

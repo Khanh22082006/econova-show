@@ -162,7 +162,7 @@
         @keyframes highlight-buzz { from { transform: scale(1) translateY(-10px); filter: brightness(1.1); } to { transform: scale(1.1) translateY(-10px); filter: brightness(1.6); } }
         body.default .team-name { font-family: 'SF Pro Display Bold', sans-serif; font-family: var(--font-team-name); font-size: 24px; font-weight: 700; text-transform: uppercase; margin-bottom: 5px; }
         body.default .team-school { font-size: 16px; color: rgba(255,255,255,0.7); margin-bottom: 10px; }
-        body.default .team-score { font-family: var(--font-score, 'Montserrat', sans-serif); font-family: var(--font-score); font-size: 46px; font-weight: 900; color: #fff; }
+        body.default .team-score { font-family: var(--font-score, 'Montserrat', sans-serif); font-family: var(--font-score); font-size: 46px; font-weight: 900; color: #fff; min-width: 100px; text-align: center; font-variant-numeric: tabular-nums; }
 
         @keyframes pulse { 0% { transform: scale(1); filter: brightness(1); } 50% { transform: scale(1.05); filter: brightness(1.2); } 100% { transform: scale(1); filter: brightness(1); } }
         @keyframes blink-star { 0% { opacity: 0.5; } 50% { opacity: 1; transform: scale(1.1); } 100% { opacity: 0.5; } }
@@ -210,7 +210,92 @@
         body.ascend_2026 .team-school { display: none; }
         body.ascend_2026 .team-name { font-family: var(--font-team-name); font-size: 26px; font-weight: 700; color: #fff; margin:0; text-shadow: 0 2px 5px rgba(0,0,0,0.8); white-space: nowrap; flex: 1; min-width: 0; display: flex; align-items: center; overflow: hidden; line-height: 1.5; margin-top: 0px; }
         body.ascend_2026 .name-inner { display: inline-block; white-space: nowrap; transform-origin: left center; }
-        body.ascend_2026 .team-score { font-family: var(--font-score, 'Montserrat', sans-serif); font-family: var(--font-score); font-size: 32px; font-weight: 900; color: #fff; text-shadow: 0 0 15px rgba(255,255,255,0.5); }
+        body.ascend_2026 .team-score { font-family: var(--font-score, 'Montserrat', sans-serif); font-family: var(--font-score); font-size: 32px; font-weight: 900; color: #fff; text-shadow: 0 0 15px rgba(255,255,255,0.5); min-width: 82px; text-align: center; font-variant-numeric: tabular-nums; }
+        /* ROUND 1 BROADCAST STUDIO (HUD + FULLSCREEN STAGE + REAL SLIDE) */
+        #round1-slide-stage {
+            position: fixed; inset: 0; z-index: 950; display: none;
+            background: #020617; align-items: center; justify-content: center;
+        }
+        #round1-slide-stage img {
+            width: 100%; height: 100%; object-fit: contain; display: block;
+        }
+        #round1-pitch-stage {
+            position: fixed; inset: 0; z-index: 960; display: none;
+            flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+            background: radial-gradient(circle at 50% 25%, #162b5a 0%, #071128 58%, #020612 100%);
+            padding: 48px 80px; box-sizing: border-box; text-align: center;
+            font-family: 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', sans-serif;
+        }
+        .r1s-logo { height: 54px; opacity: 0.92; filter: drop-shadow(0 0 22px rgba(56,189,248,0.45)); }
+        .r1s-phase {
+            display: inline-flex; align-items: center; gap: 10px; padding: 10px 26px; border-radius: 999px;
+            font-size: 24px; font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase;
+            background: rgba(56,189,248,0.18); border: 2px solid rgba(56,189,248,0.55); color: #bae6fd;
+        }
+        .r1s-phase.qa { background: rgba(168,85,247,0.22); border-color: rgba(192,132,252,0.65); color: #e9d5ff; }
+        .r1s-phase.prep { background: rgba(245,158,11,0.20); border-color: rgba(251,191,36,0.6); color: #fef08a; }
+        .r1s-team {
+            font-size: 68px; font-weight: 900; color: #ffffff; letter-spacing: 0.04em;
+            text-transform: uppercase; text-shadow: 0 6px 28px rgba(0,0,0,0.65);
+        }
+        .r1s-topic {
+            font-size: 30px; font-weight: 600; color: #cbd5e1; max-width: 1320px; line-height: 1.35;
+        }
+        .r1s-clock {
+            font-size: 168px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums;
+            color: #ffffff; text-shadow: 0 10px 42px rgba(56,189,248,0.4); letter-spacing: 0.03em;
+        }
+        .r1s-clock.warn { color: #fbbf24; text-shadow: 0 10px 42px rgba(245,158,11,0.55); }
+        .r1s-clock.danger { color: #fb7185; text-shadow: 0 10px 42px rgba(244,63,94,0.65); animation: r1Pulse 0.7s infinite alternate; }
+        .r1s-overtime-tag {
+            display: none; font-size: 24px; font-weight: 900; letter-spacing: 0.16em;
+            color: #fecdd3; background: rgba(225,29,72,0.35); border: 1.5px solid #fb7185;
+            padding: 6px 20px; border-radius: 999px;
+        }
+        .r1s-bar-track {
+            width: min(1100px, 78vw); height: 18px; border-radius: 999px;
+            background: rgba(255,255,255,0.12); overflow: hidden; border: 1px solid rgba(255,255,255,0.18);
+        }
+        .r1s-bar-fill {
+            height: 100%; width: 100%; border-radius: 999px; transition: width 0.25s linear, background 0.3s;
+            background: linear-gradient(90deg, #0284c7, #38bdf8, #67e8f9);
+        }
+        .r1s-bar-fill.warn { background: linear-gradient(90deg, #d97706, #fbbf24); }
+        .r1s-bar-fill.danger { background: linear-gradient(90deg, #be123c, #fb7185); }
+        @keyframes r1Pulse { from { transform: scale(1); } to { transform: scale(1.03); } }
+
+        #round1-timer-container.r1-hud-card {
+            background: linear-gradient(145deg, rgba(10,18,38,0.92), rgba(5,10,24,0.94)) !important;
+            border: 1.5px solid rgba(56,189,248,0.45);
+            border-radius: 18px;
+            padding: 14px 24px 16px;
+            min-width: 290px;
+            box-shadow: 0 14px 36px rgba(0,0,0,0.62), inset 0 1px 0 rgba(255,255,255,0.16);
+            backdrop-filter: blur(12px);
+            font-family: 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', sans-serif;
+        }
+        .r1-hud-meta {
+            display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px;
+        }
+        .r1-hud-team {
+            font-size: 17px; font-weight: 900; color: #f8fafc; text-transform: uppercase; letter-spacing: 0.04em;
+            max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .r1-hud-phase {
+            font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase;
+            padding: 3px 10px; border-radius: 999px; background: rgba(56,189,248,0.2); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.4);
+        }
+        .r1-hud-phase.qa { background: rgba(168,85,247,0.22); color: #e9d5ff; border-color: rgba(192,132,252,0.5); }
+        .r1-hud-phase.prep { background: rgba(245,158,11,0.22); color: #fef08a; border-color: rgba(251,191,36,0.5); }
+        .r1-hud-bar {
+            height: 7px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; margin-top: 8px;
+        }
+        .r1-hud-bar-fill {
+            height: 100%; width: 100%; border-radius: 999px; transition: width 0.25s linear, background 0.3s;
+            background: linear-gradient(90deg, #0284c7, #38bdf8);
+        }
+        .r1-hud-bar-fill.warn { background: linear-gradient(90deg, #d97706, #fbbf24); }
+        .r1-hud-bar-fill.danger { background: linear-gradient(90deg, #e11d48, #fb7185); }
         body.ascend_2026 .team-card.is-main { background: rgba(255, 255, 255, 0.85); box-shadow: inset 0 0 30px rgba(255,255,255,1), 0 0 20px rgba(255,255,255,0.8); }
         body.ascend_2026 .team-card.is-main .team-name, body.ascend_2026 .team-card.is-main .team-score { color: #012a5e; text-shadow: none; font-weight: 900; }
         body.ascend_2026 .team-card.buzzed { background: rgba(0, 255, 170, 0.7); animation: highlight-buzz-ascend 0.4s infinite alternate; }
@@ -497,8 +582,32 @@
         <div class="scoreboard-area default-only" id="defaultScoreboard" style="display: none;"></div>
     </div>
 
-    <div id="round1-timer-container" style="display: none; position: absolute; background-color: transparent !important; z-index: 1000; transition: all 0.3s; pointer-events: none; text-align: center;">
-        <span id="round1-timer-text">00:00</span>
+    <!-- ROUND 1: FULLSCREEN SLIDE PRESENTATION -->
+    <div id="round1-slide-stage">
+        <img id="round1-slide-img" alt="Slide Vòng 1">
+    </div>
+
+    <!-- ROUND 1: FULLSCREEN BROADCAST PITCHING STAGE -->
+    <div id="round1-pitch-stage">
+        <img class="r1s-logo" src="/assets/logo-text.png" alt="ECONOVA">
+        <div class="r1s-phase" id="r1StagePhase">🎤 PITCHING</div>
+        <div class="r1s-team" id="r1StageTeam">ĐỘI 1</div>
+        <div class="r1s-topic" id="r1StageTopic"></div>
+        <div class="r1s-clock" id="r1StageClock">03:00</div>
+        <div class="r1s-overtime-tag" id="r1StageOvertime">⚠️ VƯỢT THỜI GIAN</div>
+        <div class="r1s-bar-track"><div class="r1s-bar-fill" id="r1StageBarFill"></div></div>
+    </div>
+
+    <!-- ROUND 1: BROADCAST CORNER HUD TIMER -->
+    <div id="round1-timer-container" class="r1-hud-card" style="display: none; position: fixed; z-index: 1000; transition: all 0.25s; pointer-events: none; text-align: center;">
+        <div class="r1-hud-meta">
+            <span class="r1-hud-team" id="r1HudTeam">ĐỘI 1</span>
+            <span class="r1-hud-phase" id="r1HudPhase">PITCHING</span>
+        </div>
+        <div style="line-height: 1.05;">
+            <span id="round1-timer-text" style="font-size: 64px; font-weight: 900; color: #ffffff; font-variant-numeric: tabular-nums;">03:00</span>
+        </div>
+        <div class="r1-hud-bar"><div class="r1-hud-bar-fill" id="r1HudBarFill"></div></div>
     </div>
 
     <div id="v3-wrapper" style="display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 1920px; height: 1080px; z-index: 5000; overflow: hidden; pointer-events: none;">
@@ -1116,10 +1225,12 @@
             if (elsDefault.c && currentTheme !== 'default' && !isV3) elsDefault.c.style.display = 'none';
             if (elsDefault.b) elsDefault.b.style.width = '0%';
             var indDef = document.getElementById('timerIndicatorDefault');
-            if (indDef) indDef.style.left = '0%';
+            if (indDef) { indDef.style.left = '0%'; indDef.style.display = 'none'; }
             
             if (elsAscend.c && currentTheme !== 'ascend_2026') elsAscend.c.style.display = 'none';
             if (elsAscend.b) elsAscend.b.style.width = '0%';
+            var indAsc = document.getElementById('timerIndicatorAscend');
+            if (indAsc) { indAsc.style.left = '0%'; indAsc.style.display = 'none'; }
             
             if (elsV3.c && !isV3) elsV3.c.style.display = 'none';
             if (elsV3.b) {
@@ -1136,8 +1247,17 @@
             if (activeCircleAsc) activeCircleAsc.classList.remove('active-pulse');
         }
 
+        socket.on('stopCountdown', () => {
+            stopCountdown();
+        });
+
+        socket.on('startBuzzerCountdown', (data) => {
+            const secs = (data && data.seconds) ? data.seconds : 5;
+            if (window.EconovaO27) window.EconovaO27.onStartCountdown(secs, true);
+        });
+
         socket.on('startCountdown', (seconds) => {
-            if (window.EconovaO27) window.EconovaO27.onStartCountdown(seconds);
+            if (window.EconovaO27) window.EconovaO27.onStartCountdown(seconds, false);
             var els = getTimerEls();
             if (els.c) els.c.style.display = (els.c.id === 'timerContainerDefault' || els.c.id === 'timerContainerV3') ? 'flex' : 'block';
             if (els.b) {
@@ -1156,6 +1276,7 @@
             }
             var ind = els.c ? els.c.querySelector('.timer-circle') : null;
             if (ind) {
+                ind.style.display = 'block';
                 ind.style.transition = 'none';
                 ind.style.left = '0%';
                 ind.offsetHeight; // trigger reflow
@@ -1355,10 +1476,8 @@
                 v3Wrapper.style.visibility = 'visible';
                 v3Wrapper.style.opacity = '1';
             }
-            const round1Timer = document.getElementById('round1-timer-container');
-            if (round1Timer) {
-                round1Timer.style.opacity = state.activeRound === 1 ? '1' : '0';
-                round1Timer.style.visibility = state.activeRound === 1 ? 'visible' : 'hidden';
+            if (typeof syncRound1BroadcastView === 'function') {
+                syncRound1BroadcastView(state);
             }
 
             if (state.activeRound === 1) {
@@ -2269,27 +2388,82 @@
         window.autoScaleTeamNames = autoScaleTeamNames;
         setInterval(autoScaleTeamNames, 1000);
 
-        var round1TimerInterval = null;
-        var round1TimeSeconds = 0;
+        // === SERVER-AUTHORITATIVE ROUND 1 BROADCAST STUDIO (HUD + STAGE + SLIDE) ===
+        var round1ServerOffsetMs = 0;
+        var round1LastState = null;
+        var round1ChimedForStart = null;
+        var round1TickTimer = null;
 
-        function updateRound1TimerDisplay() {
-            var m = Math.floor(round1TimeSeconds / 60);
-            var s = round1TimeSeconds % 60;
-            document.getElementById('round1-timer-text').innerText = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+        function formatR1Clock(secs) {
+            var neg = secs < 0;
+            var abs = Math.abs(Math.trunc(secs));
+            var m = Math.floor(abs / 60);
+            var s = abs % 60;
+            return (neg ? '+' : '') + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
         }
 
-        socket.on('timer-config-updated', (config) => {
+        function computeR1LiveSeconds(r1) {
+            if (!r1) return 0;
+            var base = Number(r1.remainingSec) || 0;
+            if (!r1.isRunning || !r1.startedAt) return base;
+            var nowServer = Date.now() + round1ServerOffsetMs;
+            var elapsed = Math.floor((nowServer - r1.startedAt) / 1000);
+            var live = base - elapsed;
+            return r1.allowOvertime ? live : Math.max(0, live);
+        }
+
+        function renderR1ClockTick() {
+            var st = round1LastState;
+            if (!st || st.activeRound !== 1 || !st.round1) return;
+            var r1 = st.round1;
+            var live = computeR1LiveSeconds(r1);
+            var txt = formatR1Clock(live);
+            var dur = Math.max(1, Number(r1.durationSec) || 180);
+            var pct = live <= 0 ? 0 : Math.min(100, (live / dur) * 100);
+            var warnY = Number(r1.warnYellowSec ?? 30);
+            var warnR = Number(r1.warnRedSec ?? 10);
+            var severity = live <= warnR ? 'danger' : (live <= warnY ? 'warn' : 'ok');
+
+            if (r1.isRunning && live <= 0 && r1.soundEnabled && round1ChimedForStart !== r1.startedAt) {
+                round1ChimedForStart = r1.startedAt;
+                playSound('buzzer_5s');
+            }
+
+            var hudText = document.getElementById('round1-timer-text');
+            var hudBar = document.getElementById('r1HudBarFill');
+            if (hudText) {
+                hudText.textContent = txt;
+                hudText.style.color = severity === 'danger' ? '#fb7185' : (severity === 'warn' ? '#fbbf24' : (st.timerConfig && st.timerConfig.fontColor ? st.timerConfig.fontColor : '#ffffff'));
+            }
+            if (hudBar) {
+                hudBar.style.width = (live < 0 ? 100 : pct) + '%';
+                hudBar.className = 'r1-hud-bar-fill' + (severity !== 'ok' ? (' ' + severity) : '');
+            }
+
+            var stClock = document.getElementById('r1StageClock');
+            var stBar = document.getElementById('r1StageBarFill');
+            var stOt = document.getElementById('r1StageOvertime');
+            if (stClock) {
+                stClock.textContent = txt;
+                stClock.className = 'r1s-clock' + (severity !== 'ok' ? (' ' + severity) : '');
+            }
+            if (stBar) {
+                stBar.style.width = (live < 0 ? 100 : pct) + '%';
+                stBar.className = 'r1s-bar-fill' + (severity !== 'ok' ? (' ' + severity) : '');
+            }
+            if (stOt) stOt.style.display = live < 0 ? 'inline-block' : 'none';
+        }
+
+        function applyRound1TimerConfig(config) {
+            if (!config) return;
             var container = document.getElementById('round1-timer-container');
             var text = document.getElementById('round1-timer-text');
-            
-            container.style.top = 'auto';
-            container.style.bottom = 'auto';
-            container.style.left = 'auto';
-            container.style.right = 'auto';
+            if (!container || !text) return;
+            container.style.top = 'auto'; container.style.bottom = 'auto';
+            container.style.left = 'auto'; container.style.right = 'auto';
             container.style.transform = 'none';
-
-            var margin = '50px';
-            switch (config.position) {
+            var margin = '36px';
+            switch (config.position || 'bottom-right') {
                 case 'top-left': container.style.top = margin; container.style.left = margin; break;
                 case 'top-center': container.style.top = margin; container.style.left = '50%'; container.style.transform = 'translateX(-50%)'; break;
                 case 'top-right': container.style.top = margin; container.style.right = margin; break;
@@ -2297,50 +2471,91 @@
                 case 'bottom-center': container.style.bottom = margin; container.style.left = '50%'; container.style.transform = 'translateX(-50%)'; break;
                 case 'bottom-right': container.style.bottom = margin; container.style.right = margin; break;
             }
-
-            text.style.fontSize = config.fontSize + 'px';
-            text.style.color = config.fontColor;
-            text.style.webkitTextStroke = `${config.strokeWidth}px ${config.strokeColor}`;
-            text.style.fontFamily = config.fontFamily;
-            text.style.fontWeight = config.isBold ? 'bold' : 'normal';
+            var sz = Math.max(32, Math.min(140, parseInt(config.fontSize, 10) || 64));
+            text.style.fontSize = sz + 'px';
+            text.style.fontFamily = config.fontFamily ? `${config.fontFamily}, 'Montserrat', 'Be Vietnam Pro', system-ui, sans-serif` : `'Montserrat', 'Be Vietnam Pro', system-ui, sans-serif`;
+            text.style.fontWeight = config.isBold === false ? '600' : '900';
             text.style.fontStyle = config.isItalic ? 'italic' : 'normal';
             text.style.textDecoration = config.isUnderline ? 'underline' : 'none';
+            var sw = parseInt(config.strokeWidth, 10) || 0;
+            text.style.webkitTextStroke = sw > 0 ? `${sw}px ${config.strokeColor || '#000'}` : '';
+        }
+
+        function syncRound1BroadcastView(state) {
+            round1LastState = state;
+            if (state && state.serverNow) {
+                round1ServerOffsetMs = state.serverNow - Date.now();
+            }
+            if (state && state.timerConfig) applyRound1TimerConfig(state.timerConfig);
+
+            var hud = document.getElementById('round1-timer-container');
+            var stage = document.getElementById('round1-pitch-stage');
+            var slideStage = document.getElementById('round1-slide-stage');
+            var slideImg = document.getElementById('round1-slide-img');
+            var blocked = Boolean(state.showOverallScoreboard || state.showQRCode || state.isVideoPlaying);
+
+            if (!state || state.activeRound !== 1 || blocked) {
+                if (hud) hud.style.display = 'none';
+                if (stage) stage.style.display = 'none';
+                if (slideStage) slideStage.style.display = 'none';
+                return;
+            }
+
+            var r1 = state.round1 || {};
+            var mode = r1.displayMode || 'hud';
+            var team = (state.teams || []).find(t => Number(t.id) === Number(r1.activeTeamId)) || (state.teams && state.teams[0]);
+            var teamName = team ? team.name : 'ĐỘI 1';
+            var phaseMap = {
+                pitching: { hud: 'PITCHING', stage: '🎤 THUYẾT TRÌNH (PITCHING)', cls: '' },
+                qa: { hud: 'HỎI ĐÁP BGK', stage: '❓ HỎI ĐÁP BGK (Q&A)', cls: 'qa' },
+                prep: { hud: 'CHUẨN BỊ', stage: '⏳ CHUẨN BỊ LƯỢT THI', cls: 'prep' }
+            };
+            var pInfo = phaseMap[r1.phase] || phaseMap.pitching;
+
+            var hudTeam = document.getElementById('r1HudTeam');
+            var hudPhase = document.getElementById('r1HudPhase');
+            if (hudTeam) hudTeam.textContent = teamName;
+            if (hudPhase) { hudPhase.textContent = pInfo.hud; hudPhase.className = 'r1-hud-phase' + (pInfo.cls ? ' ' + pInfo.cls : ''); }
+
+            var stTeam = document.getElementById('r1StageTeam');
+            var stPhase = document.getElementById('r1StagePhase');
+            var stTopic = document.getElementById('r1StageTopic');
+            if (stTeam) stTeam.textContent = teamName;
+            if (stPhase) { stPhase.textContent = pInfo.stage; stPhase.className = 'r1s-phase' + (pInfo.cls ? ' ' + pInfo.cls : ''); }
+            if (stTopic) {
+                stTopic.textContent = r1.topic || '';
+                stTopic.style.display = r1.topic ? 'block' : 'none';
+            }
+
+            var hasSlide = Boolean(state.round1Slide && state.round1Slide.slideImage);
+            if (slideImg && hasSlide) {
+                if (slideImg.dataset.src !== state.round1Slide.slideImage) {
+                    slideImg.dataset.src = state.round1Slide.slideImage;
+                    slideImg.src = state.round1Slide.slideImage;
+                }
+            }
+
+            if (slideStage) slideStage.style.display = (mode === 'slide' && hasSlide) ? 'flex' : 'none';
+            if (stage) stage.style.display = (mode === 'stage' || (mode === 'slide' && !hasSlide)) ? 'flex' : 'none';
+            if (hud) {
+                var showHud = (mode === 'hud' || (mode === 'slide' && hasSlide));
+                hud.style.display = showHud ? 'block' : 'none';
+                hud.style.opacity = showHud ? '1' : '0';
+                hud.style.visibility = showHud ? 'visible' : 'hidden';
+            }
+
+            if (!round1TickTimer) {
+                round1TickTimer = setInterval(renderR1ClockTick, 250);
+            }
+            renderR1ClockTick();
+        }
+
+        socket.on('timer-config-updated', (config) => {
+            applyRound1TimerConfig(config);
         });
 
-        socket.on('timer-action', (action) => {
-            var container = document.getElementById('round1-timer-container');
-            if (action.type === 'SET_TIME') {
-                round1TimeSeconds = action.seconds;
-                updateRound1TimerDisplay();
-                if (container) container.style.display = 'block';
-            } else if (action.type === 'PLAY') {
-                if (container) container.style.display = 'block';
-                if (!round1TimerInterval) {
-                    round1TimerInterval = setInterval(() => {
-                        if (round1TimeSeconds > 0) {
-                            round1TimeSeconds--;
-                            updateRound1TimerDisplay();
-                            if (round1TimeSeconds === 0) {
-                                playSound('buzzer_5s');
-                            }
-                        } else {
-                            clearInterval(round1TimerInterval);
-                            round1TimerInterval = null;
-                        }
-                    }, 1000);
-                }
-            } else if (action.type === 'PAUSE') {
-                if (round1TimerInterval) {
-                    clearInterval(round1TimerInterval);
-                    round1TimerInterval = null;
-                }
-            } else if (action.type === 'RESET') {
-                if (round1TimerInterval) {
-                    clearInterval(round1TimerInterval);
-                    round1TimerInterval = null;
-                }
-                if (container) container.style.display = 'none';
-            }
+        socket.on('timer-action', () => {
+            renderR1ClockTick();
         });
 </script>
 

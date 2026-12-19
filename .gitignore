@@ -53,6 +53,8 @@ src/public/videos/*.mp4
 src/public/videos/*.mov
 src/public/videos/*.webm
 src/rooms_persist.json
+src/slide_decks/
+~$*
 src/client_errors.log
 client_errors.log
 

@@ -575,28 +575,44 @@
                 </div>
             </div>
 
-            <!-- Vòng 1 Timer & PPT -->
+            <!-- Vòng 1 Pitching Studio & Slide -->
             <div class="panel">
-                <div class="panel-title">🎙️ Vòng 1 (Pitching & Q&A)</div>
-                <div style="text-align: center; margin-bottom: 10px; background: rgba(0,0,0,0.3); padding: 8px; border-radius: 8px;">
-                    <div id="mcRound1Timer" style="font-size: 32px; font-weight: 800; color: #f59e0b; font-family: monospace;">00:00</div>
+                <div class="panel-title" style="display:flex; justify-content:space-between; align-items:center;">
+                    <span>🎙️ Vòng 1 (Pitching & Q&A)</span>
+                    <span id="mcR1PhaseBadge" style="font-size:10px; font-weight:800; padding:2px 8px; border-radius:999px; background:rgba(56,189,248,0.2); color:#7dd3fc;">PITCHING</span>
                 </div>
-                <div style="display: flex; gap: 6px; margin-bottom: 12px;">
-                    <button class="action-btn btn-correct" onclick="mcTimerAction('PLAY')" style="flex:1; padding: 6px 4px; font-size: 12px;">▶ CHẠY</button>
-                    <button class="action-btn btn-wrong" onclick="mcTimerAction('PAUSE')" style="flex:1; padding: 6px 4px; font-size: 12px; background: #eab308; color: #000;">⏸ DỪNG</button>
-                    <button class="action-btn btn-close-q" onclick="mcTimerAction('RESET')" style="flex:1; padding: 6px 4px; font-size: 12px;">⏹ ĐẶT LẠI</button>
+                <div style="font-size:12px; font-weight:700; color:#e2e8f0; margin-bottom:6px; display:flex; justify-content:space-between; gap:6px;">
+                    <span id="mcR1TeamName">Đội 1</span>
+                    <span id="mcR1Topic" style="color:#94a3b8; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
+                </div>
+                <div style="text-align: center; margin-bottom: 8px; background: rgba(0,0,0,0.35); padding: 8px; border-radius: 8px; border:1px solid rgba(255,255,255,0.08);">
+                    <div id="mcRound1Timer" style="font-size: 34px; font-weight: 900; color: #f59e0b; font-family: monospace; font-variant-numeric: tabular-nums;">03:00</div>
+                </div>
+                <div style="display: flex; gap: 5px; margin-bottom: 6px;">
+                    <button class="action-btn btn-correct" onclick="mcTimerAction('PLAY')" style="flex:1; padding: 6px 4px; font-size: 11.5px;">▶ CHẠY</button>
+                    <button class="action-btn btn-wrong" onclick="mcTimerAction('PAUSE')" style="flex:1; padding: 6px 4px; font-size: 11.5px; background: #eab308; color: #000;">⏸ DỪNG</button>
+                    <button class="action-btn btn-close-q" onclick="mcTimerAction('RESET')" style="flex:1; padding: 6px 4px; font-size: 11.5px;">↺ LẠI</button>
+                </div>
+                <div style="display: flex; gap: 4px; margin-bottom: 10px;">
+                    <button class="action-btn" onclick="mcSetPreset(180)" style="flex:1; padding:4px; font-size:11px; background:rgba(56,189,248,0.16); color:#bae6fd; border:1px solid rgba(56,189,248,0.35);">3p</button>
+                    <button class="action-btn" onclick="mcSetPreset(300)" style="flex:1; padding:4px; font-size:11px; background:rgba(56,189,248,0.16); color:#bae6fd; border:1px solid rgba(56,189,248,0.35);">5p</button>
+                    <button class="action-btn" onclick="mcAdjustTimer(30)" style="flex:1; padding:4px; font-size:11px; background:rgba(16,185,129,0.18); color:#6ee7b7; border:1px solid rgba(16,185,129,0.35);">+30s</button>
+                    <button class="action-btn" onclick="mcAdjustTimer(-30)" style="flex:1; padding:4px; font-size:11px; background:rgba(244,63,94,0.18); color:#fda4af; border:1px solid rgba(244,63,94,0.35);">-30s</button>
                 </div>
                 
-                <div style="border-top: 1px solid rgba(255,255,255,0.08); padding-top: 10px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                        <span style="font-size: 12px; font-weight: 700; color: #818cf8;">📊 Slide PPT</span>
-                        <span id="mcPptSlideNum" style="font-size: 12px; color: #a1a1b5;">Slide 1 / 50</span>
+                <div style="border-top: 1px solid rgba(255,255,255,0.08); padding-top: 8px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                        <span style="font-size: 12px; font-weight: 700; color: #818cf8;">📊 Slide trình chiếu</span>
+                        <span id="mcPptSlideNum" style="font-size: 11.5px; color: #a1a1b5;">Chưa có slide</span>
+                    </div>
+                    <div id="mcSlidePreviewBox" style="display:none; width:100%; aspect-ratio:16/9; background:#020617; border-radius:6px; overflow:hidden; margin-bottom:6px; border:1px solid rgba(255,255,255,0.12);">
+                        <img id="mcSlidePreviewImg" alt="Slide" style="width:100%; height:100%; object-fit:contain;">
                     </div>
                     <div style="display: flex; gap: 6px; margin-bottom: 8px;">
                         <button class="action-btn" onclick="mcPptPrev()" style="flex:1; padding: 6px; font-size: 12px; background: rgba(99,102,241,0.2); border: 1px solid rgba(99,102,241,0.4); color: #c7d2fe;">◀ Trước</button>
                         <button class="action-btn" onclick="mcPptNext()" style="flex:1; padding: 6px; font-size: 12px; background: rgba(99,102,241,0.2); border: 1px solid rgba(99,102,241,0.4); color: #c7d2fe;">Kế tiếp ▶</button>
                     </div>
-                    <div style="font-size: 11px; font-weight: 600; color: #a1a1b5; margin-bottom: 4px;">📝 Ghi chú (Notes):</div>
+                    <div style="font-size: 11px; font-weight: 600; color: #a1a1b5; margin-bottom: 4px;">📝 Ghi chú (Speaker Notes):</div>
                     <textarea id="mcPptNotes" readonly style="width: 100%; height: 75px; background: rgba(0,0,0,0.3); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.1); border-radius: 6px; padding: 6px 8px; font-size: 12px; line-height: 1.4; resize: none; font-family: inherit;" placeholder="Chưa có ghi chú slide..."></textarea>
                 </div>
             </div>
@@ -663,66 +679,91 @@
         function closeQuestion() { socket.emit('closeQuestion', { pin: getMcRoomPin() }); }
         function startCountdown(secs) { socket.emit('startCountdown', { seconds: secs, pin: getMcRoomPin() }); }
 
-        // === VÒNG 1 TIMER & PPT FUNCTIONS ===
-        let mcRound1TimeSeconds = 0;
-        let mcRound1TimerInterval = null;
+        // === VÒNG 1 SERVER-SYNCED TIMER & SLIDE FUNCTIONS ===
+        let mcR1ServerOffsetMs = 0;
+        let mcR1TickTimer = null;
 
-        function updateMcRound1TimerDisplay() {
-            let m = Math.floor(mcRound1TimeSeconds / 60);
-            let s = mcRound1TimeSeconds % 60;
+        function formatMcR1Clock(secs) {
+            const neg = secs < 0;
+            const abs = Math.abs(Math.trunc(secs));
+            const m = Math.floor(abs / 60);
+            const s = abs % 60;
+            return (neg ? '+' : '') + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+        }
+
+        function renderMcR1Clock() {
+            const st = currentState;
+            const r1 = st && st.round1;
             const el = document.getElementById('mcRound1Timer');
-            if (el) {
-                el.innerText = (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
-                el.style.color = mcRound1TimeSeconds <= 10 && mcRound1TimeSeconds > 0 ? '#ef4444' : '#f59e0b';
+            if (!r1 || !el) return;
+            let live = Number(r1.remainingSec) || 0;
+            if (r1.isRunning && r1.startedAt) {
+                const elapsed = Math.floor(((Date.now() + mcR1ServerOffsetMs) - r1.startedAt) / 1000);
+                live = r1.allowOvertime ? (live - elapsed) : Math.max(0, live - elapsed);
+            }
+            el.textContent = formatMcR1Clock(live);
+            const warnR = Number(r1.warnRedSec ?? 10);
+            const warnY = Number(r1.warnYellowSec ?? 30);
+            el.style.color = live <= warnR ? '#fb7185' : (live <= warnY ? '#fbbf24' : '#38bdf8');
+        }
+
+        function syncMcRound1UI(state) {
+            if (state && state.serverNow) mcR1ServerOffsetMs = state.serverNow - Date.now();
+            const r1 = state && state.round1;
+            if (r1) {
+                const t = (state.teams || []).find(x => Number(x.id) === Number(r1.activeTeamId)) || (state.teams && state.teams[0]);
+                const nameEl = document.getElementById('mcR1TeamName');
+                const topicEl = document.getElementById('mcR1Topic');
+                const badgeEl = document.getElementById('mcR1PhaseBadge');
+                if (nameEl) nameEl.textContent = t ? t.name : 'Đội 1';
+                if (topicEl) topicEl.textContent = r1.topic || '';
+                if (badgeEl) {
+                    const map = { pitching: 'PITCHING', qa: 'HỎI ĐÁP BGK', prep: 'CHUẨN BỊ' };
+                    badgeEl.textContent = map[r1.phase] || 'PITCHING';
+                }
+                if (!mcR1TickTimer) mcR1TickTimer = setInterval(renderMcR1Clock, 250);
+                renderMcR1Clock();
+            }
+            if (state && state.round1Slide) {
+                applyMcSlidePreview(state.round1Slide);
             }
         }
 
-        socket.on('timer-action', (action) => {
-            if (action.type === 'SET_TIME') {
-                mcRound1TimeSeconds = action.seconds;
-                updateMcRound1TimerDisplay();
-            } else if (action.type === 'PLAY') {
-                if (!mcRound1TimerInterval) {
-                    mcRound1TimerInterval = setInterval(() => {
-                        if (mcRound1TimeSeconds > 0) {
-                            mcRound1TimeSeconds--;
-                            updateMcRound1TimerDisplay();
-                        } else {
-                            clearInterval(mcRound1TimerInterval);
-                            mcRound1TimerInterval = null;
-                        }
-                    }, 1000);
-                }
-            } else if (action.type === 'PAUSE') {
-                if (mcRound1TimerInterval) {
-                    clearInterval(mcRound1TimerInterval);
-                    mcRound1TimerInterval = null;
-                }
-            } else if (action.type === 'RESET') {
-                if (mcRound1TimerInterval) {
-                    clearInterval(mcRound1TimerInterval);
-                    mcRound1TimerInterval = null;
-                }
-            }
-        });
-
-        function mcTimerAction(type) {
-            socket.emit('timer-action', { type: type });
-        }
-
-        function mcPptPrev() { socket.emit('ppt-prev'); }
-        function mcPptNext() { socket.emit('ppt-next'); }
-
-        socket.on('ppt-status', (status) => {
+        function applyMcSlidePreview(status) {
             if (!status) return;
             const curEl = document.getElementById('mcPptSlideNum');
             const notesEl = document.getElementById('mcPptNotes');
-            if (curEl) curEl.innerText = `Slide ${status.currentSlide || 1} / ${status.totalSlides || 50}`;
-            if (notesEl) notesEl.value = status.notes || "Không có ghi chú cho slide này.";
-        });
+            const box = document.getElementById('mcSlidePreviewBox');
+            const img = document.getElementById('mcSlidePreviewImg');
+            if (curEl) {
+                curEl.innerText = status.totalSlides > 0 ? `Slide ${status.currentSlide || 1} / ${status.totalSlides}` : 'Chưa có slide';
+            }
+            if (notesEl) notesEl.value = status.notes || 'Không có ghi chú cho slide này.';
+            if (box && img) {
+                if (status.slideImage) {
+                    if (img.dataset.src !== status.slideImage) {
+                        img.dataset.src = status.slideImage;
+                        img.src = status.slideImage;
+                    }
+                    box.style.display = 'block';
+                } else {
+                    box.style.display = 'none';
+                }
+            }
+        }
+
+        function mcTimerAction(type) { socket.emit('round1:timer', { type }); }
+        function mcSetPreset(secs) { socket.emit('round1:timer', { type: 'SET', seconds: secs }); }
+        function mcAdjustTimer(delta) { socket.emit('round1:timer', { type: 'ADJUST', delta }); }
+        function mcPptPrev() { socket.emit('ppt-prev'); }
+        function mcPptNext() { socket.emit('ppt-next'); }
+
+        socket.on('ppt-status', (status) => applyMcSlidePreview(status));
 
         // === STATE UPDATE ===
         socket.on('updateState', (state) => {
+            currentState = state;
+            syncMcRound1UI(state);
             // ================= FONT LOGIC =================
             if (state.settings) {
                 let s = state.settings;
