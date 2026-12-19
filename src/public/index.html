@@ -14,6 +14,7 @@
     
     <script src="/socket.io/socket.io.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="/excel_parser.js"></script>
     <style>
         :root {
             --primary: #06b6d4;
@@ -764,12 +765,15 @@
 
                     <div class="create-col" style="padding:10px;">
                         <div class="form-row">
-                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-                                <label class="form-label" style="margin:0;">NẠP ĐỀ EXCEL (.XLSX / .JSON)</label>
-                                <button type="button" onclick="downloadExcelTemplate()" style="background:rgba(16,185,129,0.16); border:1px solid rgba(16,185,129,0.5); color:#5eead4; font-size:11px; font-weight:700; border-radius:6px; padding:2px 8px; cursor:pointer;">📥 File mẫu</button>
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px; flex-wrap:wrap;">
+                                <label class="form-label" style="margin:0;">NẠP ĐỀ LINH HOẠT (.XLSX / .CSV / .JSON)</label>
+                                <span style="display:inline-flex; gap:5px;">
+                                    <a href="/templates/ECONOVA_Bo_De_Khoi_Phuc_36_Cau.xlsx" download style="text-decoration:none; background:rgba(16,185,129,0.16); border:1px solid rgba(16,185,129,0.5); color:#5eead4; font-size:10.5px; font-weight:700; border-radius:6px; padding:2px 7px;">♻️ Bộ 36 câu</a>
+                                    <button type="button" onclick="downloadExcelTemplate()" style="background:rgba(6,182,212,0.16); border:1px solid rgba(6,182,212,0.5); color:#67e8f9; font-size:10.5px; font-weight:700; border-radius:6px; padding:2px 7px; cursor:pointer;">📥 File mẫu</button>
+                                </span>
                             </div>
-                            <input type="file" id="createQuestionFileInput" accept=".xlsx, .xls, .json" class="form-input" style="padding:5px 8px;" onchange="handleQuestionFileUpload(event)">
-                            <div id="createQuestionFileHint" style="font-size:11px; color:#94a3b8;">Tùy chọn — có thể nạp sau trong Admin.</div>
+                            <input type="file" id="createQuestionFileInput" accept=".xlsx,.xls,.csv,.tsv,.json" class="form-input" style="padding:5px 8px;" onchange="handleQuestionFileUpload(event)">
+                            <div id="createQuestionFileHint" style="font-size:11px; color:#94a3b8;">Tự nhận diện: 1 bảng có cột Điểm, 3 Sheet 10/20/40đ, 3 nhóm ngang, chia phần dọc, CSV &amp; JSON.</div>
                         </div>
                         <div class="form-row" style="margin-bottom:0;">
                             <div id="createTeamsContainer" style="display:flex; flex-direction:column; gap:5px; width:100%;"></div>
@@ -883,103 +887,15 @@
         }
 
         // =============================================
-        // EXCEL / JSON TEMPLATE & PARSER ENGINE
+        // EXCEL / CSV / JSON TEMPLATE & FLEXIBLE PARSER
         // =============================================
         function downloadExcelTemplate() {
-            if (typeof XLSX === 'undefined') {
-                alert('Thư viện Excel đang tải, vui lòng thử lại sau 2 giây!');
-                return;
-            }
-            const wb = XLSX.utils.book_new();
-            const wsData = [
-                ["", "GÓI 10 ĐIỂM", "", "", "", "GÓI 20 ĐIỂM", "", "", "", "GÓI 40 ĐIỂM", "", "", ""],
-                ["", "STT", "CÂU HỎI", "ĐÁP ÁN & GIẢI THÍCH", "LINK VIDEO", "STT", "CÂU HỎI", "ĐÁP ÁN & GIẢI THÍCH", "LINK VIDEO", "STT", "CÂU HỎI", "ĐÁP ÁN & GIẢI THÍCH", "LINK VIDEO"],
-                ["", 1, "Thủ đô của Việt Nam là thành phố nào?", "Hà Nội", "", 1, "Tổng thống đầu tiên của Hợp chúng quốc Hoa Kỳ là ai?", "George Washington", "", 1, "Trong kinh tế học, GDP là viết tắt của cụm từ tiếng Anh nào?", "Gross Domestic Product", ""],
-                ["", 2, "Hành tinh nào gần Mặt Trời nhất trong Hệ Mặt Trời?", "Sao Thủy (Mercury)", "", 2, "Hiệp định Thương mại Tự do Việt Nam - EU viết tắt là gì?", "EVFTA", "", 2, "Tác phẩm 'Tuyên ngôn Độc lập' của Việt Nam được Chủ tịch Hồ Chí Minh đọc vào năm nào?", "1945", ""]
-            ];
-            const ws = XLSX.utils.aoa_to_sheet(wsData);
-            
-            // Set column widths
-            ws['!cols'] = [
-                { wch: 4 },
-                { wch: 6 }, { wch: 45 }, { wch: 35 }, { wch: 15 },
-                { wch: 6 }, { wch: 45 }, { wch: 35 }, { wch: 15 },
-                { wch: 6 }, { wch: 45 }, { wch: 35 }, { wch: 15 }
-            ];
-
-            XLSX.utils.book_append_sheet(wb, ws, "De_Thi_Mau");
-            XLSX.writeFile(wb, "Econova_Mau_De_Thi_Chuan.xlsx");
-        }
-
-        function parseExcelToQuestionBank(jsonData) {
-            const result = { 10: [], 20: [], 40: [] };
-            let headerRowIdx = -1;
-            for (let i = 0; i < jsonData.length; i++) {
-                let rowStr = (jsonData[i] || []).map(x => String(x).toLowerCase().trim()).join(" ");
-                if (rowStr.includes("stt") && (rowStr.includes("câu hỏi") || rowStr.includes("cau hoi"))) {
-                    headerRowIdx = i;
-                    break;
-                }
-            }
-
-            if (headerRowIdx === -1) {
-                let altHeaderIdx = -1;
-                for (let i = 0; i < jsonData.length; i++) {
-                    let rowStr = (jsonData[i] || []).map(x => String(x).toLowerCase().trim()).join(" ");
-                    if (rowStr.includes("điểm") || rowStr.includes("diem") || rowStr.includes("points")) {
-                        altHeaderIdx = i;
-                        break;
-                    }
-                }
-
-                if (altHeaderIdx !== -1) {
-                    for (let i = altHeaderIdx + 1; i < jsonData.length; i++) {
-                        let row = jsonData[i] || [];
-                        let pts = parseInt(row[0], 10);
-                        if (![10, 20, 40].includes(pts)) continue;
-                        let stt = String(row[1] || result[pts].length + 1).trim();
-                        let q = String(row[2] || "").trim();
-                        let a = String(row[3] || "").trim();
-                        let vid = String(row[4] || "").trim();
-                        if (q) {
-                            result[pts].push({ stt: stt, q: q, a: a, vid: vid });
-                        }
-                    }
-                    return result;
-                }
-                throw new Error("Không tìm thấy dòng tiêu đề hợp lệ (cần có STT, CÂU HỎI, ĐÁP ÁN & GIẢI THÍCH)!");
-            }
-
-            const offsets = { 10: 1, 20: 5, 40: 9 };
-            let blankCount = 0;
-
-            for (let i = headerRowIdx + 1; i < jsonData.length; i++) {
-                let row = jsonData[i] || [];
-                if (row.length === 0 || row.join("").trim() === "") {
-                    blankCount++;
-                    if (blankCount >= 4) break;
-                    continue;
-                }
-                blankCount = 0;
-
-                for (const pts of [10, 20, 40]) {
-                    let base = offsets[pts];
-                    let stt = String(row[base] || "").trim();
-                    let q = String(row[base + 1] || "").trim();
-                    let a = String(row[base + 2] || "").trim();
-                    let vid = String(row[base + 3] || "").trim();
-
-                    if (q) {
-                        result[pts].push({
-                            stt: stt || String(result[pts].length + 1),
-                            q: q.replace(/\r\n/g, '\n'),
-                            a: a.replace(/\r\n/g, '\n'),
-                            vid: vid
-                        });
-                    }
-                }
-            }
-            return result;
+            const link = document.createElement('a');
+            link.href = '/templates/ECONOVA_Mau_De_Thi_Linh_Hoat.xlsx';
+            link.download = 'ECONOVA_Mau_De_Thi_Linh_Hoat.xlsx';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
         }
 
         function handleQuestionFileUpload(e) {
@@ -988,63 +904,69 @@
             if (!file) {
                 uploadedQuestionBank = null;
                 if (hint) {
-                    hint.innerText = '💡 Hỗ trợ nạp trực tiếp file Excel (.xlsx) theo mẫu chuẩn hoặc file .json.';
-                    hint.style.color = '#a4b0be';
+                    hint.innerText = 'Tự nhận diện: 1 bảng có cột Điểm, 3 Sheet 10/20/40đ, 3 nhóm ngang, chia phần dọc, CSV & JSON.';
+                    hint.style.color = '#94a3b8';
                 }
                 return;
             }
 
+            const parser = window.EconovaExcelParser;
             const fileName = file.name.toLowerCase();
 
+            const showSuccess = (report) => {
+                const cleaned = { 10: [], 20: [], 40: [] };
+                for (const p of [10, 20, 40]) {
+                    cleaned[p] = (report.questions[p] || []).map((item, idx) => ({
+                        stt: item.stt || (idx + 1),
+                        q: item.q || '',
+                        a: item.a || '',
+                        vid: item.vid || ''
+                    }));
+                }
+                uploadedQuestionBank = cleaned;
+                if (hint) {
+                    const st = report.stats;
+                    hint.innerText = `✅ Đã nạp ${st.total} câu (10đ: ${st[10]}, 20đ: ${st[20]}, 40đ: ${st[40]}) · ${report.strategyLabel}`;
+                    hint.style.color = '#5eead4';
+                }
+            };
+
+            const showError = (msg) => {
+                alert('Lỗi đọc bộ đề: ' + msg);
+                uploadedQuestionBank = null;
+                if (hint) {
+                    hint.innerText = '❌ ' + msg;
+                    hint.style.color = '#fda4af';
+                }
+            };
+
+            const reader = new FileReader();
             if (fileName.endsWith('.json')) {
-                const reader = new FileReader();
                 reader.onload = (event) => {
                     try {
-                        const parsed = JSON.parse(event.target.result);
-                        uploadedQuestionBank = parsed;
-                        const c10 = (parsed['10'] || []).length;
-                        const c20 = (parsed['20'] || []).length;
-                        const c40 = (parsed['40'] || []).length;
-                        const total = c10 + c20 + c40;
-                        if (hint) {
-                            hint.innerText = `✅ Đã nạp JSON (${file.name}): ${total} câu (10đ: ${c10}, 20đ: ${c20}, 40đ: ${c40})`;
-                            hint.style.color = '#2ecc71';
-                        }
-                    } catch(err) {
-                        alert('Lỗi đọc file JSON: ' + err.message);
-                        uploadedQuestionBank = null;
-                        if (hint) { hint.innerText = '❌ File JSON không đúng định dạng!'; hint.style.color = '#ff4757'; }
-                    }
+                        showSuccess(parser.parseJsonText(event.target.result));
+                    } catch (err) { showError(err.message); }
                 };
-                reader.readAsText(file);
-            } else if (fileName.endsWith('.xlsx') || fileName.endsWith('.xls')) {
-                const reader = new FileReader();
+                reader.readAsText(file, 'utf-8');
+            } else if (fileName.endsWith('.csv') || fileName.endsWith('.tsv')) {
                 reader.onload = (event) => {
                     try {
+                        showSuccess(parser.parseCsvText(event.target.result));
+                    } catch (err) { showError(err.message); }
+                };
+                reader.readAsText(file, 'utf-8');
+            } else if (fileName.endsWith('.xlsx') || fileName.endsWith('.xls') || fileName.endsWith('.xlsm') || fileName.endsWith('.ods')) {
+                reader.onload = (event) => {
+                    try {
+                        if (typeof XLSX === 'undefined') throw new Error('Thư viện Excel đang tải, vui lòng thử lại sau 2 giây!');
                         const data = new Uint8Array(event.target.result);
                         const workbook = XLSX.read(data, { type: 'array' });
-                        const sheet = workbook.Sheets[workbook.SheetNames[0]];
-                        const json = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
-                        const bank = parseExcelToQuestionBank(json);
-                        uploadedQuestionBank = bank;
-                        const c10 = bank[10].length;
-                        const c20 = bank[20].length;
-                        const c40 = bank[40].length;
-                        const total = c10 + c20 + c40;
-                        if (hint) {
-                            hint.innerText = `✅ Đã nạp Excel (${file.name}): ${total} câu (10đ: ${c10}, 20đ: ${c20}, 40đ: ${c40})`;
-                            hint.style.color = '#2ecc71';
-                        }
-                    } catch(err) {
-                        alert('Lỗi đọc file Excel: ' + err.message);
-                        uploadedQuestionBank = null;
-                        if (hint) { hint.innerText = '❌ File Excel không đúng khung mẫu!'; hint.style.color = '#ff4757'; }
-                    }
+                        showSuccess(parser.parseWorkbook(workbook, XLSX));
+                    } catch (err) { showError(err.message); }
                 };
                 reader.readAsArrayBuffer(file);
             } else {
-                alert('Vui lòng chọn file định dạng .xlsx, .xls hoặc .json!');
-                uploadedQuestionBank = null;
+                showError('Vui lòng chọn file .xlsx, .xls, .csv hoặc .json!');
             }
         }
 
