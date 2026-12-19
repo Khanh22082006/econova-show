@@ -43,15 +43,36 @@
             color: #450a18 !important;
             text-shadow: none !important;
         }
-        #o27WebmLayer {
+        #o27MediaStage {
             position: fixed;
+            left: 0;
+            top: 0;
+            width: 1920px;
+            height: 1080px;
+            transform-origin: top left;
+            z-index: 0;
+            pointer-events: none;
+            display: none;
+        }
+        #o27WebmLayer {
+            position: absolute;
             inset: 0;
-            width: 100vw;
-            height: 100vh;
+            width: 100%;
+            height: 100%;
             object-fit: fill;
             z-index: 0;
             pointer-events: none;
             display: none;
+        }
+        .o27-plate-sprite {
+            position: absolute;
+            z-index: 1;
+            pointer-events: none;
+            display: none;
+            image-rendering: auto;
+        }
+        #o27BuzzedSprite {
+            z-index: 2;
         }
         #olympia3dCanvas {
             position: fixed;
@@ -61,16 +82,29 @@
             z-index: 0;
             pointer-events: none;
         }
-        /* WebM Alpha mode: identical transparent slab rule as olympia3d-scene.js so baked 3D WebM shows cleanly behind crisp DOM typography */
-        html.o27-webm-on[data-theme] .lf-topbar,
-        html.o27-webm-on[data-theme] .lf-q-area,
-        html.o27-webm-on[data-theme] .o3d-center-cap,
-        html.o27-webm-on[data-theme] .o3d-score-cap,
-        html.o27-webm-on[data-theme] .o3d-main-score-box,
-        html.o27-webm-on[data-theme] .ov-stage-main,
-        html.o27-webm-on[data-theme] .ov-qbox,
-        html.o27-webm-on[data-theme] .ov-scores-row,
-        html.o27-webm-on[data-theme] .vd-pkg-card {
+        /* WebM Alpha mode: 100% IDENTICAL transparent slab/plate/chip rules as olympia3d-scene.js (ALL_SEL)
+           using #mainContainer ID specificity so ZERO 2D CSS rectangles or black score boxes EVER override it! */
+        html.o27-webm-on[data-theme] body #mainContainer .lf-topbar,
+        html.o27-webm-on[data-theme] body #mainContainer .lf-q-area,
+        html.o27-webm-on[data-theme] body #mainContainer .o3d-center-cap,
+        html.o27-webm-on[data-theme] body #mainContainer .o3d-score-cap,
+        html.o27-webm-on[data-theme] body #mainContainer .o3d-main-score-box,
+        html.o27-webm-on[data-theme] body #mainContainer .ov-stage-main,
+        html.o27-webm-on[data-theme] body #mainContainer .ov-qbox,
+        html.o27-webm-on[data-theme] body #mainContainer .ov-scores-row,
+        html.o27-webm-on[data-theme] body .vd-pkg-card,
+        html.o27-webm-on[data-theme] body #mainContainer .lf-bb-card,
+        html.o27-webm-on[data-theme] body #mainContainer .lf-bb-card.active,
+        html.o27-webm-on[data-theme] body #mainContainer .lf-bb-card.buzzed,
+        html.o27-webm-on[data-theme] body #mainContainer .lf-bb-card .lf-bb-score,
+        html.o27-webm-on[data-theme] body #mainContainer .lf-bb-card.active .lf-bb-score,
+        html.o27-webm-on[data-theme] body #mainContainer .lf-bb-card.buzzed .lf-bb-score,
+        html.o27-webm-on[data-theme] body #mainContainer .ov-score-chip,
+        html.o27-webm-on[data-theme] body #mainContainer .ov-score-chip.active,
+        html.o27-webm-on[data-theme] body #mainContainer .ov-score-chip.buzzed,
+        html.o27-webm-on[data-theme] body #mainContainer .ov-score-chip .ov-chip-score,
+        html.o27-webm-on[data-theme] body #mainContainer .ov-score-chip.active .ov-chip-score,
+        html.o27-webm-on[data-theme] body #mainContainer .ov-score-chip.buzzed .ov-chip-score {
             background: transparent !important;
             background-image: none !important;
             border-color: transparent !important;
@@ -78,23 +112,53 @@
             backdrop-filter: none !important;
             -webkit-backdrop-filter: none !important;
         }
-        html.o27-webm-on[data-theme] .lf-q-area::before,
-        html.o27-webm-on[data-theme] .lf-q-area::after,
-        html.o27-webm-on[data-theme] .ov-qbox::before,
-        html.o27-webm-on[data-theme] .ov-qbox::after,
-        html.o27-webm-on[data-theme] .o3d-main-score-box::before,
-        html.o27-webm-on[data-theme] .o3d-main-score-box::after,
-        html.o27-webm-on[data-theme] .vd-pkg-card::before,
-        html.o27-webm-on[data-theme] .vd-pkg-card::after {
+        html.o27-webm-on[data-theme] body #mainContainer .lf-q-area::before,
+        html.o27-webm-on[data-theme] body #mainContainer .lf-q-area::after,
+        html.o27-webm-on[data-theme] body #mainContainer .ov-qbox::before,
+        html.o27-webm-on[data-theme] body #mainContainer .ov-qbox::after,
+        html.o27-webm-on[data-theme] body #mainContainer .o3d-main-score-box::before,
+        html.o27-webm-on[data-theme] body #mainContainer .o3d-main-score-box::after,
+        html.o27-webm-on[data-theme] body .vd-pkg-card::before,
+        html.o27-webm-on[data-theme] body .vd-pkg-card::after,
+        html.o27-webm-on[data-theme] body #mainContainer .lf-bb-card::before,
+        html.o27-webm-on[data-theme] body #mainContainer .lf-bb-card::after,
+        html.o27-webm-on[data-theme] body #mainContainer .ov-score-chip::before,
+        html.o27-webm-on[data-theme] body #mainContainer .ov-score-chip::after,
+        html.o27-webm-on[data-theme] body #mainContainer .ov-shutter-door {
             display: none !important;
         }
-        /* Hide DOM content cleanly ONLY during automated WebM baking of #olympia3dCanvas */
+        /* Keep score digits crisp inside 3D chamfered metallic sockets (zero black background) */
+        html.o27-webm-on[data-theme] body .lf-bb-score,
+        html.o27-webm-on[data-theme] body .ov-chip-score {
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.72) !important;
+        }
+        /* Natural-height inner text wrapper so autoFitText is immune to height: 100% */
+        .o27-q-inner {
+            display: block;
+            width: 100%;
+        }
+        /* Ensure #mainContainer sits cleanly above #o27MediaStage (z-index: 0) */
+        #mainContainer {
+            z-index: 2;
+        }
+        /* Hide ONLY DOM text/pills/overlays during automated WebM & 3D sprite baking while keeping container opacity: 1
+           so Olympia3DScene rAF never drops 3D meshes! */
         html.o27-bake-canvas-only #mainContainer,
+        html.o27-bake-canvas-only #mainContainer *,
         html.o27-bake-canvas-only #vdPackageOverlay,
-        html.o27-bake-canvas-only #ovVD,
-        html.o27-bake-canvas-only #ovVdPackage,
+        html.o27-bake-canvas-only #vdPackageOverlay * {
+            color: transparent !important;
+            text-shadow: none !important;
+        }
+        html.o27-bake-canvas-only .o3d-cap-pkg,
+        html.o27-bake-canvas-only .ov-vd-pkg,
+        html.o27-bake-canvas-only .o3d-hope-star-badge,
+        html.o27-bake-canvas-only .lf-timers,
+        html.o27-bake-canvas-only .ov-think-row,
+        html.o27-bake-canvas-only .vd-pkg-dot,
+        html.o27-bake-canvas-only #vdPkgTitle,
         html.o27-bake-canvas-only #o27IdleLogo {
-            opacity: 0 !important;
+            visibility: hidden !important;
         }
         /* Subtle centered Econova brand emblem during Idle on LED (never shown on OBS overlay) */
         #o27IdleLogo {
@@ -168,7 +232,11 @@
 </head>
 <body>
     <canvas id="olympia3dCanvas"></canvas>
-    <video id="o27WebmLayer" autoplay loop muted playsinline></video>
+    <div id="o27MediaStage">
+        <video id="o27WebmLayer" autoplay loop muted playsinline></video>
+        <img id="o27ActiveSprite" class="o27-plate-sprite" alt="">
+        <img id="o27BuzzedSprite" class="o27-plate-sprite" alt="">
+    </div>
 
     <!-- LED Idle Official Econova Brand Layer (hidden on OBS Overlay) -->
     <div id="o27IdleLogo">

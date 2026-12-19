@@ -21,13 +21,17 @@
     const ovVdPackage = document.getElementById('ovVdPackage');
     const idleLogo = document.getElementById('o27IdleLogo');
     const canvas3D = document.getElementById('olympia3dCanvas');
+    const mediaStage = document.getElementById('o27MediaStage');
     const webmVideo = document.getElementById('o27WebmLayer');
+    const activeSprite = document.getElementById('o27ActiveSprite');
+    const buzzedSprite = document.getElementById('o27BuzzedSprite');
 
     let isDesktopApp = /Electron/i.test(navigator.userAgent || '');
     let activeEngine = null; // 'realtime3d' | 'webm_alpha'
     let activeO27Theme = 'sapphire3d'; // 'sapphire3d' | 'crimson3d'
     let olympia3D = null;
     let currentState = null;
+    let spriteManifest = null;
 
     // Lifecycle tracking (AGENTS.md: 1s hold after lockPackage before transitioning to question)
     let lastLockedAt = null;
@@ -57,6 +61,14 @@
             mainContainer.style.top = `${(vh - 1080 * scale) / 2}px`;
             mainContainer.style.transform = `scale(${scale})`;
         }
+        if (mediaStage) {
+            mediaStage.style.transformOrigin = 'top left';
+            mediaStage.style.width = '1920px';
+            mediaStage.style.height = '1080px';
+            mediaStage.style.left = `${(vw - 1920 * scale) / 2}px`;
+            mediaStage.style.top = `${(vh - 1080 * scale) / 2}px`;
+            mediaStage.style.transform = `scale(${scale})`;
+        }
         if (vdPkgOverlay) {
             vdPkgOverlay.style.transformOrigin = 'top left';
             vdPkgOverlay.style.left = `${(vw - 1920 * scale) / 2}px`;
@@ -76,6 +88,16 @@
             .then(cap => {
                 if (cap && typeof cap.isDesktopApp === 'boolean') {
                     isDesktopApp = cap.isDesktopApp;
+                    if (currentState) applyEconovaState(currentState);
+                }
+            })
+            .catch(() => {});
+
+        fetch('/o27/media/sprites/manifest.json?v=2')
+            .then(r => r.ok ? r.json() : null)
+            .then(m => {
+                if (m && typeof m === 'object') {
+                    spriteManifest = m;
                     if (currentState) applyEconovaState(currentState);
                 }
             })
@@ -107,7 +129,10 @@
         applyThemeClasses(o27Theme);
         if (engineType === 'realtime3d') {
             document.documentElement.classList.remove('o27-webm-on');
+            if (mediaStage) mediaStage.style.display = 'none';
             webmVideo.style.display = 'none';
+            if (activeSprite) activeSprite.style.display = 'none';
+            if (buzzedSprite) buzzedSprite.style.display = 'none';
             try { webmVideo.pause(); } catch (e) {}
             canvas3D.style.display = 'block';
             if (!olympia3D && typeof window.Olympia3DEngine !== 'undefined') {
@@ -124,20 +149,72 @@
             }
             document.documentElement.classList.add('o27-webm-on');
             canvas3D.style.display = 'none';
+            if (mediaStage) mediaStage.style.display = 'block';
             activeEngine = 'webm_alpha';
         }
     }
 
-    function setWebmClip(o27Theme, stageKind, customMedia) {
+    function applyPlateSprite(imgEl, o27Theme, tc, slotIdx, stateName) {
+        if (!imgEl) return;
+        if (slotIdx < 0 || !spriteManifest) {
+            imgEl.style.display = 'none';
+            return;
+        }
+        const key = `${o27Theme}_${MODE}_${tc}t_s${slotIdx}_${stateName}`;
+        const rect = spriteManifest[key];
+        if (!rect) {
+            imgEl.style.display = 'none';
+            return;
+        }
+        imgEl.style.left = (rect.x * 100) + '%';
+        imgEl.style.top = (rect.y * 100) + '%';
+        imgEl.style.width = (rect.w * 100) + '%';
+        imgEl.style.height = (rect.h * 100) + '%';
+        const url = `/o27/media/sprites/${key}.webp?v=2`;
+        if (imgEl.dataset.src !== url) {
+            imgEl.dataset.src = url;
+            imgEl.src = url;
+        }
+        imgEl.style.display = 'block';
+    }
+
+    function updatePlateSprites(o27Theme, stageKind, state) {
+        if (activeEngine !== 'webm_alpha' || stageKind !== 'question') {
+            if (activeSprite) activeSprite.style.display = 'none';
+            if (buzzedSprite) buzzedSprite.style.display = 'none';
+            return;
+        }
+        const teams = (state && state.teams) || [];
+        const tc = Math.max(2, Math.min(6, teams.length || 4));
+        const pkg = state && state.lockedPackage;
+        const q = (state && state.currentQuestion) || {};
+        const mainTeamId = state.bakeNeutral
+            ? null
+            : ((pkg && pkg.mainTeamId) || q.mainTeamId || (state.turnOrder && state.turnOrder[0]));
+        const activeIdx = mainTeamId != null
+            ? teams.findIndex(t => Number(t.id) === Number(mainTeamId))
+            : -1;
+        const buzzedIdx = (state && state.buzzedTeam != null)
+            ? teams.findIndex(t => Number(t.id) === Number(state.buzzedTeam))
+            : -1;
+
+        // If the same team is both active and buzzed, buzzed gold takes visual priority cleanly
+        applyPlateSprite(activeSprite, o27Theme, tc, (activeIdx === buzzedIdx ? -1 : activeIdx), 'active');
+        applyPlateSprite(buzzedSprite, o27Theme, tc, buzzedIdx, 'buzzed');
+    }
+
+    function setWebmClip(o27Theme, stageKind, customMedia, teamCount) {
         if (activeEngine !== 'webm_alpha') return;
         // On OBS Overlay, Idle has NO video (100% transparent!)
         if (IS_OVERLAY && (stageKind === 'idle' || stageKind === 'hidden')) {
+            if (mediaStage) mediaStage.style.display = 'none';
             webmVideo.style.display = 'none';
             try { webmVideo.pause(); } catch (e) {}
             currentWebmSrc = '';
             return;
         }
         if (stageKind === 'hidden') {
+            if (mediaStage) mediaStage.style.display = 'none';
             webmVideo.style.display = 'none';
             try { webmVideo.pause(); } catch (e) {}
             currentWebmSrc = '';
@@ -151,9 +228,13 @@
         };
         const cKey = customKeyMap[stageKind];
         const customUrl = (customMedia && cKey && customMedia[cKey]) ? customMedia[cKey] : '';
-        const defaultUrl = `/o27/media/${o27Theme}_${MODE}_${stageKind}.webm?v=1`;
+        const tc = Math.max(2, Math.min(6, Number(teamCount) || 4));
+        const defaultUrl = stageKind === 'question'
+            ? `/o27/media/${o27Theme}_${MODE}_question_${tc}t.webm?v=2`
+            : `/o27/media/${o27Theme}_${MODE}_${stageKind}.webm?v=2`;
         const targetUrl = customUrl || defaultUrl;
 
+        if (mediaStage) mediaStage.style.display = 'block';
         webmVideo.style.display = 'block';
         if (currentWebmSrc !== targetUrl) {
             currentWebmSrc = targetUrl;
@@ -241,7 +322,7 @@
             buzzer: { buzzedTeam: state.buzzedTeam != null ? state.buzzedTeam : null },
             veDich: {
                 phase,
-                currentPlayer: mainTeamId,
+                currentPlayer: state.bakeNeutral ? null : mainTeamId,
                 currentQIndex: isRevealed ? (pkg ? pkg.currentIndex : 0) : -1,
                 layoutRevealed: stageKind === 'question',
                 packages: { [mainTeamId]: pkgList },
@@ -250,16 +331,25 @@
         };
     }
 
-    function autoFitText(el, maxHeightPx, startSize = 50, minSize = 20) {
+    function setQuestionAutoFit(el, text, maxHeightPx, startSize = 50, minSize = 20) {
         if (!el) return;
+        let inner = el.querySelector('.o27-q-inner');
+        if (!inner) {
+            el.innerHTML = '';
+            inner = document.createElement('span');
+            inner.className = 'o27-q-inner';
+            el.appendChild(inner);
+        }
+        inner.textContent = text || '';
         let sz = startSize;
-        const len = (el.textContent || '').length;
-        // Gentle proportional scaling from each view's native Olympia 27 broadcast size
-        if (len > 320) sz = Math.round(startSize * 0.72);
-        else if (len > 220) sz = Math.round(startSize * 0.82);
-        else if (len > 150) sz = Math.round(startSize * 0.90);
+        const len = (text || '').length;
+        // Gentle proportional scaling from each view's native broadcast size
+        if (len > 340) sz = Math.round(startSize * 0.72);
+        else if (len > 240) sz = Math.round(startSize * 0.82);
+        else if (len > 170) sz = Math.round(startSize * 0.90);
         el.style.fontSize = sz + 'px';
-        while (el.scrollHeight > maxHeightPx + 2 && sz > minSize) {
+        // Measure natural wrapped height of inner <span> (100% immune to parent height: 100%!)
+        while (inner.offsetHeight > maxHeightPx && sz > minSize) {
             sz -= 2;
             el.style.fontSize = sz + 'px';
         }
@@ -293,7 +383,9 @@
         const pkg = state.lockedPackage;
         const teams = state.teams || [];
         const isRevealed = Boolean(q.active && !q.isHidden);
-        const mainTeamId = (pkg && pkg.mainTeamId) || q.mainTeamId || (state.turnOrder && state.turnOrder[0]);
+        const mainTeamId = state.bakeNeutral
+            ? null
+            : ((pkg && pkg.mainTeamId) || q.mainTeamId || (state.turnOrder && state.turnOrder[0]));
         const activeTeam = teams.find(t => Number(t.id) === Number(mainTeamId));
         const pkgs = (pkg && Array.isArray(pkg.questions)) ? pkg.questions : (q.active ? [{ points: q.points || 10 }] : []);
 
@@ -368,8 +460,7 @@
             qArea.classList.toggle('has-hope-star', hopeActive);
         }
         if (qEl) {
-            qEl.textContent = isRevealed ? (q.text || '') : '';
-            autoFitText(qEl, 400, 50, 26);
+            setQuestionAutoFit(qEl, isRevealed ? (q.text || '') : '', 390, 50, 26);
         }
     }
 
@@ -403,7 +494,9 @@
         const pkg = state.lockedPackage;
         const teams = state.teams || [];
         const isRevealed = Boolean(q.active && !q.isHidden);
-        const mainTeamId = (pkg && pkg.mainTeamId) || q.mainTeamId || (state.turnOrder && state.turnOrder[0]);
+        const mainTeamId = state.bakeNeutral
+            ? null
+            : ((pkg && pkg.mainTeamId) || q.mainTeamId || (state.turnOrder && state.turnOrder[0]));
         const activeTeam = teams.find(t => Number(t.id) === Number(mainTeamId));
         const pkgs = (pkg && Array.isArray(pkg.questions)) ? pkg.questions : (q.active ? [{ points: q.points || 10 }] : []);
 
@@ -473,8 +566,7 @@
 
         const ovQText = document.getElementById('ovVdQText');
         if (ovQText) {
-            ovQText.textContent = isRevealed ? (q.text || '') : '';
-            autoFitText(ovQText, 155, 28, 17);
+            setQuestionAutoFit(ovQText, isRevealed ? (q.text || '') : '', 148, 29, 18);
         }
     }
 
@@ -492,7 +584,9 @@
             olympia3D.renderNow(true);
             setTimeout(() => { if (olympia3D) olympia3D.renderNow(true); }, 60);
         } else {
-            setWebmClip(o27Theme, stageKind, state.settings?.v4CustomMedia);
+            const tc = (state.teams && state.teams.length) || 4;
+            setWebmClip(o27Theme, stageKind, state.settings?.v4CustomMedia, tc);
+            updatePlateSprites(o27Theme, stageKind, state);
         }
     }
 
@@ -623,6 +717,13 @@
         },
         forceRenderNow: () => {
             if (olympia3D) olympia3D.renderNow(true);
+        },
+        getPlateRects: () => {
+            const sel = IS_OVERLAY ? '#ovVdChipsGrid .ov-score-chip' : '#lfBottomBar .lf-bb-card';
+            return Array.from(document.querySelectorAll(sel)).map(el => {
+                const r = el.getBoundingClientRect();
+                return { x: r.left, y: r.top, w: r.width, h: r.height };
+            });
         }
     };
 
