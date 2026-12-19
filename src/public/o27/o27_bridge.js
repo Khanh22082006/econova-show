@@ -250,15 +250,16 @@
         };
     }
 
-    function autoFitText(el, maxHeightPx, startSize = 36) {
+    function autoFitText(el, maxHeightPx, startSize = 50, minSize = 20) {
         if (!el) return;
         let sz = startSize;
         const len = (el.textContent || '').length;
-        if (len > 220) sz = 26;
-        else if (len > 150) sz = 30;
-        else if (len > 90) sz = 34;
+        // Gentle proportional scaling from each view's native Olympia 27 broadcast size
+        if (len > 320) sz = Math.round(startSize * 0.72);
+        else if (len > 220) sz = Math.round(startSize * 0.82);
+        else if (len > 150) sz = Math.round(startSize * 0.90);
         el.style.fontSize = sz + 'px';
-        while (el.scrollHeight > maxHeightPx && sz > 18) {
+        while (el.scrollHeight > maxHeightPx + 2 && sz > minSize) {
             sz -= 2;
             el.style.fontSize = sz + 'px';
         }
@@ -368,7 +369,7 @@
         }
         if (qEl) {
             qEl.textContent = isRevealed ? (q.text || '') : '';
-            autoFitText(qEl, 250, 38);
+            autoFitText(qEl, 400, 50, 26);
         }
     }
 
@@ -473,7 +474,7 @@
         const ovQText = document.getElementById('ovVdQText');
         if (ovQText) {
             ovQText.textContent = isRevealed ? (q.text || '') : '';
-            autoFitText(ovQText, 190, 32);
+            autoFitText(ovQText, 155, 28, 17);
         }
     }
 
