@@ -399,6 +399,8 @@
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="css/theme_ascend_2026.css">
     <link rel="stylesheet" href="v3_anim.css?v=5">
+    <link rel="stylesheet" href="/v4/v4_stage.css">
+    <script type="module" src="/v4/v4_engine.js"></script>
 </head>
 <body class="default">
     
@@ -611,7 +613,10 @@
                 });
             }
         }
-        socket.on('playSound', (soundId) => { playSound(soundId); });
+        socket.on('playSound', (soundId) => {
+            playSound(soundId);
+            if (window.EconovaV4) window.EconovaV4.onPlaySound(soundId);
+        });
 
         // --- ROUND 1 TIMER (OVERLAY) ---
         var round1TimerInterval = null;
@@ -848,6 +853,7 @@
             let elsV3 = { c: document.getElementById('timerContainerV3'), b: document.getElementById('timerBarV3') };
             clearInterval(timerInterval);
             stopCountdownAudio();
+            if (window.EconovaV4) window.EconovaV4.onStopCountdown();
             if (elsDefault.c && currentTheme !== 'default') elsDefault.c.style.display = 'none';
             if (elsAscend.c && currentTheme !== 'ascend_2026') elsAscend.c.style.display = 'none';
             if (elsV3.c && currentTheme !== 'v3') elsV3.c.style.display = 'none';
@@ -865,6 +871,7 @@
         }
 
         socket.on('startCountdown', (seconds) => {
+            if (window.EconovaV4) window.EconovaV4.onStartCountdown(seconds);
             let els = getTimerEls();
             els.c.style.display = (els.c.id === 'timerContainerDefault' || els.c.id === 'timerContainerV3') ? 'flex' : 'block';
             if (els.b) {
@@ -933,7 +940,7 @@
             lastBuzzedTeam = buzzed;
             if (state.settings) {
                 currentTheme = state.settings.theme || 'default';
-                document.body.className = currentTheme;
+                document.body.className = currentTheme + ' overlay-mode';
                 if (typeof window.autoScale === 'function') {
                     window.autoScale();
                 }
@@ -999,6 +1006,9 @@
             }
 
             window.currentState = state;
+            if (window.EconovaV4) {
+                window.EconovaV4.handleState(state);
+            }
             const v3Wrapper = document.getElementById(typeof isScreen !== 'undefined' && isScreen ? 'v3-wrapper' : 'v3-wrapper-overlay');
             const v3Master = document.getElementById('v3MasterContainer');
             const qArea = document.getElementById('qArea');

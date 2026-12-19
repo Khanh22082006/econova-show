@@ -413,6 +413,8 @@
     <script src="qrcode.min.js"></script>
     <script src="/shared.js"></script>
     <script src="/app.js"></script>
+    <link rel="stylesheet" href="/v4/v4_stage.css">
+    <script type="module" src="/v4/v4_engine.js"></script>
 </head>
 <body class="default main-screen">
     <div id="qrCodeOverlay" onclick="this.style.display='none'">
@@ -788,7 +790,10 @@
             }
         }
         if (socket && typeof socket.on === 'function') {
-            socket.on('playSound', (soundId) => { playSound(soundId); });
+            socket.on('playSound', (soundId) => {
+                playSound(soundId);
+                if (window.EconovaV4) window.EconovaV4.onPlaySound(soundId);
+            });
         }
 
         function resolveVideoUrl(url) {
@@ -1099,6 +1104,7 @@
         function stopCountdown() {
             clearInterval(timerInterval);
             stopCountdownAudio();
+            if (window.EconovaV4) window.EconovaV4.onStopCountdown();
             
             var elsDefault = { c: document.getElementById('timerContainerDefault'), b: document.getElementById('timerBarDefault') };
             var elsAscend = { c: document.getElementById('timerContainerAscend'), b: document.getElementById('timerBarAscend') };
@@ -1131,6 +1137,7 @@
         }
 
         socket.on('startCountdown', (seconds) => {
+            if (window.EconovaV4) window.EconovaV4.onStartCountdown(seconds);
             var els = getTimerEls();
             if (els.c) els.c.style.display = (els.c.id === 'timerContainerDefault' || els.c.id === 'timerContainerV3') ? 'flex' : 'block';
             if (els.b) {
@@ -1369,6 +1376,9 @@
                 document.body.className = currentTheme + ' main-screen';
                 document.body.style.filter = `brightness(${(state.settings.brightness || 100) / 100})`;
                 autoScale();
+            }
+            if (window.EconovaV4) {
+                window.EconovaV4.handleState(state);
             }
 
             var html = '';

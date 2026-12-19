@@ -1,0 +1,399 @@
+/* ============================================================================
+   ECONOVA THEME V4 — 100% ISOLATED BROADCAST TYPOGRAPHY & LAYER ALIGNMENT
+   Strictly scoped under `body.v4_crystal` — ZERO interference with Classic,
+   Ascend, or V3 themes!
+   All 3D frames, crystal bevels, studio lighting & FX are rendered by:
+     - Engine A: Three.js Real-time PBR 3D (Desktop Electron App default)
+     - Engine B: VP9 Alpha WebM Broadcast Playout (Web default)
+   ============================================================================ */
+
+#v4MasterContainer {
+    display: none;
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    z-index: 40;
+    pointer-events: none;
+    user-select: none;
+}
+
+body.v4_crystal {
+    background: #020817 !important;
+}
+body.v4_crystal.overlay-mode {
+    background: transparent !important;
+}
+
+/* Isolate V4 completely from Classic, Ascend, and V3 containers */
+body.v4_crystal #main-container,
+body.v4_crystal #v3-wrapper,
+body.v4_crystal #v3-wrapper-overlay,
+body.v4_crystal #v3MasterContainer,
+body.v4_crystal #qArea,
+body.v4_crystal #qGrid,
+body.v4_crystal #ascendFrame,
+body.v4_crystal #defaultScoreboard,
+body.v4_crystal .bg-grid {
+    display: none !important;
+}
+
+body.v4_crystal #v4MasterContainer {
+    display: block;
+}
+
+body.v4_crystal #v4StageViewport {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 1920px;
+    height: 1080px;
+    transform-origin: center center;
+    transform: translate(-50%, -50%) scale(var(--v4-scale, 1));
+    overflow: hidden;
+}
+
+/* Real-time Three.js 3D Canvas & WebM VP9 Alpha Playout Stack */
+body.v4_crystal #v4WebGLCanvas,
+body.v4_crystal #v4WebMRoot,
+body.v4_crystal .v4-webm-layer {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    object-fit: cover;
+    pointer-events: none;
+}
+body.v4_crystal #v4WebGLCanvas { z-index: 2; }
+body.v4_crystal #v4WebMRoot { z-index: 2; }
+
+/* Broadcast HUD Layer (strictly pixel-aligned to 1920x1080 3D Monolith & Grid) */
+body.v4_crystal #v4HudLayer {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    z-index: 12;
+    pointer-events: none;
+}
+
+/* --- SELECTION GRID TYPOGRAPHY (x: 180..1740, y: 225..855) --- */
+body.v4_crystal #v4GridHud {
+    position: absolute;
+    left: 190px;
+    top: 238px;
+    width: 1540px;
+    height: 604px;
+    display: none;
+    flex-direction: column;
+    padding: 22px 34px;
+    box-sizing: border-box;
+    transition: opacity 0.25s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+body.v4_crystal #v4GridHud.closing {
+    opacity: 0;
+    transform: scaleX(0.15);
+}
+
+body.v4_crystal .v4-grid-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+    padding: 0 8px;
+}
+body.v4_crystal .v4-grid-title {
+    font-family: var(--font-general, 'Be Vietnam Pro', 'Montserrat', sans-serif);
+    font-size: 26px;
+    font-weight: 900;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    color: #e0f2fe;
+    text-shadow: 0 0 18px rgba(56, 189, 248, 0.75);
+}
+body.v4_crystal .v4-grid-team-badge {
+    font-family: var(--font-team-name, 'Be Vietnam Pro', sans-serif);
+    font-size: 24px;
+    font-weight: 800;
+    color: #fde68a;
+    letter-spacing: 1px;
+    text-shadow: 0 0 16px rgba(251, 191, 36, 0.55);
+}
+
+body.v4_crystal .v4-grid-cols {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 28px;
+    align-items: stretch;
+}
+body.v4_crystal .v4-grid-col {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+body.v4_crystal .v4-grid-col-head {
+    text-align: center;
+    font-family: var(--font-score, 'Montserrat', sans-serif);
+    font-size: 32px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    color: #bae6fd;
+    text-shadow: 0 0 20px rgba(56, 189, 248, 0.8);
+    padding: 8px 0 10px;
+    border-bottom: 1px solid rgba(125, 211, 252, 0.35);
+}
+body.v4_crystal .v4-grid-cells {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+}
+body.v4_crystal .v4-grid-cells.package-row {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 6px;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+}
+body.v4_crystal .v4-q-cell {
+    height: 68px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-score, 'Montserrat', sans-serif);
+    font-size: 24px;
+    font-weight: 800;
+    color: rgba(224, 242, 254, 0.88);
+    background: rgba(12, 34, 76, 0.42);
+    border: 1px solid rgba(125, 211, 252, 0.32);
+    clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+    transition: all 0.2s ease;
+}
+body.v4_crystal .v4-grid-cells.package-row .v4-q-cell {
+    flex: 1;
+    height: 112px;
+    font-size: 32px;
+}
+body.v4_crystal .v4-q-cell.empty-slot {
+    background: rgba(5, 18, 43, 0.28);
+    border: 1px solid rgba(186, 230, 253, 0.25);
+    color: transparent;
+}
+body.v4_crystal .v4-q-cell.selected {
+    background: linear-gradient(135deg, #e0f2fe 0%, #38bdf8 55%, #0284c7 100%);
+    border-color: #ffffff;
+    color: #02122e;
+    font-weight: 900;
+    box-shadow: 0 0 28px rgba(56, 189, 248, 0.85);
+}
+body.v4_crystal .v4-q-cell.played-used {
+    opacity: 0.24;
+    border-color: rgba(148, 163, 184, 0.2);
+}
+
+/* --- QUESTION MONOLITH HUD (Lower-Center 16:9: Left x:170..1442, Right x:1458..1750, y:572..968) --- */
+body.v4_crystal #v4QuestionHud {
+    position: absolute;
+    left: 170px;
+    top: 572px;
+    width: 1580px;
+    height: 396px;
+    display: none;
+    transition: opacity 0.32s ease, transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+body.v4_crystal #v4QuestionHud.emerging {
+    opacity: 0;
+    transform: scale(0.92);
+}
+
+/* Top Team Strip inside Left Question Slab */
+body.v4_crystal #v4TeamStrip {
+    position: absolute;
+    left: 24px;
+    top: 12px;
+    width: 1205px;
+    height: 66px;
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+}
+body.v4_crystal .v4-team-pod {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 18px;
+    gap: 10px;
+    clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+    background: rgba(8, 26, 62, 0.55);
+    border-bottom: 2px solid rgba(125, 211, 252, 0.25);
+    transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+body.v4_crystal .v4-team-pod.is-main {
+    background: linear-gradient(120deg, rgba(14, 165, 233, 0.82) 0%, rgba(37, 99, 235, 0.9) 100%);
+    border-bottom: 3px solid #e0f2fe;
+    transform: translateY(-4px);
+    box-shadow: 0 6px 24px rgba(56, 189, 248, 0.55);
+}
+body.v4_crystal .v4-team-pod.is-buzzed {
+    background: linear-gradient(120deg, #10b981 0%, #06b6d4 100%);
+    border-bottom: 3px solid #fde68a;
+    transform: translateY(-6px) scale(1.03);
+    box-shadow: 0 0 30px rgba(52, 211, 153, 0.85);
+}
+body.v4_crystal .v4-team-name {
+    font-family: var(--font-team-name, 'Be Vietnam Pro', sans-serif);
+    font-size: 24px;
+    font-weight: 800;
+    color: #f8fafc;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+}
+body.v4_crystal .v4-team-score {
+    font-family: var(--font-score, 'Montserrat', sans-serif);
+    font-size: 28px;
+    font-weight: 900;
+    color: #fde68a;
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+    text-shadow: 0 0 14px rgba(251, 191, 36, 0.5);
+}
+body.v4_crystal .v4-team-pod.is-main .v4-team-score,
+body.v4_crystal .v4-team-pod.is-buzzed .v4-team-score {
+    color: #ffffff;
+}
+
+/* Question Text Chamber inside Left Monolith */
+body.v4_crystal #v4QuestionTextBox {
+    position: absolute;
+    left: 42px;
+    top: 94px;
+    width: 1175px;
+    height: 262px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    overflow: hidden;
+}
+body.v4_crystal #v4QuestionText {
+    font-family: var(--font-question, 'Be Vietnam Pro', sans-serif);
+    font-size: 38px;
+    font-weight: 700;
+    line-height: 1.38;
+    color: #f8fafc;
+    text-shadow: 0 2px 14px rgba(2, 6, 23, 0.85);
+    word-break: break-word;
+    white-space: pre-wrap;
+    width: 100%;
+    transition: opacity 0.25s ease;
+}
+
+/* Right Faceted Points Monolith HUD (x:1458..1750 relative to 170 => left: 1288) */
+body.v4_crystal #v4PointsMonolithHud {
+    position: absolute;
+    left: 1296px;
+    top: 22px;
+    width: 268px;
+    height: 352px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 16px 18px;
+    box-sizing: border-box;
+}
+body.v4_crystal #v4HopeStarLabel {
+    font-family: var(--font-general, 'Be Vietnam Pro', sans-serif);
+    font-size: 16px;
+    font-weight: 900;
+    letter-spacing: 1.8px;
+    text-transform: uppercase;
+    color: #fde68a;
+    text-shadow: 0 0 18px rgba(251, 191, 36, 0.95);
+    opacity: 0;
+    transition: opacity 0.25s ease;
+}
+body.v4_crystal #v4HopeStarLabel.active {
+    opacity: 1;
+}
+body.v4_crystal #v4PointsBigValue {
+    font-family: var(--font-score, 'Montserrat', sans-serif);
+    font-size: 98px;
+    font-weight: 900;
+    line-height: 1;
+    color: #ffffff;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 32px rgba(125, 211, 252, 0.85), 0 6px 18px rgba(2, 6, 23, 0.85);
+}
+body.v4_crystal #v4PointsBigValue.hope-star-gold {
+    color: #fef08a;
+    text-shadow: 0 0 36px rgba(251, 191, 36, 0.95), 0 6px 18px rgba(2, 6, 23, 0.9);
+}
+
+/* Package Point Chips inside Right Monolith (strictly unhighlighted while isHidden === true!) */
+body.v4_crystal #v4PackageChips {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+body.v4_crystal .v4-pkg-chip {
+    flex: 1;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-score, 'Montserrat', sans-serif);
+    font-size: 22px;
+    font-weight: 900;
+    color: rgba(186, 230, 253, 0.72);
+    background: rgba(5, 18, 43, 0.62);
+    border: 1px solid rgba(125, 211, 252, 0.28);
+    clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+    transition: all 0.25s ease;
+}
+body.v4_crystal .v4-pkg-chip.active-q {
+    background: linear-gradient(135deg, #f43f5e 0%, #e11d48 100%);
+    color: #ffffff;
+    border-color: #fecdd3;
+    box-shadow: 0 0 22px rgba(244, 63, 94, 0.85);
+}
+body.v4_crystal .v4-pkg-chip.done-q {
+    opacity: 0.35;
+}
+
+/* Crisp Synchronized Energy Timer Bar (for WebM Playout Engine; 3D Engine also drives 3D tube) */
+body.v4_crystal #v4TimerTrack {
+    position: absolute;
+    left: 36px;
+    bottom: 11px;
+    width: 1180px;
+    height: 10px;
+    background: rgba(15, 37, 71, 0.75);
+    border-radius: 999px;
+    overflow: hidden;
+    display: none;
+}
+body.v4_crystal #v4TimerFill {
+    width: 0%;
+    height: 100%;
+    background: linear-gradient(90deg, #38bdf8 0%, #7dd3fc 100%);
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.9);
+    border-radius: 999px;
+    transition: width 0.05s linear;
+}
+body.v4_crystal #v4TimerFill.amber {
+    background: linear-gradient(90deg, #f59e0b 0%, #fde68a 100%);
+    box-shadow: 0 0 20px rgba(245, 158, 11, 0.95);
+}
+body.v4_crystal #v4TimerFill.ruby {
+    background: linear-gradient(90deg, #e11d48 0%, #fb7185 100%);
+    box-shadow: 0 0 24px rgba(244, 63, 94, 1);
+}

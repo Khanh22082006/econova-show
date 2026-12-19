@@ -1333,6 +1333,7 @@
                             <option value="default" data-i18n="adm_theme_classic">Cổ điển (Vũ trụ)</option>
                             <option value="ascend_2026" data-i18n="adm_theme_ascend">Ascend 2026 (Mới)</option>
                             <option value="v3" data-i18n="adm_theme_v3">Hiệu ứng Bay Lượn (V3)</option>
+                            <option value="v4_crystal" data-i18n="adm_theme_v4">💎 Econova 3D Broadcast (V4)</option>
                         </select>
                     </div>
                     <div>
@@ -1352,6 +1353,22 @@
                         <label><span data-i18n="adm_bright">Độ sáng</span> (<span id="lblBright">100</span>%)</label>
                         <input type="range" id="settingBrightness" min="30" max="200" value="100" oninput="document.getElementById('lblBright').innerText=this.value" onchange="applySettings()">
                     </div>
+                </div>
+                <div id="v4SettingsBox" style="margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--eco-border);">
+                    <label style="color:#7dd3fc;">🎬 Engine Theme V4 (App 3D Real / Web WebM Alpha):</label>
+                    <select id="settingV4EngineMode" onchange="applySettings()" style="margin-bottom: 5px;">
+                        <option value="auto">Tự động (App Desktop: 3D Real-time / Web: WebM Alpha)</option>
+                        <option value="realtime3d">Ép chạy 3D Real-time (Three.js PBR)</option>
+                        <option value="webm_alpha">Ép chạy WebM Alpha Playout (Siêu nhẹ)</option>
+                    </select>
+                    <details class="eco-acc" style="margin-top: 3px;">
+                        <summary>🎞️ Tuỳ chỉnh clip WebM Alpha (After Effects) <span>▾</span></summary>
+                        <div style="font-size: 11px; color: var(--eco-text-dim); margin-bottom: 6px;">
+                            Mặc định đã tích hợp sẵn 7 clip 3D VP9 Alpha. Bạn có thể upload file <code>.webm</code> (VP9 có kênh Alpha) xuất từ After Effects để thay thế từng lớp:
+                        </div>
+                        <div id="v4MediaSlotsList" style="display: flex; flex-direction: column; gap: 4px; font-size: 11.5px;"></div>
+                        <button type="button" class="btn-secondary" style="width:100%; margin-top:6px; font-size:11px;" onclick="resetV4MediaSlot('')">↺ Khôi phục toàn bộ 7 clip 3D mặc định</button>
+                    </details>
                 </div>
             </div>
 
@@ -1600,7 +1617,7 @@
             const themeChip = document.getElementById('stageThemeChip');
             if (themeChip && state.settings) {
                 const th = state.settings.theme || 'v3';
-                const thName = th === 'v3' ? 'V3 Bay Lượn' : (th === 'ascend_2026' ? 'Ascend 2026' : 'Cổ Điển');
+                const thName = th === 'v4_crystal' ? '💎 V4 3D Broadcast' : (th === 'v3' ? 'V3 Bay Lượn' : (th === 'ascend_2026' ? 'Ascend 2026' : 'Cổ Điển'));
                 themeChip.textContent = `🎨 ${thName}`;
             }
             if (chip) {
@@ -3998,9 +4015,82 @@
             let turnOrderRule = document.getElementById('settingTurnOrderRule')?.value || 'mode_asc';
             let buzzerDelayMs = parseInt(document.getElementById('settingBuzzerDelay')?.value || 500);
             let disableBuzzerTimerBar = document.getElementById('settingDisableBuzzerTimerBar')?.checked || false;
+            let v4EngineMode = document.getElementById('settingV4EngineMode')?.value || 'auto';
 
             localStorage.setItem('econova_lang', language);
-            socket.emit('updateSettings', { theme, language, brightness, scale, antiCheat, fontTeamName, fontScore, fontTeamNameBold, fontTeamNameItalic, fontScoreBold, fontScoreItalic, scoreboardY, scoreboardTitle, globalFontEnabled, fontGlobal, fontGeneral, fontQuestion, questionsPerTeam, turnOrderRule, buzzerDelayMs, disableBuzzerTimerBar });
+            socket.emit('updateSettings', { theme, language, brightness, scale, antiCheat, fontTeamName, fontScore, fontTeamNameBold, fontTeamNameItalic, fontScoreBold, fontScoreItalic, scoreboardY, scoreboardTitle, globalFontEnabled, fontGlobal, fontGeneral, fontQuestion, questionsPerTeam, turnOrderRule, buzzerDelayMs, disableBuzzerTimerBar, v4EngineMode });
+        }
+
+        const V4_SLOT_LABELS = [
+            { key: 'stage_idle', label: 'Nền trường quay & Logo (LED)' },
+            { key: 'grid_loop', label: 'Khung Bảng chọn câu (Alpha)' },
+            { key: 'transition_lock', label: 'Stinger Chốt gói 3D (Alpha)' },
+            { key: 'question_loop', label: 'Khung Câu hỏi 3D (Alpha)' },
+            { key: 'fx_correct', label: 'Hiệu ứng ĐÚNG (Alpha)' },
+            { key: 'fx_wrong', label: 'Hiệu ứng SAI (Alpha)' },
+            { key: 'fx_hopestar', label: 'Hiệu ứng NS Hy vọng (Alpha)' }
+        ];
+
+        function renderV4MediaManager(state) {
+            const box = document.getElementById('v4MediaSlotsList');
+            if (!box) return;
+            const custom = (state && state.settings && state.settings.v4CustomMedia) || {};
+            box.innerHTML = V4_SLOT_LABELS.map(item => {
+                const hasCustom = Boolean(custom[item.key]);
+                return `<div style="display:flex; align-items:center; justify-content:space-between; gap:6px; padding:4px 6px; background:rgba(4,7,14,0.45); border-radius:6px; border:1px solid var(--eco-border);">
+                    <div style="min-width:0; flex:1;">
+                        <div style="font-weight:700; color:#e2e8f0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${item.label}</div>
+                        <div style="font-size:10px; color:${hasCustom ? '#5eead4' : '#94a3b8'};">${hasCustom ? '✅ Đang dùng clip tuỳ chỉnh' : 'Mặc định (3D Baked)'}</div>
+                    </div>
+                    <input type="file" id="v4File_${item.key}" accept="video/webm,.webm" style="display:none;" onchange="uploadV4MediaSlot('${item.key}', this)">
+                    <button type="button" class="btn-blue" style="padding:3px 7px; font-size:10.5px;" onclick="document.getElementById('v4File_${item.key}').click()">⬆ Tải</button>
+                    ${hasCustom ? `<button type="button" class="btn-secondary" style="padding:3px 6px; font-size:10.5px;" onclick="resetV4MediaSlot('${item.key}')" title="Về mặc định">↺</button>` : ''}
+                </div>`;
+            }).join('');
+        }
+
+        async function uploadV4MediaSlot(slot, inputEl) {
+            const file = inputEl && inputEl.files && inputEl.files[0];
+            if (!file) return;
+            if (!file.name.toLowerCase().endsWith('.webm')) {
+                showAdminToast('⚠️ Vui lòng chọn file .webm (VP9 Alpha)!', 'warning', 3500);
+                inputEl.value = '';
+                return;
+            }
+            try {
+                showAdminToast(`⏳ Đang tải clip WebM cho [${slot}]...`, 'info', 2500);
+                const pin = getAdminRoomPin();
+                const headers = typeof getAdminAuthHeaders === 'function' ? getAdminAuthHeaders() : {};
+                const res = await fetch(`/api/v4/media/upload?slot=${encodeURIComponent(slot)}&filename=${encodeURIComponent(file.name)}&pin=${encodeURIComponent(pin)}`, {
+                    method: 'POST',
+                    headers: { ...headers, 'Content-Type': 'video/webm' },
+                    body: file
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) throw new Error(data.message || 'Upload thất bại');
+                showAdminToast(`✅ Đã cập nhật clip WebM Alpha [${slot}]!`, 'success', 3000);
+            } catch (err) {
+                showAdminToast('❌ Lỗi tải WebM: ' + err.message, 'error', 4000);
+            } finally {
+                inputEl.value = '';
+            }
+        }
+
+        async function resetV4MediaSlot(slot) {
+            try {
+                const pin = getAdminRoomPin();
+                const headers = typeof getAdminAuthHeaders === 'function' ? getAdminAuthHeaders() : {};
+                const res = await fetch('/api/v4/media/reset', {
+                    method: 'POST',
+                    headers: { ...headers, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ slot, pin })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) throw new Error(data.message || 'Reset thất bại');
+                showAdminToast(slot ? `↺ Đã khôi phục mặc định cho [${slot}]` : '↺ Đã khôi phục toàn bộ 7 clip V4 mặc định!', 'info', 2800);
+            } catch (err) {
+                showAdminToast('❌ Lỗi khôi phục WebM: ' + err.message, 'error', 4000);
+            }
         }
 
         function updateMaxQuestions() {
@@ -4728,6 +4818,13 @@
                 }
                 if (document.getElementById('settingTheme').value !== state.settings.theme) 
                     document.getElementById('settingTheme').value = state.settings.theme || 'default';
+                if (document.getElementById('settingV4EngineMode')) {
+                    const v4Mode = state.settings.v4EngineMode || 'auto';
+                    if (document.getElementById('settingV4EngineMode').value !== v4Mode) {
+                        document.getElementById('settingV4EngineMode').value = v4Mode;
+                    }
+                }
+                if (typeof renderV4MediaManager === 'function') renderV4MediaManager(state);
                 if (document.getElementById('settingLanguage') && document.getElementById('settingLanguage').value !== state.settings.language) 
                     document.getElementById('settingLanguage').value = state.settings.language || 'vi';
                 if (document.getElementById('settingAntiCheat')) {

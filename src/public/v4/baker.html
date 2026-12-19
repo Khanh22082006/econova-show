@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Econova V4 3D WebM Alpha Baker</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; width: 1280px; height: 720px;
+    overflow: hidden; background: transparent !important;
+  }
+  canvas { display: block; width: 1280px; height: 720px; background: transparent !important; }
+</style>
+</head>
+<body>
+<canvas id="bakeCanvas" width="1280" height="720"></canvas>
+<script type="module">
+  import { EconovaV4Realtime3D } from './v4_realtime_3d.js';
+  const params = new URLSearchParams(window.location.search);
+  const isOverlay = params.get('alpha') !== '0';
+  const canvas = document.getElementById('bakeCanvas');
+  const engine = new EconovaV4Realtime3D(canvas, { isOverlay, bakeMode: true, width: 1280, height: 720 });
+  window.__v4Engine = engine;
+  window.__v4Ready = false;
+
+  // Give official logo textures ~350ms to finish loading before baking
+  setTimeout(() => {
+    window.__v4Ready = true;
+  }, 450);
+
+  window.__v4SeekAndCapture = (sceneName, progress01) => {
+    engine.seekBake(sceneName, progress01);
+    return canvas.toDataURL('image/png');
+  };
+</script>
+</body>
+</html>

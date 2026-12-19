@@ -801,6 +801,11 @@ if (!fs.existsSync(thumbsDir)) {
 }
 app.use('/temp_thumbs', express.static(thumbsDir));
 app.use('/sounds', express.static(path.join(__dirname, 'sounds')));
+const v4CustomMediaDir = path.join(basePath, 'v4_custom_media');
+if (!fs.existsSync(v4CustomMediaDir)) {
+    fs.mkdirSync(v4CustomMediaDir, { recursive: true });
+}
+app.use('/v4_custom_media', express.static(v4CustomMediaDir));
 // NOTE: /questions is intentionally NOT exposed statically — access only via authenticated /api/questions
 app.get('/ping', (req, res) => res.send('ok'));
 
@@ -1216,6 +1221,102 @@ app.post('/api/video/upload', (req, res) => {
         console.error('Lỗi khi tải video lên:', err);
         res.status(500).json({ success: false, message: 'Lỗi khi lưu video: ' + err.message });
     }
+});
+
+const ALLOWED_V4_MEDIA_SLOTS = new Set([
+    'stage_idle', 'grid_loop', 'transition_lock', 'question_loop',
+    'fx_correct', 'fx_wrong', 'fx_hopestar'
+]);
+
+app.post('/api/v4/media/upload', (req, res) => {
+    if (!verifyAdminHeader(req)) {
+        return res.status(401).json({ success: false, message: 'Unauthorized: Cần đăng nhập Quản Trị Viên!' });
+    }
+    try {
+        const slot = String(req.query.slot || '').trim();
+        if (!ALLOWED_V4_MEDIA_SLOTS.has(slot)) {
+            return res.status(400).json({ success: false, message: 'Slot WebM V4 không hợp lệ!' });
+        }
+        const rawFilename = path.basename(decodeURIComponent(req.query.filename || `${slot}.webm`));
+        if (path.extname(rawFilename).toLowerCase() !== '.webm') {
+            return res.status(400).json({ success: false, message: 'Chỉ chấp nhận định dạng .webm (VP9 Alpha)!' });
+        }
+        const roomPinRaw = req.headers['x-room-pin'] || req.query.pin || '';
+        const cleanPin = roomPinRaw ? roomPinRaw.toString().trim().replace(/\D/g, '').padStart(6, '0') : 'global';
+        const finalName = `${cleanPin}_${slot}_${Date.now()}.webm`;
+        const targetFile = path.join(v4CustomMediaDir, finalName);
+        if (!isPathInsideDir(targetFile, v4CustomMediaDir)) {
+            return res.status(400).json({ success: false, message: 'Đường dẫn file không hợp lệ!' });
+        }
+        const MAX_V4_BYTES = 35 * 1024 * 1024;
+        const chunks = [];
+        let totalBytes = 0;
+        let aborted = false;
+        req.on('data', (chunk) => {
+            totalBytes += chunk.length;
+            if (totalBytes > MAX_V4_BYTES) {
+                aborted = true;
+                req.destroy();
+                if (!res.headersSent) res.status(413).json({ success: false, message: 'File WebM vượt quá giới hạn 35MB!' });
+                return;
+            }
+            chunks.push(chunk);
+        });
+        req.on('end', () => {
+            if (aborted) return;
+            const buf = Buffer.concat(chunks);
+            // Validate EBML / WebM magic header: 0x1A 0x45 0xDF 0xA3
+            if (buf.length < 16 || buf[0] !== 0x1A || buf[1] !== 0x45 || buf[2] !== 0xDF || buf[3] !== 0xA3) {
+                return res.status(400).json({ success: false, message: 'Nội dung file không phải định dạng WebM hợp lệ!' });
+            }
+            fs.writeFileSync(targetFile, buf);
+            const publicUrl = `/v4_custom_media/${finalName}`;
+            const targetRoom = cleanPin !== 'global' ? roomManager.getRoom(cleanPin) : null;
+            const targetState = targetRoom ? targetRoom.gameState : gameState;
+            targetState.settings = targetState.settings || {};
+            targetState.settings.v4CustomMedia = targetState.settings.v4CustomMedia || {};
+            targetState.settings.v4CustomMedia[slot] = publicUrl;
+            if (targetRoom) {
+                scheduleSaveRooms(200);
+                io.to(targetRoom.pin).emit('updateState', targetState);
+            } else {
+                saveStateToDiskSync();
+                io.emit('updateState', targetState);
+            }
+            res.json({ success: true, slot, url: publicUrl, size: buf.length });
+        });
+        req.on('error', (err) => {
+            if (!res.headersSent) res.status(500).json({ success: false, message: err.message });
+        });
+    } catch (err) {
+        res.status(500).json({ success: false, message: err.message });
+    }
+});
+
+app.post('/api/v4/media/reset', (req, res) => {
+    if (!verifyAdminHeader(req)) {
+        return res.status(401).json({ success: false, message: 'Unauthorized: Cần đăng nhập Quản Trị Viên!' });
+    }
+    const slot = req.body && req.body.slot ? String(req.body.slot).trim() : '';
+    const roomPinRaw = req.headers['x-room-pin'] || (req.body && req.body.pin) || '';
+    const cleanPin = roomPinRaw ? roomPinRaw.toString().trim().replace(/\D/g, '').padStart(6, '0') : '';
+    const targetRoom = cleanPin ? roomManager.getRoom(cleanPin) : null;
+    const targetState = targetRoom ? targetRoom.gameState : gameState;
+    targetState.settings = targetState.settings || {};
+    targetState.settings.v4CustomMedia = targetState.settings.v4CustomMedia || {};
+    if (slot && ALLOWED_V4_MEDIA_SLOTS.has(slot)) {
+        delete targetState.settings.v4CustomMedia[slot];
+    } else {
+        targetState.settings.v4CustomMedia = {};
+    }
+    if (targetRoom) {
+        scheduleSaveRooms(200);
+        io.to(targetRoom.pin).emit('updateState', targetState);
+    } else {
+        saveStateToDiskSync();
+        io.emit('updateState', targetState);
+    }
+    res.json({ success: true, v4CustomMedia: targetState.settings.v4CustomMedia });
 });
 
 app.post('/api/admin_login', async (req, res) => {
