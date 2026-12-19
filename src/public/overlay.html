@@ -105,23 +105,27 @@
         /* Uniform classic score boxes + Broadcast Round 1 Transparent OBS HUD */
         body.default .team-score, body.ascend_2026 .team-score { min-width: 78px; text-align: center; font-variant-numeric: tabular-nums; }
         #round1-timer-container.r1-hud-card {
-            background: linear-gradient(145deg, rgba(10,18,38,0.90), rgba(5,10,24,0.92)) !important;
-            border: 1.5px solid rgba(56,189,248,0.48);
-            border-radius: 16px;
-            padding: 12px 22px 14px;
-            min-width: 270px;
-            box-shadow: 0 12px 32px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.16);
-            font-family: 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', sans-serif;
+            background: transparent !important;
+            border: none !important;
+            border-radius: 0 !important;
+            padding: 0 !important;
+            min-width: 0 !important;
+            box-shadow: none !important;
+            backdrop-filter: none !important;
+            font-family: 'Montserrat', 'Be Vietnam Pro', 'Segoe UI', sans-serif;
         }
-        .r1-hud-meta { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
-        .r1-hud-team { font-size: 16px; font-weight: 900; color: #f8fafc; text-transform: uppercase; letter-spacing: 0.04em; max-width: 195px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .r1-hud-phase { font-size: 10.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; background: rgba(56,189,248,0.22); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.45); }
-        .r1-hud-phase.qa { background: rgba(168,85,247,0.24); color: #e9d5ff; border-color: rgba(192,132,252,0.5); }
-        .r1-hud-phase.prep { background: rgba(245,158,11,0.24); color: #fef08a; border-color: rgba(251,191,36,0.5); }
-        .r1-hud-bar { height: 6px; border-radius: 999px; background: rgba(255,255,255,0.14); overflow: hidden; margin-top: 6px; }
-        .r1-hud-bar-fill { height: 100%; width: 100%; border-radius: 999px; transition: width 0.25s linear, background 0.3s; background: linear-gradient(90deg, #0284c7, #38bdf8); }
-        .r1-hud-bar-fill.warn { background: linear-gradient(90deg, #d97706, #fbbf24); }
-        .r1-hud-bar-fill.danger { background: linear-gradient(90deg, #e11d48, #fb7185); }
+        #round1-timer-container .r1-hud-meta,
+        #round1-timer-container .r1-hud-bar {
+            display: none !important;
+        }
+        #round1-timer-text {
+            display: inline-block;
+            paint-order: stroke fill;
+            -webkit-text-stroke: 3px #020617;
+            text-shadow: 0 3px 10px rgba(0, 0, 0, 0.78), 0 0 2px rgba(0, 0, 0, 0.95);
+            letter-spacing: 0.02em;
+            line-height: 1;
+        }
         body.default .ascend-only { display: none !important; }
         body.default .ascend-frame { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; } 
         body.default .header { text-align: center; padding: 10px 0 10px; z-index: 10; position: relative; }
@@ -708,8 +712,10 @@
             text.style.fontWeight = config.isBold === false ? '600' : '900';
             text.style.fontStyle = config.isItalic ? 'italic' : 'normal';
             text.style.textDecoration = config.isUnderline ? 'underline' : 'none';
-            var sw = parseInt(config.strokeWidth, 10) || 0;
-            text.style.webkitTextStroke = sw > 0 ? `${sw}px ${config.strokeColor || '#000'}` : '';
+            var sw = (config.strokeWidth !== undefined && config.strokeWidth !== '') ? parseInt(config.strokeWidth, 10) : 3;
+            var effSw = isNaN(sw) ? 3 : Math.max(0, sw);
+            var sColor = config.strokeColor || '#020617';
+            text.style.webkitTextStroke = effSw > 0 ? `${effSw}px ${sColor}` : '2px #020617';
         }
 
         function syncRound1OverlayHud(state) {
