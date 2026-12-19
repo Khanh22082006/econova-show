@@ -77,15 +77,20 @@
         *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
         
         :root {
-            --bg-primary: #030a1c;
-            --team1: #10ac84; --team2: #f39c12; --team3: #6c5ce7; --team4: #e17055;
-            --buzz-active: #ff4757; --buzz-inactive: #3a3a50;
+            --bg-primary: #07090f;
+            --team1: #10b981; --team2: #f59e0b; --team3: #6366f1; --team4: #f43f5e;
+            --buzz-active: #f43f5e; --buzz-inactive: #1e293b;
         }
 
         html, body {
             width: 100%; height: 100%; overflow: hidden;
-            font-family: var(--font-general, 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif); background: var(--bg-primary); color: #fff;
-            touch-action: none; user-select: none; -webkit-user-select: none;
+            font-family: var(--font-general, 'Be Vietnam Pro', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif);
+            background-color: #07090f;
+            background-image:
+                radial-gradient(ellipse 65% 50% at 12% 0%, rgba(99, 102, 241, 0.18) 0%, transparent 65%),
+                radial-gradient(ellipse 55% 45% at 88% 100%, rgba(6, 182, 212, 0.14) 0%, transparent 60%);
+            color: #f1f5f9;
+            touch-action: manipulation; user-select: none; -webkit-user-select: none;
         }
 
         body { display: flex; flex-direction: column; }
@@ -151,13 +156,27 @@
         }
         
         .top-bar {
-            padding: 15px 20px; display: flex; justify-content: space-between; align-items: center;
-            background: rgba(255,255,255,0.05); border-bottom: 1px solid rgba(255,255,255,0.1);
+            padding: 10px 18px; display: flex; justify-content: space-between; align-items: center;
+            background: rgba(13, 19, 34, 0.88); backdrop-filter: blur(16px);
+            border-bottom: 1px solid rgba(148, 163, 184, 0.16);
         }
         .team-info { display: flex; flex-direction: column; }
-        .team-name { font-size: 24px; font-weight: 700; text-transform: uppercase; }
-        .team-school { font-size: 14px; color: rgba(255,255,255,0.6); }
-        .score-display { font-family: var(--font-general, 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif); font-size: 32px; font-weight: 700; color: #fff; }
+        .team-name { font-size: 20px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; }
+        .team-school { font-size: 12.5px; color: #94a3b8; }
+        .score-display {
+            font-family: var(--font-general, 'Be Vietnam Pro', 'Inter', sans-serif);
+            font-size: 28px; font-weight: 900; font-variant-numeric: tabular-nums;
+            background: linear-gradient(135deg, #fde68a, #f59e0b);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .con-live-chip {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
+            background: rgba(255,255,255,0.05); border: 1px solid rgba(148,163,184,0.2);
+            color: #cbd5e1;
+        }
+        .con-live-dot { width: 7px; height: 7px; border-radius: 50%; background: #f43f5e; }
+        .con-live-dot.on { background: #10b981; box-shadow: 0 0 8px rgba(16,185,129,0.8); }
 
         .timer-container {
             width: 100%; height: 10px; background: rgba(255,255,255,0.1); position: absolute; top: 0; left: 0; z-index: 1000;
@@ -477,7 +496,10 @@
                 <span class="team-name" id="myName" data-i18n="con_team_placeholder">TEAM</span>
                 <span class="team-school" id="mySchool" data-i18n="con_school_placeholder">Trường</span>
             </div>
-            <div class="score-display" id="myScore">0</div>
+            <div style="display:flex; align-items:center; gap:12px;">
+                <span class="con-live-chip"><span id="conLiveDot" class="con-live-dot"></span><span id="conLiveText">Kết nối</span></span>
+                <div class="score-display" id="myScore">0</div>
+            </div>
         </div>
         
         <div class="timer-container" id="timerContainer" style="display: none;">
@@ -711,7 +733,17 @@
 
         socket.on('connect', () => {
             isRoomJoined = false;
+            const d = document.getElementById('conLiveDot');
+            const t = document.getElementById('conLiveText');
+            if (d) d.className = 'con-live-dot on';
+            if (t) t.textContent = 'Live';
             tryJoinRoom(1);
+        });
+        socket.on('disconnect', () => {
+            const d = document.getElementById('conLiveDot');
+            const t = document.getElementById('conLiveText');
+            if (d) d.className = 'con-live-dot';
+            if (t) t.textContent = 'Mất mạng...';
         });
 
         if (socket.connected) {

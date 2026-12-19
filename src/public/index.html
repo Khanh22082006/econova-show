@@ -9,25 +9,26 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,600&family=Montserrat:wght@600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/econova-ui.css">
     
     <script src="/socket.io/socket.io.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <style>
         :root {
-            --primary: #00d2d3;
-            --primary-gradient: linear-gradient(135deg, #00d2d3, #0984e3);
-            --gold-gradient: linear-gradient(135deg, #ffd700, #ff9f43);
-            --admin-gradient: linear-gradient(135deg, #ff4757, #ff6b81);
-            --bg-dark: #0a0a1a;
-            --card-bg: rgba(255, 255, 255, 0.06);
-            --card-border: rgba(255, 255, 255, 0.12);
+            --primary: #06b6d4;
+            --primary-gradient: linear-gradient(135deg, #6366f1 0%, #06b6d4 100%);
+            --gold-gradient: linear-gradient(135deg, #f59e0b 0%, #f97316 100%);
+            --admin-gradient: linear-gradient(135deg, #e11d48 0%, #fb7185 100%);
+            --bg-dark: #07090f;
+            --card-bg: rgba(15, 22, 38, 0.78);
+            --card-border: rgba(148, 163, 184, 0.15);
         }
 
         * {
             box-sizing: border-box;
             margin: 0;
             padding: 0;
-            font-family: 'Be Vietnam Pro', 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            font-family: 'Be Vietnam Pro', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         }
 
         body {
@@ -35,81 +36,86 @@
             display: flex;
             flex-direction: column;
             align-items: center;
-            justify-content: center;
-            background: radial-gradient(circle at top, #1a1a3a, #0a0a1a 80%);
-            color: #ffffff;
-            padding: 15px 15px;
+            justify-content: flex-start;
+            background-color: #07090f;
+            background-image:
+                radial-gradient(ellipse 65% 50% at 10% -5%, rgba(99, 102, 241, 0.18) 0%, transparent 65%),
+                radial-gradient(ellipse 55% 45% at 92% 5%, rgba(6, 182, 212, 0.15) 0%, transparent 60%),
+                radial-gradient(ellipse 50% 45% at 50% 105%, rgba(20, 184, 166, 0.10) 0%, transparent 65%);
+            background-attachment: fixed;
+            color: #f1f5f9;
+            padding: 14px 16px 24px;
             user-select: none;
             overflow-x: hidden;
         }
 
         .portal-header {
             text-align: center;
-            margin-bottom: 12px;
+            margin-bottom: 10px;
         }
 
         .portal-title {
             font-family: 'Montserrat', 'Be Vietnam Pro', sans-serif !important;
-            font-size: clamp(24px, 3.8vw, 36px);
+            font-size: clamp(22px, 3vw, 30px);
             font-weight: 900;
-            background: linear-gradient(135deg, #ffffff, #00d2d3, #ffd700);
+            background: linear-gradient(135deg, #e0e7ff 0%, #67e8f9 55%, #5eead4 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
-            text-shadow: 0 0 30px rgba(0, 210, 211, 0.3);
-            margin-bottom: 4px;
-            letter-spacing: 0.8px;
+            margin-bottom: 3px;
+            letter-spacing: 0.6px;
         }
 
         .portal-subtitle {
-            font-size: 13.5px;
-            color: #a4b0be;
+            font-size: 12.5px;
+            color: #94a3b8;
             font-weight: 500;
-            letter-spacing: 0.3px;
         }
 
-        /* TAB NAVIGATION */
+        /* TAB NAVIGATION (2 CRISP PILLS) */
         .tab-switcher {
-            display: flex;
-            background: rgba(0, 0, 0, 0.4);
+            display: inline-flex;
+            background: rgba(8, 12, 22, 0.85);
             border: 1px solid var(--card-border);
-            border-radius: 30px;
-            padding: 3px;
-            margin-bottom: 14px;
-            gap: 6px;
+            border-radius: 999px;
+            padding: 4px;
+            margin-bottom: 12px;
+            gap: 4px;
+            box-shadow: inset 0 2px 6px rgba(0,0,0,0.4);
         }
 
         .tab-btn {
             background: transparent;
             border: none;
-            color: #a4b0be;
-            font-size: 13.5px;
+            color: #94a3b8;
+            font-size: 13px;
             font-weight: 700;
-            padding: 8px 20px;
-            border-radius: 25px;
+            padding: 7px 20px;
+            border-radius: 999px;
             cursor: pointer;
-            transition: all 0.25s ease;
+            transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
         }
 
+        .tab-btn:hover { color: #fff; }
         .tab-btn.active {
             background: var(--primary-gradient);
-            color: #05020c;
-            box-shadow: 0 0 15px rgba(0, 210, 211, 0.4);
+            color: #ffffff;
+            box-shadow: 0 4px 16px rgba(99, 102, 241, 0.4), inset 0 1px 0 rgba(255,255,255,0.28);
         }
 
         /* MAIN CONTAINER */
         .portal-panel {
             width: 100%;
-            max-width: 1160px;
+            max-width: 980px;
             background: var(--card-bg);
             border: 1px solid var(--card-border);
-            backdrop-filter: blur(15px);
-            border-radius: 20px;
-            padding: 20px 24px;
-            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border-radius: 16px;
+            padding: 18px 22px;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.09), 0 20px 50px rgba(2, 6, 23, 0.6);
             display: flex;
             flex-direction: column;
             align-items: center;
-            transition: max-width 0.25s ease;
         }
 
         /* TAB CONTENT 1: JOIN ROOM */
@@ -118,16 +124,16 @@
             flex-direction: column;
             align-items: center;
             width: 100%;
-            max-width: 440px;
+            max-width: 360px;
             margin-bottom: 14px;
         }
 
         .pin-input {
             width: 100%;
-            padding: 14px 20px;
-            background: rgba(0, 0, 0, 0.4);
-            border: 2px solid #576574;
-            border-radius: 14px;
+            padding: 11px 16px;
+            background: rgba(8, 12, 22, 0.85);
+            border: 1.5px solid rgba(99, 102, 241, 0.38);
+            border-radius: 12px;
             color: #ffd700;
             font-family: 'Montserrat', 'Be Vietnam Pro', monospace;
             font-size: 26px;
@@ -507,6 +513,73 @@
             gap: 10px;
             flex-wrap: wrap;
         }
+        /* Compact Overrides for Anti-Bloat Portal */
+        .role-card {
+            background: rgba(11, 17, 30, 0.72) !important;
+            border: 1px solid rgba(148, 163, 184, 0.16) !important;
+            border-radius: 13px !important;
+            padding: 13px 10px !important;
+            box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
+        }
+        .role-card:hover {
+            border-color: rgba(6, 182, 212, 0.65) !important;
+            background: rgba(99, 102, 241, 0.14) !important;
+            transform: translateY(-3px) !important;
+        }
+        .role-icon { font-size: 24px !important; margin-bottom: 6px !important; }
+        .role-title { font-size: 13.5px !important; margin-bottom: 3px !important; }
+        .role-desc { font-size: 11px !important; color: #94a3b8 !important; line-height: 1.35 !important; }
+        .obs-notice-banner {
+            padding: 8px 12px !important;
+            margin-top: 12px !important;
+            font-size: 11.5px !important;
+            border-radius: 10px !important;
+            background: rgba(6, 182, 212, 0.08) !important;
+            border: 1px solid rgba(6, 182, 212, 0.24) !important;
+        }
+        .create-core-grid {
+            width: 100%;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px 14px;
+            margin-bottom: 10px;
+        }
+        .create-adv-acc {
+            width: 100%;
+            background: rgba(8, 12, 22, 0.65);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            border-radius: 12px;
+            padding: 10px 14px;
+            margin-bottom: 12px;
+        }
+        .create-adv-acc > summary {
+            cursor: pointer;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: #67e8f9;
+            list-style: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            user-select: none;
+        }
+        .create-adv-acc > summary::-webkit-details-marker { display: none; }
+        .create-adv-acc[open] > summary {
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+        }
+        .btn-create-room {
+            background: var(--primary-gradient) !important;
+            color: #fff !important;
+            border-radius: 999px !important;
+            padding: 12px 28px !important;
+            font-size: 14px !important;
+            box-shadow: 0 8px 24px rgba(99, 102, 241, 0.35), inset 0 1px 0 rgba(255,255,255,0.25) !important;
+        }
+        @media (max-width: 720px) {
+            .create-core-grid { grid-template-columns: 1fr; }
+        }
 
     </style>
 </head>
@@ -544,205 +617,168 @@
                 <div class="role-card" onclick="joinAsRole('contestant')">
                     <div class="role-icon">📱</div>
                     <div class="role-title">Thí Sinh</div>
-                    <div class="role-desc">Dành cho các đội thi trả lời câu hỏi và bấm chuông giành quyền.</div>
+                    <div class="role-desc">Xem câu hỏi &amp; bấm chuông</div>
                 </div>
 
                 <div class="role-card" onclick="joinAsRole('screen')">
                     <div class="role-icon">📺</div>
-                    <div class="role-title">Màn Hình Lớn</div>
-                    <div class="role-desc">Hiển thị câu hỏi, gói điểm, đồng hồ và hiệu ứng cho khán giả.</div>
+                    <div class="role-title">Màn Hình LED</div>
+                    <div class="role-desc">Đồ hoạ sân khấu khán giả</div>
                 </div>
 
                 <div class="role-card" onclick="joinAsRole('overlay')">
                     <div class="role-icon">🎥</div>
-                    <div class="role-title">Overlay</div>
-                    <div class="role-desc">Đồ họa trong suốt tích hợp luồng phát sóng trực tiếp vMix / OBS.</div>
+                    <div class="role-title">OBS Overlay</div>
+                    <div class="role-desc">Nền trong suốt livestream</div>
                 </div>
 
                 <div class="role-card" onclick="joinAsRole('scoreboard')">
                     <div class="role-icon">🏆</div>
                     <div class="role-title">Bảng Điểm</div>
-                    <div class="role-desc">Bảng tổng kết điểm số các đội thi đấu theo thời gian thực.</div>
+                    <div class="role-desc">Màn hình điểm từng đội</div>
                 </div>
 
                 <div class="role-card" onclick="joinAsRole('mc')">
                     <div class="role-icon">🎙️</div>
                     <div class="role-title">Màn MC</div>
-                    <div class="role-desc">Kịch bản, câu hỏi đang mở, đáp án và gợi ý dẫn chương trình.</div>
+                    <div class="role-desc">Câu hỏi, đáp án &amp; gợi ý</div>
                 </div>
             </div>
 
             <!-- COMPACT ADMIN RE-ENTRY BUTTON -->
-            <div style="width: 100%; display: flex; justify-content: center; margin-top: 14px;">
+            <div style="width: 100%; display: flex; justify-content: center; margin-top: 12px;">
                 <button type="button" class="btn-admin-rejoin" onclick="joinAsRole('admin')" title="Đăng nhập lại trang Quản Trị Viên (Host)">
                     <span style="font-size: 14px;">⚙️</span>
-                    <span>Quản Trị Viên (Host)</span>
+                    <span>Vào Quản Trị Viên (Host)</span>
                 </button>
             </div>
 
-            <!-- OBS TRANSPARENCY NOTICE -->
+            <!-- COMPACT OBS TIP -->
             <div class="obs-notice-banner">
-                <span class="n-icon">💡</span>
-                <div>
-                    <b>LƯU Ý KHI SỬ DỤNG MÀN HÌNH OVERLAY:</b> Trình duyệt web thông thường luôn hiển thị nền mặc định (trắng/đen) thay vì trong suốt. Màn hình <b>OBS Livestream (Overlay)</b> được thiết kế chuyên dụng với nền trong suốt (Alpha Channel) để nhúng làm <b>Browser Source</b> trong phần mềm phát sóng <b>OBS Studio, vMix, Prism Live</b> hoặc phần mềm livestream tương đương.
-                </div>
+                <span>💡 <b>OBS Overlay</b> dùng nền trong suốt (Alpha) — thêm làm <b>Browser Source</b> (1920×1080) trong OBS / vMix.</span>
             </div>
 
-            <div class="error-toast" id="joinError" style="margin-top: 15px;"></div>
+            <div class="error-toast" id="joinError" style="margin-top: 10px;"></div>
         </div>
 
-        <!-- PANEL 2: CREATE ROOM -->
+        <!-- PANEL 2: CREATE ROOM (COMPACT CORE + COLLAPSIBLE ADVANCED) -->
         <div id="panel-create" style="width: 100%; display: none; flex-direction: column; align-items: center;">
-            <div class="create-room-grid">
-                
-                <!-- CỘT 1: THÔNG TIN PHÒNG & BẢO MẬT -->
-                <div class="create-col">
-                    <div class="col-header">
-                        <span>🛡️ CỘT 1: THÔNG TIN PHÒNG & BẢO MẬT</span>
-                    </div>
-
-                    <!-- Tên cuộc thi -->
-                    <div class="form-row">
-                        <label class="form-label">TÊN CUỘC THI / PHÒNG ĐẤU</label>
-                        <input type="text" id="createNameInput" class="form-input" placeholder="VD: ECONOVA 2026: ASCEND" value="ECONOVA 2026: ASCEND">
-                    </div>
-
-                    <!-- Mã PIN + Theme -->
-                    <div style="display: grid; grid-template-columns: 1.1fr 1.2fr; gap: 8px;">
-                        <div class="form-row">
-                            <label class="form-label">MÃ PIN (000000 - 999999)</label>
-                            <div style="display: flex; gap: 4px;">
-                                <input type="tel" id="createPinInput" class="form-input" placeholder="PIN 6 số..." maxlength="6" inputmode="numeric" oninput="this.value=this.value.replace(/\D/g,'')">
-                                <button type="button" onclick="generateRandomPin()" style="padding: 0 10px; border-radius: 8px; background: rgba(0,210,211,0.2); border: 1px solid #00d2d3; color: #00d2d3; cursor: pointer; font-weight: bold; font-size: 12px; white-space: nowrap;" title="Tạo mã PIN & MK MC ngẫu nhiên">🎲 Random</button>
-                            </div>
-                        </div>
-                        <div class="form-row">
-                            <label class="form-label">GIAO DIỆN THEME</label>
-                            <select id="createThemeInput" class="form-input" style="background:#0a0a1a;">
-                                <option value="v3">✨ Theme Diagonal V3 (Mũi tên xanh)</option>
-                                <option value="v2">🚀 Theme Ascend (Khung điểm ngang)</option>
-                                <option value="v1">🏛️ Theme Cổ Điển (Classic 3 cột)</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <!-- Mật khẩu Admin + MC -->
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-                        <div class="form-row">
-                            <label class="form-label">MẬT KHẨU ADMIN</label>
-                            <div class="password-wrapper">
-                                <input type="password" id="createPassInput" class="form-input" placeholder="Mật khẩu Admin..." value="admin123">
-                                <button type="button" class="btn-toggle-eye" onclick="togglePasswordVisibility('createPassInput', this)" title="Hiện/Ẩn">
-                                    <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                                </button>
-                            </div>
-                        </div>
-                        <div class="form-row">
-                            <label class="form-label">MẬT KHẨU MC (RANDOM)</label>
-                            <div class="password-wrapper">
-                                <input type="text" id="createMcPassInput" class="form-input" placeholder="Mật khẩu MC..." value="mc123">
-                                <button type="button" class="btn-toggle-eye" onclick="togglePasswordVisibility('createMcPassInput', this)" title="Hiện/Ẩn">
-                                    <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Ngôn ngữ + Anti-Cheat -->
-                    <div style="display: grid; grid-template-columns: 1fr 1.3fr; gap: 8px;">
-                        <div class="form-row">
-                            <label class="form-label">NGÔN NGỮ</label>
-                            <select id="createLangInput" class="form-input" style="background:#0a0a1a;">
-                                <option value="vi">🇻🇳 Tiếng Việt</option>
-                                <option value="en">🇬🇧 English</option>
-                            </select>
-                        </div>
-                        <div class="form-row">
-                            <label class="form-label">CHỐNG GIAN LẬN (ANTI-CHEAT)</label>
-                            <select id="createAntiCheatInput" class="form-input" style="background:#0a0a1a;">
-                                <option value="1">🛡️ BẬT Bảo Vệ Toàn Diện</option>
-                                <option value="0">⚡ TẮT (Chế độ test tự do)</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <!-- Slider thời gian tự hủy phòng -->
-                    <div class="form-row" style="margin-bottom: 0;">
-                        <label class="form-label" style="display: flex; justify-content: space-between; align-items: center;">
-                            <span>⏱️ TỰ HỦY PHÒNG KHI KHÔNG CÓ AI</span>
-                            <span id="idleSliderBadge" style="color: #ffd700; font-weight: 800; font-size: 12px;">180 phút (3 giờ)</span>
-                        </label>
-                        <input type="range" id="createIdleSlider" min="5" max="1440" step="5" value="180" class="form-range" style="width: 100%; accent-color: #00d2d3; cursor: pointer; margin-top: 4px;" oninput="updateIdleSliderLabel(this.value)">
+            <div class="create-core-grid">
+                <div class="form-row">
+                    <label class="form-label">TÊN CUỘC THI / PHÒNG ĐẤU</label>
+                    <input type="text" id="createNameInput" class="form-input" placeholder="VD: ECONOVA 2026: ASCEND" value="ECONOVA 2026: ASCEND">
+                </div>
+                <div class="form-row">
+                    <label class="form-label">MÃ PIN 6 SỐ &amp; GIAO DIỆN THEME</label>
+                    <div style="display: grid; grid-template-columns: 1fr auto 1.15fr; gap: 6px;">
+                        <input type="tel" id="createPinInput" class="form-input" placeholder="Tự động..." maxlength="6" inputmode="numeric" oninput="this.value=this.value.replace(/\D/g,'')">
+                        <button type="button" onclick="generateRandomPin()" style="padding: 0 10px; border-radius: 8px; background: rgba(6,182,212,0.16); border: 1px solid rgba(6,182,212,0.5); color: #67e8f9; cursor: pointer; font-weight: 700; font-size: 12px; white-space: nowrap;" title="Tạo mã PIN & MK ngẫu nhiên">🎲</button>
+                        <select id="createThemeInput" class="form-input" style="background:#0b1220;">
+                            <option value="v3">✨ V3 Bay Lượn</option>
+                            <option value="ascend_2026">🚀 Ascend 2026</option>
+                            <option value="default">🏛️ Cổ Điển (3 cột)</option>
+                        </select>
                     </div>
                 </div>
-
-                <!-- CỘT 2: LUẬT CHƠI, THÍ SINH & ĐỀ THI -->
-                <div class="create-col">
-                    <div class="col-header">
-                        <span>🎯 CỘT 2: LUẬT CHƠI, THÍ SINH & ĐỀ THI</span>
-                    </div>
-
-                    <!-- Số đội + Chế độ chọn câu -->
-                    <div style="display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px;">
-                        <div class="form-row">
-                            <label class="form-label">SỐ LƯỢNG ĐỘI</label>
-                            <select id="createTeamCountInput" class="form-input" style="background:#0a0a1a;" onchange="renderCreateTeamsInputs()">
-                                <option value="2">2 Đội thi</option>
-                                <option value="3">3 Đội thi</option>
-                                <option value="4" selected>4 Đội thi (Olympia)</option>
-                                <option value="5">5 Đội thi</option>
-                                <option value="6">6 Đội thi</option>
-                            </select>
+                <div class="form-row">
+                    <label class="form-label">MẬT KHẨU ADMIN &amp; MC</label>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+                        <div class="password-wrapper">
+                            <input type="password" id="createPassInput" class="form-input" placeholder="MK Admin" value="admin123">
+                            <button type="button" class="btn-toggle-eye" onclick="togglePasswordVisibility('createPassInput', this)" title="Hiện/Ẩn">
+                                <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                            </button>
                         </div>
-                        <div class="form-row">
-                            <label class="form-label">CHẾ ĐỘ CHỌN CÂU HỎI</label>
-                            <select id="createSelectionModeInput" class="form-input" style="background:#0a0a1a;">
-                                <option value="1">🎯 Mode 1: Chọn từng câu đơn lẻ</option>
-                                <option value="2" selected>🧩 Mode 2: Gói tự chọn từ lưới</option>
-                                <option value="3">🎲 Mode 3: Gói random theo điểm</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <!-- Số câu/đội + Trễ chuông (MS) + Quy tắc lượt -->
-                    <div style="display: grid; grid-template-columns: 70px 130px 1fr; gap: 8px;">
-                        <div class="form-row">
-                            <label class="form-label" style="white-space: nowrap;">SỐ CÂU</label>
-                            <input type="number" id="createQuestionsPerTeamInput" class="form-input" value="3" min="1" max="10">
-                        </div>
-                        <div class="form-row">
-                            <label class="form-label" style="white-space: nowrap;">TRỄ CHUÔNG (MS)</label>
-                            <input type="number" id="createBuzzerDelayInput" class="form-input" value="500" min="0" max="3000" step="50" placeholder="ms">
-                        </div>
-                        <div class="form-row">
-                            <label class="form-label" style="white-space: nowrap;">QUY TẮC LƯỢT CHƠI</label>
-                            <select id="createTurnOrderRuleInput" class="form-input" style="background:#0a0a1a;">
-                                <option value="mode_asc">📊 Điểm thấp nhất trước</option>
-                                <option value="mode_desc">📈 Điểm cao nhất trước</option>
-                                <option value="mode_order">🔢 Theo số thứ tự Đội (1 ➔ 2 ➔ ...)</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <!-- Nạp sẵn file đề thi -->
-                    <div class="form-row">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                            <label class="form-label" style="margin-bottom: 0;">NẠP ĐỀ THI (.XLSX / .JSON) - TÙY CHỌN</label>
-                            <button type="button" onclick="downloadExcelTemplate()" style="background: rgba(46, 204, 113, 0.15); border: 1px solid #2ecc71; color: #2ecc71; font-size: 11px; font-weight: bold; border-radius: 6px; padding: 2px 8px; cursor: pointer;" title="Tải file mẫu Excel chuẩn để điền câu hỏi">📥 Tải File Mẫu Excel</button>
-                        </div>
-                        <input type="file" id="createQuestionFileInput" accept=".xlsx, .xls, .json" class="form-input" style="padding: 5px 10px;" onchange="handleQuestionFileUpload(event)">
-                        <div class="input-hint" id="createQuestionFileHint" style="font-size: 11px; margin-top: 2px; color: #a4b0be;">💡 Hỗ trợ nạp trực tiếp file Excel (.xlsx) theo mẫu chuẩn hoặc file .json.</div>
-                    </div>
-
-                    <!-- Danh sách thí sinh -->
-                    <div class="form-row" style="margin-bottom: 0;">
-                        <div id="createTeamsContainer" style="display: flex; flex-direction: column; gap: 5px; width: 100%;">
-                            <!-- Render động qua renderCreateTeamsInputs() -->
+                        <div class="password-wrapper">
+                            <input type="text" id="createMcPassInput" class="form-input" placeholder="MK MC" value="mc123">
+                            <button type="button" class="btn-toggle-eye" onclick="togglePasswordVisibility('createMcPassInput', this)" title="Hiện/Ẩn">
+                                <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                            </button>
                         </div>
                     </div>
                 </div>
-
+                <div class="form-row">
+                    <label class="form-label">SỐ ĐỘI &amp; CHẾ ĐỘ CHỌN CÂU</label>
+                    <div style="display: grid; grid-template-columns: 0.9fr 1.3fr; gap: 6px;">
+                        <select id="createTeamCountInput" class="form-input" style="background:#0b1220;" onchange="renderCreateTeamsInputs()">
+                            <option value="2">2 Đội</option>
+                            <option value="3">3 Đội</option>
+                            <option value="4" selected>4 Đội (Chuẩn)</option>
+                            <option value="5">5 Đội</option>
+                            <option value="6">6 Đội</option>
+                        </select>
+                        <select id="createSelectionModeInput" class="form-input" style="background:#0b1220;">
+                            <option value="1">Mode 1: Chọn từng câu</option>
+                            <option value="2" selected>Mode 2: Gói tự chọn</option>
+                            <option value="3">Mode 3: Gói ngẫu nhiên</option>
+                        </select>
+                    </div>
+                </div>
             </div>
+
+            <!-- ADVANCED SETTINGS COLLAPSIBLE ACCORDION -->
+            <details class="create-adv-acc">
+                <summary>⚙️ Tùy chỉnh nâng cao (Tên đội, Luật chơi, Anti-Cheat, Nạp Excel) <span>▾ Mở rộng</span></summary>
+                <div class="create-room-grid" style="margin-bottom:0;">
+                    <div class="create-col" style="padding:10px;">
+                        <div style="display: grid; grid-template-columns: 1fr 1.2fr; gap: 8px;">
+                            <div class="form-row">
+                                <label class="form-label">NGÔN NGỮ</label>
+                                <select id="createLangInput" class="form-input" style="background:#0b1220;">
+                                    <option value="vi">🇻🇳 Tiếng Việt</option>
+                                    <option value="en">🇬🇧 English</option>
+                                </select>
+                            </div>
+                            <div class="form-row">
+                                <label class="form-label">CHỐNG GIAN LẬN</label>
+                                <select id="createAntiCheatInput" class="form-input" style="background:#0b1220;">
+                                    <option value="1">🛡️ BẬT</option>
+                                    <option value="0">⚡ TẮT (Test)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div style="display: grid; grid-template-columns: 75px 110px 1fr; gap: 6px;">
+                            <div class="form-row">
+                                <label class="form-label">SỐ CÂU</label>
+                                <input type="number" id="createQuestionsPerTeamInput" class="form-input" value="3" min="1" max="10">
+                            </div>
+                            <div class="form-row">
+                                <label class="form-label">TRỄ CHUÔNG</label>
+                                <input type="number" id="createBuzzerDelayInput" class="form-input" value="500" min="0" max="3000" step="50">
+                            </div>
+                            <div class="form-row">
+                                <label class="form-label">THỨ TỰ LƯỢT</label>
+                                <select id="createTurnOrderRuleInput" class="form-input" style="background:#0b1220;">
+                                    <option value="mode_asc">Thấp → Cao</option>
+                                    <option value="mode_desc">Cao → Thấp</option>
+                                    <option value="mode_order">Theo đội 1→4</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-row" style="margin-bottom:0;">
+                            <label class="form-label" style="display:flex; justify-content:space-between;">
+                                <span>⏱️ TỰ HỦY PHÒNG TRỐNG</span>
+                                <span id="idleSliderBadge" style="color:#fcd34d;">180 phút (3 giờ)</span>
+                            </label>
+                            <input type="range" id="createIdleSlider" min="5" max="1440" step="5" value="180" style="width:100%; accent-color:#06b6d4;" oninput="updateIdleSliderLabel(this.value)">
+                        </div>
+                    </div>
+
+                    <div class="create-col" style="padding:10px;">
+                        <div class="form-row">
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                                <label class="form-label" style="margin:0;">NẠP ĐỀ EXCEL (.XLSX / .JSON)</label>
+                                <button type="button" onclick="downloadExcelTemplate()" style="background:rgba(16,185,129,0.16); border:1px solid rgba(16,185,129,0.5); color:#5eead4; font-size:11px; font-weight:700; border-radius:6px; padding:2px 8px; cursor:pointer;">📥 File mẫu</button>
+                            </div>
+                            <input type="file" id="createQuestionFileInput" accept=".xlsx, .xls, .json" class="form-input" style="padding:5px 8px;" onchange="handleQuestionFileUpload(event)">
+                            <div id="createQuestionFileHint" style="font-size:11px; color:#94a3b8;">Tùy chọn — có thể nạp sau trong Admin.</div>
+                        </div>
+                        <div class="form-row" style="margin-bottom:0;">
+                            <div id="createTeamsContainer" style="display:flex; flex-direction:column; gap:5px; width:100%;"></div>
+                        </div>
+                    </div>
+                </div>
+            </details>
 
             <button class="btn-create-room" onclick="handleCreateRoom()">🚀 KHỞI TẠO PHÒNG ĐẤU</button>
             <div class="error-toast" id="createError"></div>
