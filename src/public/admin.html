@@ -529,6 +529,8 @@
             <div style="display:grid; grid-template-columns: auto 1fr; gap: 9px 14px; font-size:13px; align-items:center;">
                 <span class="kbd-key">1</span><span>Đếm ngược <b>15 giây</b> (Vòng 2)</span>
                 <span class="kbd-key">2</span><span>Đếm ngược <b>10 giây</b> (Vòng 2)</span>
+                <span class="kbd-key">3</span><span>Đếm ngược <b>20 giây</b> (Vòng 2)</span>
+                <span class="kbd-key">4</span><span>Đếm ngược <b>30 giây</b> (Vòng 2)</span>
                 <span class="kbd-key">Y</span><span>Chấm <b>ĐÚNG</b> (Đội bấm chuông hoặc Đội chính)</span>
                 <span class="kbd-key">N</span><span>Chấm <b>SAI</b> (Mở chuông 5s hoặc trừ đội chuông)</span>
                 <span class="kbd-key">H</span><span>Bật / Tắt <b>Ngôi sao Hy vọng</b></span>
@@ -922,12 +924,14 @@
                         </div>
                     </div>
 
-                    <div style="margin-top: 15px; border-top: 1px solid #576574; padding-top: 15px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                    <div style="margin-top: 15px; border-top: 1px solid #576574; padding-top: 15px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
                         <strong style="color:#0abde3; white-space: nowrap;" data-i18n="adm_timer">⏱ Đếm ngược:</strong>
-                        <div style="display: flex; gap: 10px; align-items: center;">
+                        <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
                             <div id="adminQuestionTimerOverlay" style="font-size: 18px; font-weight: bold; color: #ff4757; display: none; background: rgba(0,0,0,0.5); padding: 5px 15px; border-radius: 8px;">00:00</div>
-                            <button class="btn-blue" onclick="startCountdown(15)" data-i18n="adm_cd_15">15S</button>
-                            <button class="btn-orange" onclick="startCountdown(10)" data-i18n="adm_cd_10">10S</button>
+                            <button class="btn-blue" onclick="startCountdown(15)" data-i18n="adm_cd_15" title="Đếm ngược 15 giây (Phím 1)">⏱ 15S</button>
+                            <button class="btn-orange" onclick="startCountdown(10)" data-i18n="adm_cd_10" title="Đếm ngược 10 giây (Phím 2)">⏱ 10S</button>
+                            <button class="btn-purple" onclick="startCountdown(20)" data-i18n="adm_cd_20" title="Đếm ngược 20 giây (Phím 3)">⏱ 20S</button>
+                            <button class="btn-green" onclick="startCountdown(30)" data-i18n="adm_cd_30" title="Đếm ngược 30 giây (Phím 4)">⏱ 30S</button>
                         </div>
                     </div>
                     <button id="btnCloseQuestionBtn" class="btn-secondary" style="margin-top: 10px; width: 100%; border: 1px solid #576574; background: #2f3542;" onclick="closeQuestion()" data-i18n="adm_back">🔙 ĐÓNG CÂU HỎI & TRỞ VỀ BẢNG CHỌN</button>
@@ -3426,6 +3430,14 @@
                     e.preventDefault();
                     startCountdown(10);
                     showAdminToast('⏱ Đếm ngược 10 giây (Phím 2)', 'info', 1800);
+                } else if (k === '3') {
+                    e.preventDefault();
+                    startCountdown(20);
+                    showAdminToast('⏱ Đếm ngược 20 giây (Phím 3)', 'info', 1800);
+                } else if (k === '4') {
+                    e.preventDefault();
+                    startCountdown(30);
+                    showAdminToast('⏱ Đếm ngược 30 giây (Phím 4)', 'info', 1800);
                 } else if (k === 'h') {
                     e.preventDefault();
                     toggleHopeStar();

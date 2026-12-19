@@ -3243,14 +3243,23 @@ if (newCount < 2 || newCount > 6) return;
         return ips;
     }
 
-    // --- ADMIN: Bắt đầu đếm ngược ---
-    socket.on('startCountdown', (seconds) => {
-        if (socket.currentRoomPin) {
-            io.to(socket.currentRoomPin).emit('startCountdown', seconds);
+    // --- ADMIN / MC: Bắt đầu đếm ngược (15s, 10s, 20s, 30s) ---
+    socket.on('startCountdown', (payload) => {
+        const rawSeconds = (typeof payload === 'object' && payload !== null) ? payload.seconds : payload;
+        const seconds = parseInt(rawSeconds, 10) || 15;
+        const targetPin = socket.currentRoomPin || (typeof payload === 'object' && payload !== null ? payload.pin : null);
+        if (targetPin) {
+            io.to(targetPin).emit('startCountdown', seconds);
         } else {
             io.emit('startCountdown', seconds);
         }
-        playSoundInRoom(socket, seconds === 10 ? 'countdown_10s' : 'countdown_15s');
+        const countdownSoundMap = {
+            10: 'countdown_10s',
+            15: 'countdown_15s',
+            20: 'countdown_20s',
+            30: 'countdown_30s'
+        };
+        playSoundInRoom(socket, countdownSoundMap[seconds] || 'countdown_15s', targetPin || null);
     });
 
 // Duplicate claimTeam removed

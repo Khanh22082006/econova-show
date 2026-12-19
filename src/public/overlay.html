@@ -468,11 +468,13 @@
     <audio id="snd_question_open_mode1" src="/sounds/question_open.mp3" preload="auto"></audio>
     <audio id="snd_buzzer_5s" src="/sounds/buzzer_5s.mp3" preload="auto"></audio>
     <audio id="snd_buzzed" src="/sounds/buzzed.mp3" preload="auto"></audio>
-    <audio id="snd_correct" src="/sounds/correct.mp3" preload="auto"></audio>
-    <audio id="snd_wrong" src="/sounds/wrong.mp3" preload="auto"></audio>
+    <audio id="snd_correct" src="/sounds/correct.mp3?v=s2" preload="auto"></audio>
+    <audio id="snd_wrong" src="/sounds/wrong.mp3?v=s2" preload="auto"></audio>
     <audio id="snd_hope_star" src="/sounds/hope_star.mp3" preload="auto"></audio>
-    <audio id="snd_countdown_10s" src="/sounds/countdown_10s.mp3" preload="auto"></audio>
-    <audio id="snd_countdown_15s" src="/sounds/countdown_15s.mp3" preload="auto"></audio>
+    <audio id="snd_countdown_10s" src="/sounds/countdown_10s.mp3?v=s2" preload="auto"></audio>
+    <audio id="snd_countdown_15s" src="/sounds/countdown_15s.mp3?v=s2" preload="auto"></audio>
+    <audio id="snd_countdown_20s" src="/sounds/countdown_20s.mp3?v=s2" preload="auto"></audio>
+    <audio id="snd_countdown_30s" src="/sounds/countdown_30s.mp3?v=s2" preload="auto"></audio>
     <audio id="snd_finish_turn" src="/sounds/finish_turn.mp3" preload="auto"></audio>
     <audio id="snd_on_stage" src="/sounds/on_stage.mp3" preload="auto"></audio>
     <audio id="snd_choose_package" src="/sounds/choose_package.mp3" preload="auto"></audio>
@@ -523,11 +525,13 @@
             'question_open_mode1': '/sounds/question_open.mp3',
             'buzzer_5s': '/sounds/buzzer_5s.mp3',
             'buzzed': '/sounds/buzzed.mp3',
-            'correct': '/sounds/correct.mp3',
-            'wrong': '/sounds/wrong.mp3',
+            'correct': '/sounds/correct.mp3?v=s2',
+            'wrong': '/sounds/wrong.mp3?v=s2',
             'hope_star': '/sounds/hope_star.mp3',
-            'countdown_10s': '/sounds/countdown_10s.mp3',
-            'countdown_15s': '/sounds/countdown_15s.mp3',
+            'countdown_10s': '/sounds/countdown_10s.mp3?v=s2',
+            'countdown_15s': '/sounds/countdown_15s.mp3?v=s2',
+            'countdown_20s': '/sounds/countdown_20s.mp3?v=s2',
+            'countdown_30s': '/sounds/countdown_30s.mp3?v=s2',
             'finish_turn': '/sounds/finish_turn.mp3',
             'on_stage': '/sounds/on_stage.mp3',
             'choose_package': '/sounds/choose_package.mp3'
@@ -566,12 +570,35 @@
         document.addEventListener('keydown', initAudioContext, { capture: true });
         document.addEventListener('click', initAudioContext, { capture: true });
 
+        let activeCountdownSource = null;
+
+        function stopCountdownAudio() {
+            if (activeCountdownSource) {
+                try { activeCountdownSource.stop(0); } catch(e) {}
+                activeCountdownSource = null;
+            }
+            ['countdown_10s', 'countdown_15s', 'countdown_20s', 'countdown_30s'].forEach(id => {
+                const a = document.getElementById('snd_' + id);
+                if (a) {
+                    try { a.pause(); a.currentTime = 0; } catch(e) {}
+                }
+            });
+        }
+
         function playSound(soundId) {
+            const isCountdown = typeof soundId === 'string' && soundId.startsWith('countdown_');
+            if (isCountdown || soundId === 'correct' || soundId === 'wrong' || soundId === 'buzzed' || soundId === 'buzzer_5s' || soundId === 'finish_turn') {
+                stopCountdownAudio();
+            }
             if (audioCtx && audioBuffers[soundId]) {
                 try {
                     const source = audioCtx.createBufferSource();
                     source.buffer = audioBuffers[soundId];
                     source.connect(audioCtx.destination);
+                    if (isCountdown) {
+                        activeCountdownSource = source;
+                        source.onended = () => { if (activeCountdownSource === source) activeCountdownSource = null; };
+                    }
                     source.start(0);
                     return;
                 } catch(e) {}
@@ -820,6 +847,7 @@
             let elsAscend = { c: document.getElementById('timerContainerAscend'), b: document.getElementById('timerBarAscend') };
             let elsV3 = { c: document.getElementById('timerContainerV3'), b: document.getElementById('timerBarV3') };
             clearInterval(timerInterval);
+            stopCountdownAudio();
             if (elsDefault.c && currentTheme !== 'default') elsDefault.c.style.display = 'none';
             if (elsAscend.c && currentTheme !== 'ascend_2026') elsAscend.c.style.display = 'none';
             if (elsV3.c && currentTheme !== 'v3') elsV3.c.style.display = 'none';
