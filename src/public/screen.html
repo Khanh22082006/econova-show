@@ -1411,8 +1411,6 @@
             var questionChanged = (qId !== lastQuestionId);
             if (questionChanged) {
                 stopCountdown();
-            } else if (buzzed && !lastBuzzedTeam) {
-                pauseCountdown();
             }
             lastQuestionId = qId;
             lastBuzzedTeam = buzzed;

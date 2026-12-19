@@ -725,7 +725,6 @@ app.post('/api/room/buzz', async (req, res) => {
 
         if (!state.isBuzzerLocked && state.buzzedTeam === null && !state.pendingBuzzerTeam) {
             playSoundInRoom(null, 'buzzed', normalizedPin);
-            io.to(normalizedPin).emit('pauseCountdown');
             
             let delay = state.settings && state.settings.buzzerDelayMs !== undefined ? state.settings.buzzerDelayMs : 500;
             if (delay > 0) {
@@ -3996,9 +3995,6 @@ if (newCount < 2 || newCount > 6) return;
 
         if (!state.isBuzzerLocked && state.buzzedTeam === null && !state.pendingBuzzerTeam) {
             playSoundInRoom(socket, 'buzzed');
-            const buzzRoomPin = socket.currentRoomPin || (state && state.roomPIN) || null;
-            if (buzzRoomPin) io.to(buzzRoomPin).emit('pauseCountdown');
-            else io.emit('pauseCountdown');
             
             let delay = state.settings && state.settings.buzzerDelayMs !== undefined ? state.settings.buzzerDelayMs : 500;
             const roomPin = socket.currentRoomPin || (state && state.roomPIN) || null;

@@ -770,8 +770,8 @@
             lastQuestionSig = qSig;
         }
 
-        // Freeze (HOLD IN PLACE) when someone buzzes or question gets resolved — NEVER wipe to 0%!
-        if (timerRunning && (state.buzzedTeam != null || (state.currentQuestion && state.currentQuestion.resolved))) {
+        // Only pause when question is resolved/graded; during 5s buzzer window keep running to 100% even after someone buzzes!
+        if (timerRunning && state.currentQuestion && state.currentQuestion.resolved) {
             pauseCountdown();
         }
 
