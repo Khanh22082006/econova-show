@@ -52,7 +52,7 @@ function createWindow() {
         height: 720,
         show: false,
         autoHideMenuBar: true, // Ẩn thanh menu trên cùng
-        icon: path.join(__dirname, 'public/favicon.ico'), // Tuỳ chọn icon nếu có
+        icon: path.join(__dirname, 'public/assets/logo-owl.png'), // Logo Cú Econova chính thức
         webPreferences: {
             nodeIntegration: false,
             contextIsolation: true,

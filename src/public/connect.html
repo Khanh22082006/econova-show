@@ -2,7 +2,9 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <title>Bảo Mật Ứng Dụng</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="./assets/logo-owl.png">
+    <title>Kết nối &amp; Bảo mật - ECONOVA Show</title>
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="./econova-ui.css">
     <style>
@@ -17,10 +19,12 @@
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            height: 100vh;
+            min-height: 100vh;
             margin: 0;
             text-align: center;
             padding: 16px;
+            box-sizing: border-box;
+            overflow-y: auto;
         }
         .container {
             background: rgba(15, 22, 38, 0.82);
@@ -89,6 +93,10 @@
     </style>
 </head>
 <body>
+    <div class="eco-brand-lockup lg" style="margin-bottom: 16px;">
+        <img src="./assets/logo-owl.png" alt="Econova" class="eco-logo-owl">
+        <img src="./assets/logo-text.png" alt="ECONOVA" class="eco-logo-text">
+    </div>
     <div id="loading">
         ⏳ Đang tự động kết nối máy chủ...
     </div>

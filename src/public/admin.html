@@ -2,6 +2,8 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="/assets/logo-owl.png">
     <title data-i18n="adm_title">Command Center - Kỹ thuật viên</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -34,50 +36,42 @@
         body {
             margin: 0;
             padding: 0;
-            font-size: 13px;
-            line-height: 1.45;
+            font-size: 12.5px;
+            line-height: 1.4;
             min-height: 100vh;
             overflow-x: hidden;
+            overflow-y: auto;
         }
 
-        /* === SLEEK 52PX TOPBAR WITH 3 PILL TABS === */
+        /* === SLEEK COMPACT TOPBAR WITH 3 PILL TABS === */
         #adminStickyBar {
             position: sticky;
             top: 0;
             z-index: 950;
-            min-height: 52px;
-            background: rgba(9, 13, 24, 0.9);
+            min-height: 44px;
+            background: rgba(9, 13, 24, 0.92);
             backdrop-filter: blur(18px);
             -webkit-backdrop-filter: blur(18px);
             border-bottom: 1px solid var(--eco-border);
-            padding: 6px 16px;
+            padding: 4px 14px;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 10px;
+            gap: 8px;
             flex-wrap: wrap;
         }
         .sticky-left, .sticky-center, .sticky-right {
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 6px;
             flex-wrap: wrap;
         }
-        .brand-mark {
-            font-weight: 900;
-            font-size: 14px;
-            letter-spacing: 0.7px;
-            background: var(--eco-grad-text);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            white-space: nowrap;
-        }
-        .conn-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--eco-rose); flex-shrink: 0; }
+        .conn-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--eco-rose); flex-shrink: 0; }
         .conn-dot.online { background: var(--eco-emerald); box-shadow: 0 0 8px rgba(16, 185, 129, 0.75); }
         .sticky-btn {
             width: auto !important;
-            padding: 6px 11px !important;
-            font-size: 12px !important;
+            padding: 4px 10px !important;
+            font-size: 11.5px !important;
             border-radius: var(--eco-radius-pill) !important;
             font-weight: 700 !important;
             cursor: pointer;
@@ -94,11 +88,11 @@
             color: #c7d2fe;
         }
 
-        /* === COMPACT MAIN WORKSPACE === */
+        /* === COMPACT ADAPTIVE WORKSPACE === */
         .admin-workspace {
-            max-width: 1480px;
+            max-width: 1560px;
             margin: 0 auto;
-            padding: 12px 16px 24px;
+            padding: 8px 14px 16px;
         }
 
         /* Live Stage Graphics Monitor Strip */
@@ -106,11 +100,11 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 10px;
+            gap: 8px;
             flex-wrap: wrap;
-            padding: 8px 14px;
-            margin-bottom: 12px;
-            border-radius: 12px;
+            padding: 5px 11px;
+            margin-bottom: 8px;
+            border-radius: 11px;
             background: linear-gradient(90deg, rgba(99,102,241,0.12) 0%, rgba(15,22,38,0.85) 55%, rgba(6,182,212,0.10) 100%);
             border: 1px solid rgba(99,102,241,0.28);
             box-shadow: var(--eco-rim);
@@ -118,15 +112,15 @@
         .graphics-bar-group {
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 6px;
             flex-wrap: wrap;
         }
         .mini-score-pill {
             background: rgba(8, 12, 22, 0.7);
             border: 1px solid var(--eco-border);
             border-radius: var(--eco-radius-pill);
-            padding: 3px 10px;
-            font-size: 12px;
+            padding: 2px 9px;
+            font-size: 11.5px;
             font-weight: 600;
             color: #cbd5e1;
             font-variant-numeric: tabular-nums;
@@ -138,29 +132,30 @@
             color: #fff;
         }
 
-        /* === TAB LAYOUTS (COMPACT 2-COLUMN GRIDS) === */
+        /* === TAB LAYOUTS (ADAPTIVE DESKTOP GRIDS) === */
         #tab-main {
             display: grid;
-            grid-template-columns: minmax(360px, 0.92fr) minmax(430px, 1.18fr);
-            gap: 12px;
+            grid-template-columns: minmax(340px, 0.92fr) minmax(420px, 1.18fr);
+            gap: 9px;
             align-items: start;
         }
         .live-span-2 { grid-column: 1 / -1; }
 
         .r1-grid {
             display: grid;
-            grid-template-columns: minmax(380px, 1fr) minmax(380px, 1fr);
-            gap: 12px;
+            grid-template-columns: minmax(360px, 1fr) minmax(360px, 1fr);
+            gap: 9px;
             align-items: start;
         }
 
         #tab-settings {
             display: grid;
-            grid-template-columns: repeat(2, minmax(360px, 1fr));
-            gap: 12px;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 9px;
             align-items: start;
         }
-        .settings-span-2 { grid-column: 1 / -1; }
+        .settings-span-full { grid-column: 1 / -1; }
+        .settings-col-stack { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
 
         /* === GLASS PANELS & COMPACT CONTROLS === */
         .panel {
@@ -169,18 +164,19 @@
             -webkit-backdrop-filter: blur(14px);
             border: 1px solid var(--eco-border);
             border-radius: var(--eco-radius-card);
-            padding: 13px 15px;
+            padding: 10px 12px;
             margin-bottom: 0;
-            box-shadow: var(--eco-rim), 0 8px 24px rgba(2, 6, 23, 0.35);
+            box-shadow: var(--eco-rim), 0 6px 20px rgba(2, 6, 23, 0.35);
+            min-width: 0;
         }
         h2 {
             color: #f8fafc;
-            font-size: 13.5px;
+            font-size: 13px;
             font-weight: 800;
-            letter-spacing: 0.3px;
-            margin: 0 0 10px 0;
+            letter-spacing: 0.25px;
+            margin: 0 0 7px 0;
             border-bottom: 1px solid var(--eco-border);
-            padding-bottom: 8px;
+            padding-bottom: 6px;
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -188,42 +184,44 @@
         }
         h3 {
             color: #e2e8f0;
-            font-size: 13px;
-            font-weight: 700;
-            margin: 0 0 8px 0;
+            font-size: 12.5px;
+            font-weight: 800;
+            margin: 0 0 7px 0;
+            padding-bottom: 5px;
+            border-bottom: 1px solid var(--eco-border);
         }
-        label { font-size: 11.5px; color: var(--eco-text-dim); font-weight: 600; }
+        label { font-size: 11px; color: var(--eco-text-dim); font-weight: 600; display: inline-block; margin-bottom: 2px; }
 
-        .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; margin-bottom: 8px; }
+        .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-bottom: 6px; }
         .card {
             background: var(--eco-sub);
-            padding: 9px 10px;
-            border-radius: 10px;
+            padding: 7px 9px;
+            border-radius: 9px;
             text-align: center;
             border: 1px solid var(--eco-border);
             box-shadow: var(--eco-rim);
         }
         .score {
-            font-size: 26px;
+            font-size: 22px;
             font-weight: 900;
             background: linear-gradient(135deg, #fde68a, #f59e0b);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
-            margin: 4px 0;
+            margin: 2px 0;
             font-variant-numeric: tabular-nums;
         }
 
         input, select, textarea {
-            padding: 7px 10px;
+            padding: 5px 8px;
             border-radius: var(--eco-radius-sm);
             border: 1px solid var(--eco-border);
-            font-size: 12.5px;
+            font-size: 12px;
             font-family: inherit;
             width: 100%;
             box-sizing: border-box;
             background: var(--eco-input);
             color: var(--eco-text);
-            margin-bottom: 7px;
+            margin-bottom: 5px;
             transition: border-color 0.15s, box-shadow 0.15s;
         }
         input:focus, select:focus, textarea:focus {
@@ -232,13 +230,13 @@
             box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.18);
         }
         input[type="checkbox"], input[type="radio"] { width: auto; margin: 0; accent-color: var(--eco-cyan); }
-        input[type="range"] { padding: 0; border: none; background: transparent; accent-color: var(--eco-cyan); }
+        input[type="range"] { padding: 0; border: none; background: transparent; accent-color: var(--eco-cyan); height: 18px; }
 
         button {
-            padding: 7px 12px;
-            border-radius: 9px;
+            padding: 6px 10px;
+            border-radius: 8px;
             border: 1px solid transparent;
-            font-size: 12px;
+            font-size: 11.5px;
             font-family: inherit;
             cursor: pointer;
             font-weight: 700;
@@ -262,66 +260,66 @@
 
         .control-row {
             display: flex;
-            gap: 8px;
+            gap: 7px;
             align-items: end;
-            margin-bottom: 8px;
+            margin-bottom: 6px;
             background: var(--eco-sub);
-            padding: 9px 10px;
-            border-radius: 9px;
+            padding: 7px 8px;
+            border-radius: 8px;
             border: 1px solid var(--eco-border);
             flex-wrap: wrap;
         }
-        .control-row > div { flex: 1; min-width: 130px; }
+        .control-row > div { flex: 1; min-width: 110px; }
 
         .status-box {
             background: rgba(30, 41, 59, 0.75);
             color: #f8fafc;
-            padding: 9px 12px;
-            border-radius: 9px;
+            padding: 7px 10px;
+            border-radius: 8px;
             text-align: center;
-            font-size: 13.5px;
+            font-size: 13px;
             font-weight: 800;
-            margin-top: 10px;
-            letter-spacing: 0.5px;
+            margin-top: 8px;
+            letter-spacing: 0.4px;
             border: 1px solid var(--eco-border);
         }
 
         /* Live Question & Answer Readability */
         #adminQText {
-            font-size: 15.5px;
+            font-size: 14.5px;
             font-weight: 600;
-            line-height: 1.5;
+            line-height: 1.45;
             background: var(--eco-sub);
-            padding: 10px 13px;
-            border-radius: 9px;
+            padding: 8px 11px;
+            border-radius: 8px;
             border-left: 3px solid var(--eco-cyan);
             color: #f8fafc;
         }
         #adminAText {
-            font-size: 14.5px;
+            font-size: 13.5px;
             font-weight: 700;
             background: rgba(16, 185, 129, 0.11);
             border: 1px solid rgba(16, 185, 129, 0.32);
-            padding: 9px 13px;
-            border-radius: 9px;
+            padding: 7px 11px;
+            border-radius: 8px;
             color: #5eead4;
         }
         #mainTeamActions button, #buzzerActions button {
-            padding: 11px 14px;
-            font-size: 13.5px;
+            padding: 9px 12px;
+            font-size: 13px;
         }
 
         /* Compact Accordion */
         details.eco-acc {
             background: var(--eco-sub);
             border: 1px solid var(--eco-border);
-            border-radius: 9px;
-            padding: 7px 11px;
-            margin-top: 8px;
+            border-radius: 8px;
+            padding: 5px 9px;
+            margin-top: 6px;
         }
         details.eco-acc > summary {
             cursor: pointer;
-            font-size: 12px;
+            font-size: 11.5px;
             font-weight: 700;
             color: var(--eco-text-dim);
             list-style: none;
@@ -331,7 +329,7 @@
             user-select: none;
         }
         details.eco-acc > summary::-webkit-details-marker { display: none; }
-        details.eco-acc[open] > summary { color: #67e8f9; margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--eco-border); }
+        details.eco-acc[open] > summary { color: #67e8f9; margin-bottom: 6px; padding-bottom: 5px; border-bottom: 1px solid var(--eco-border); }
 
         /* === SLIDE-OVER DRAWERS (PREP & SCOREBOARD) === */
         .eco-drawer-backdrop {
@@ -372,48 +370,84 @@
             gap: 12px;
         }
 
-        /* Quick Links Grid */
+        /* Compact 1-Line Quick Links Row */
         .quick-links-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-            gap: 8px;
-            margin-bottom: 10px;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 6px;
+            margin-bottom: 7px;
         }
         .quick-link-card {
             background: var(--eco-sub);
             border: 1px solid var(--eco-border);
-            border-radius: 10px;
-            padding: 8px 10px;
+            border-radius: 8px;
+            padding: 5px 8px;
             display: flex;
-            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
             gap: 6px;
+            min-width: 0;
         }
-        .quick-link-card .ql-title { font-weight: 700; font-size: 12px; color: #f8fafc; }
-        .quick-link-card .ql-actions { display: flex; gap: 5px; }
-        .quick-link-card .ql-actions button { flex: 1; padding: 5px 6px; font-size: 11px; border-radius: 6px; }
+        .quick-link-card .ql-title { font-weight: 700; font-size: 11.5px; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .quick-link-card .ql-actions { display: flex; gap: 4px; flex-shrink: 0; }
+        .quick-link-card .ql-actions button { padding: 3px 7px; font-size: 10.5px; border-radius: 6px; }
 
         /* Slot Grid & Turn List */
-        .slot-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; margin-top: 6px; }
-        .slot-card { background: var(--eco-sub); border: 1px solid var(--eco-border); padding: 8px 6px; border-radius: 8px; text-align: center; }
+        .slot-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-top: 5px; }
+        .slot-card { background: var(--eco-sub); border: 1px solid var(--eco-border); padding: 7px 5px; border-radius: 8px; text-align: center; }
         .slot-card.has-data { background: rgba(16, 185, 129, 0.16); border-color: rgba(16, 185, 129, 0.5); color: #a7f3d0; font-weight: 700; }
 
-        .turn-list { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
-        .turn-item { background: var(--eco-input); border: 1px solid var(--eco-border); padding: 5px 10px; border-radius: 999px; display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 12px; }
-        .turn-item.active { background: var(--eco-grad-success); border-color: transparent; color: #fff; box-shadow: 0 3px 12px rgba(16,185,129,0.35); }
+        .turn-list { display: flex; gap: 5px; margin-top: 5px; flex-wrap: wrap; }
+        .turn-item { background: var(--eco-input); border: 1px solid var(--eco-border); padding: 4px 9px; border-radius: 999px; display: flex; align-items: center; gap: 5px; font-weight: 700; font-size: 11.5px; }
+        .turn-item.active { background: var(--eco-grad-success); border-color: transparent; color: #fff; box-shadow: 0 3px 10px rgba(16,185,129,0.35); }
         .turn-item.played { opacity: 0.42; text-decoration: line-through; }
 
-        /* Device Management */
-        .device-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; margin-top: 6px; }
-        .dev-item { background: var(--eco-sub); padding: 8px 10px; border-radius: 9px; display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--eco-border); font-size: 12px; }
+        /* Device Management — Ultra Compact Inline */
+        .net-bottom-row {
+            display: grid;
+            grid-template-columns: 1.55fr 1fr;
+            gap: 8px;
+            align-items: center;
+        }
+        .device-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+        .dev-item { background: var(--eco-sub); padding: 5px 7px; border-radius: 7px; display: flex; justify-content: space-between; align-items: center; gap: 4px; border: 1px solid var(--eco-border); font-size: 11px; min-width: 0; }
         .dev-item.online { border-color: rgba(16,185,129,0.45); }
         .dev-item.claimed { border-color: rgba(99,102,241,0.45); }
-        .dev-badge { padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 700; }
+        .dev-badge { padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 700; white-space: nowrap; }
         .badge-online { background: rgba(16,185,129,0.16); color: #5eead4; border: 1px solid rgba(16,185,129,0.45); }
         .badge-offline { background: rgba(100,116,139,0.15); color: #94a3b8; border: 1px solid rgba(100,116,139,0.3); }
         .badge-claimed { background: rgba(99,102,241,0.16); color: #a5b4fc; border: 1px solid rgba(99,102,241,0.45); }
-        .btn-release { background: rgba(244,63,94,0.18); color: #fda4af; border: 1px solid rgba(244,63,94,0.4); padding: 3px 7px; border-radius: 6px; font-size: 10.5px; margin-left: 5px; }
-        .role-badges-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
-        .role-badge-box { background: var(--eco-sub); border: 1px solid var(--eco-border); padding: 6px; border-radius: 8px; text-align: center; font-size: 11.5px; }
+        .btn-release { background: rgba(244,63,94,0.18); color: #fda4af; border: 1px solid rgba(244,63,94,0.4); padding: 2px 5px; border-radius: 5px; font-size: 10px; margin-left: 3px; }
+        .role-badges-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+        .role-badge-box { background: var(--eco-sub); border: 1px solid var(--eco-border); padding: 5px 6px; border-radius: 7px; text-align: center; font-size: 11px; white-space: nowrap; }
+
+        /* Font & Rule compact grids */
+        .font-tools-row { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 7px; }
+        .font-tools-row button { flex: 1 1 auto; padding: 5px 8px; font-size: 11px; }
+        .compact-2col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+        .compact-3col { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+
+        /* Responsive Breakpoints — Keeps Scroll Natural When Needed */
+        @media (max-width: 1220px) {
+            #tab-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .quick-links-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+            .net-bottom-row { grid-template-columns: 1fr; }
+            .device-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        @media (max-width: 960px) {
+            #tab-main, .r1-grid, #tab-settings { grid-template-columns: 1fr !important; }
+            .quick-links-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .grid { grid-template-columns: repeat(2, 1fr); }
+            .slot-grid { grid-template-columns: repeat(3, 1fr); }
+            .role-badges-row { grid-template-columns: repeat(2, 1fr); }
+        }
+        @media (max-height: 760px) and (min-width: 1100px) {
+            .admin-workspace { padding: 6px 12px 12px; }
+            .panel { padding: 8px 10px; }
+            .graphics-bar { padding: 4px 10px; margin-bottom: 6px; }
+            h2, h3 { margin-bottom: 5px; padding-bottom: 4px; }
+            input, select, textarea { padding: 4px 7px; margin-bottom: 4px; }
+        }
 
         /* Toast & Hotkey Modal */
         .admin-toast-container { position: fixed; bottom: 18px; right: 18px; z-index: 999999; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
@@ -446,12 +480,6 @@
         }
         .kbd-key { display: inline-block; padding: 2px 8px; border-radius: 6px; background: #1e293b; border: 1px solid var(--eco-border-strong); font-family: monospace; font-weight: 700; color: #fcd34d; font-size: 12px; }
 
-        @media (max-width: 1080px) {
-            #tab-main, .r1-grid, #tab-settings { grid-template-columns: 1fr !important; }
-            .grid { grid-template-columns: repeat(2, 1fr); }
-            .slot-grid { grid-template-columns: repeat(3, 1fr); }
-        }
-
     /* Apple SF Fonts Cross-Platform Web Support */
     @font-face { font-family: 'SF Pro Display'; src: local('-apple-system'), local('BlinkMacSystemFont'), local('SF Pro Display'), local('SF Pro'), url('https://cdn.jsdelivr.net/npm/@native-elements/core@0.4.0/src/fonts/SFProDisplay-Regular.woff2') format('woff2'); font-weight: 400; font-display: swap; }
     @font-face { font-family: 'SF Pro Display'; src: local('SF Pro Display Bold'), local('SF Pro Bold'), url('https://cdn.jsdelivr.net/npm/@native-elements/core@0.4.0/src/fonts/SFProDisplay-Bold.woff2') format('woff2'); font-weight: 700; font-display: swap; }
@@ -466,7 +494,10 @@
     <!-- SLEEK TOPBAR WITH 3 PILL TABS: VÒNG 1 | VÒNG 2 | CÀI ĐẶT -->
     <header id="adminStickyBar">
         <div class="sticky-left">
-            <span class="brand-mark">✦ ECONOVA</span>
+            <span class="eco-brand-lockup" title="ECONOVA Show">
+                <img src="/assets/logo-owl.png" alt="Econova" class="eco-logo-owl">
+                <img src="/assets/logo-text.png" alt="ECONOVA" class="eco-logo-text">
+            </span>
             <span class="eco-chip"><span id="adminConnDot" class="conn-dot"></span><span id="adminConnText">Kết nối...</span></span>
             <span class="eco-chip" style="color:#fcd34d;">PIN <strong id="stickyRoomPin" style="letter-spacing:1px;">-</strong></span>
         </div>
@@ -474,8 +505,8 @@
         <div class="sticky-center">
             <div class="eco-pill-switcher" role="tablist">
                 <button type="button" class="eco-pill-btn" id="btnTabRound1" onclick="switchTab('round1')">🎙️ Vòng 1</button>
-                <button type="button" class="eco-pill-btn active" id="btnTabMain" onclick="switchTab('main')" data-i18n="adm_tab_main">🎮 Vòng 2</button>
-                <button type="button" class="eco-pill-btn" id="btnTabSettings" onclick="switchTab('settings')" data-i18n="adm_tab_settings">⚙️ Cài đặt</button>
+                <button type="button" class="eco-pill-btn active" id="btnTabMain" onclick="switchTab('main')">🎮 Vòng 2</button>
+                <button type="button" class="eco-pill-btn" id="btnTabSettings" onclick="switchTab('settings')">⚙️ Cài đặt</button>
             </div>
         </div>
 
@@ -734,49 +765,47 @@
         <div class="panel">
             <h2 data-i18n="adm_qset_title">🎯 3. Cài đặt câu hỏi tiếp theo</h2>
             
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                <div style="flex: 1;">
-                    <label data-i18n="adm_qset_main">Đội chính:</label>
-                    <select id="mainTeam" style="width: 80%;">
-                        <option value="-1" data-i18n="adm_qset_auto">-- Tự động theo Lượt --</option>
-                        <option value="1" data-i18n="adm_qset_t1">Đội 1</option><option value="2" data-i18n="adm_qset_t2">Đội 2</option><option value="3" data-i18n="adm_qset_t3">Đội 3</option><option value="4" data-i18n="adm_qset_t4">Đội 4</option>
-                    </select>
-                </div>
+            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+                <label data-i18n="adm_qset_main" style="white-space:nowrap; margin:0;">Đội chính:</label>
+                <select id="mainTeam" style="flex: 1; margin-bottom: 0;">
+                    <option value="-1" data-i18n="adm_qset_auto">-- Tự động theo Lượt --</option>
+                    <option value="1" data-i18n="adm_qset_t1">Đội 1</option><option value="2" data-i18n="adm_qset_t2">Đội 2</option><option value="3" data-i18n="adm_qset_t3">Đội 3</option><option value="4" data-i18n="adm_qset_t4">Đội 4</option>
+                </select>
             </div>
 
             <!-- This container will be dynamically generated by Javascript -->
             <div id="qSelectionContainer"></div>
 
-            <div style="display: flex; gap: 10px; margin-top: 15px; flex-wrap: wrap;" id="qSelectionActions">
-                <button class="btn-orange" id="btnToggleHopeStar1" style="flex: 1;" onclick="toggleHopeStar()" data-i18n="adm_hopestar">⭐ BẬT NS HY VỌNG</button>
+            <div style="display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap;" id="qSelectionActions">
+                <button class="btn-orange" id="btnToggleHopeStar1" style="flex: 1;" onclick="toggleHopeStar()" data-i18n="adm_hopestar">⭐ NS HY VỌNG</button>
                 <button class="btn-purple" style="flex: 1;" onclick="socket.emit('playSound', 'on_stage')">🎤 LÊN SÂN KHẤU</button>
                 <button class="btn-blue" style="flex: 1;" id="btnOpenQ" onclick="setQuestion()" data-i18n="adm_open_q">🚀 MỞ CÂU HỎI</button>
                 <button class="btn-green" id="btnShowOverlayGrid" style="flex: 1;" onclick="socket.emit('showOverlayGrid')" data-i18n="adm_grid_show">🟢 MỞ GÓI ĐIỂM</button>
-                <button class="btn-secondary" id="btnHideOverlayGrid" style="flex: 1; display: none; background: #576574;" onclick="socket.emit('hideOverlayGrid')" data-i18n="adm_grid_hide">🔴 ĐÓNG GÓI ĐIỂM</button>
+                <button class="btn-secondary" id="btnHideOverlayGrid" style="flex: 1; display: none;" onclick="socket.emit('hideOverlayGrid')" data-i18n="adm_grid_hide">🔴 ĐÓNG GÓI ĐIỂM</button>
             </div>
         </div>
 
         <!-- 4. ĐIỀU KHIỂN LUỒNG & LƯỢT CHƠI -->
         <div class="panel">
             <h2 data-i18n="adm_flow_control">⚡ 4. Điều khiển luồng chơi</h2>
-            <div style="background: #1e1e2f; padding: 15px; border-radius: 8px; margin-bottom: 15px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                    <strong style="color:#feca57;" data-i18n="adm_turn_order">📋 Thứ tự lượt chơi hiện tại:</strong>
-                    <button class="btn-secondary" onclick="socket.emit('forceUpdateTurnOrder')" style="padding: 2px 8px; font-size: 12px; width: auto; border-radius: 4px;">🔄 Cập nhật Lượt</button>
+            <div style="background: var(--eco-sub); border: 1px solid var(--eco-border); padding: 8px 10px; border-radius: 9px; margin-bottom: 8px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                    <strong style="color:#fcd34d; font-size:12px;" data-i18n="adm_turn_order">📋 Thứ tự lượt chơi:</strong>
+                    <button class="btn-secondary" onclick="socket.emit('forceUpdateTurnOrder')" style="padding: 3px 8px; font-size: 11px;">🔄 Cập nhật Lượt</button>
                 </div>
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
-                    <strong style="color:#00d2d3;"><span data-i18n="adm_current_q">📺 Câu hỏi đang hiển thị:</span> <span id="adminQMetaInfo" style="color:#ff9f43;"></span></strong> 
-                    <button class="btn-secondary" onclick="openEditQuestionModal()" style="padding: 2px 8px; font-size: 12px; width: auto; border-radius: 4px;">Sửa nội dung</button>
+                <div class="turn-list" id="turnList" style="margin-bottom: 6px;"></div>
+                <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--eco-border); padding-top: 6px;">
+                    <strong style="color:#67e8f9; font-size:12px;"><span data-i18n="adm_current_q">📺 Câu hỏi:</span> <span id="adminQMetaInfo" style="color:#fdba74;"></span></strong> 
+                    <button class="btn-secondary" onclick="openEditQuestionModal()" style="padding: 3px 8px; font-size: 11px;">✏️ Sửa nội dung</button>
                 </div>
-                <div class="turn-list" id="turnList" style="margin-bottom: 15px;"></div>
             </div>
 
-            <div id="actionPanel" style="display: none; border-top: 1px solid #576574; padding-top: 15px;">
+            <div id="actionPanel" style="display: none; border-top: 1px solid var(--eco-border); padding-top: 8px;">
                 <div id="adminQA" style="position: relative;">
-                    <strong style="color:#00d2d3; display:block; margin-bottom: 5px;"><span data-i18n="adm_current_q">📝 Câu hỏi đang hiển thị:</span> <span id="adminQMetaInfoInner" style="color:#ff9f43;"></span></strong> 
-                    <div id="adminQText" style="margin-bottom: 15px;"></div>
-                    <strong style="color:#10ac84; display:block; margin-bottom: 5px;" data-i18n="adm_ans">💡 Đáp án:</strong> 
-                    <div id="adminAText" style="margin-bottom: 15px;"></div>
+                    <strong style="color:#67e8f9; display:block; margin-bottom: 4px; font-size:12px;"><span data-i18n="adm_current_q">📝 Câu hỏi đang hiển thị:</span> <span id="adminQMetaInfoInner" style="color:#fdba74;"></span></strong> 
+                    <div id="adminQText" style="margin-bottom: 8px;"></div>
+                    <strong style="color:#5eead4; display:block; margin-bottom: 4px; font-size:12px;" data-i18n="adm_ans">💡 Đáp án:</strong> 
+                    <div id="adminAText" style="margin-bottom: 8px;"></div>
                     
                     <div id="adminVideoSection" style="display: none; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 8px;">
                         <strong style="color:#ff9f43; display:block; margin-bottom: 10px;"><span data-i18n="adm_video">🎥 Đường dẫn Video (URL/File Cục bộ/Youtube):</span></strong>
@@ -1047,15 +1076,16 @@
         </div>
     </div> <!-- End Tab Vòng 2 -->
 
-    <!-- TAB CÀI ĐẶT (LƯỚI 2 CỘT GỌN GÀNG) -->
+    <!-- TAB CÀI ĐẶT (LƯỚI BENTO 3 CỘT TINH GỌN, CO GIÃN THEO MÀN HÌNH) -->
     <div id="tab-settings" style="display:none;">
-        <!-- MẠNG, LINK NHANH & THIẾT BỊ -->
-        <div class="panel settings-span-2">
+        <!-- DẢI TRÊN: LINK PHÒNG THI & THIẾT BỊ -->
+        <div class="panel settings-span-full">
             <h2>
                 <span data-i18n="adm_network_title">📡 Link Phòng Thi &amp; Thiết Bị Kết Nối</span>
-                <span style="display:flex; align-items:center; gap:8px;">
+                <span style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                     <span class="eco-chip" style="color:#5eead4;">PIN: <strong id="lblRoomPIN">-</strong></span>
-                    <button class="btn-danger-ghost" id="btnDeleteRoom" onclick="deleteCurrentRoom()" style="padding: 5px 10px; font-size: 11.5px;">🗑️ Gỡ phòng</button>
+                    <button class="btn-yellow" id="btnToggleQR" onclick="toggleQRCode()" style="padding: 4px 10px; font-size: 11px;">📱 Bật/Tắt QR LED</button>
+                    <button class="btn-danger-ghost" id="btnDeleteRoom" onclick="deleteCurrentRoom()" style="padding: 4px 10px; font-size: 11px;">🗑️ Gỡ phòng</button>
                 </span>
             </h2>
 
@@ -1089,7 +1119,7 @@
                     </div>
                 </div>
                 <div class="quick-link-card">
-                    <div class="ql-title">🏆 Bảng Điểm Riêng</div>
+                    <div class="ql-title">🏆 Bảng Điểm</div>
                     <div class="ql-actions">
                         <button type="button" class="btn-secondary" onclick="copySingleRoleLink('scoreboard')">📋 Copy</button>
                         <button type="button" class="btn-primary" onclick="openDisplayWindow('scoreboard')">↗ Mở</button>
@@ -1097,189 +1127,167 @@
                 </div>
             </div>
 
-            <div style="display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 12px; align-items: start;">
-                <div>
-                    <div style="font-size: 12px; font-weight: 700; color: #fcd34d; margin-bottom: 4px;">👥 Thiết bị Thí sinh (Online / Đổi máy):</div>
-                    <div id="teamDevicesGrid" class="device-grid"></div>
-                    <div class="role-badges-row">
-                        <div class="role-badge-box" id="devMC">🎙️ MC: <span class="dev-badge badge-offline">Offline</span></div>
-                        <div class="role-badge-box" id="devScreen">📺 LED: <span class="dev-badge badge-offline">Offline</span></div>
-                        <div class="role-badge-box" id="devOverlay">🎬 OBS: <span class="dev-badge badge-offline">Offline</span></div>
-                        <div class="role-badge-box" id="devScoreboard">📊 Bảng: <span class="dev-badge badge-offline">Offline</span></div>
+            <div class="net-bottom-row">
+                <div id="teamDevicesGrid" class="device-grid"></div>
+                <div class="role-badges-row">
+                    <div class="role-badge-box" id="devMC">🎙️ MC: <span class="dev-badge badge-offline">Offline</span></div>
+                    <div class="role-badge-box" id="devScreen">📺 LED: <span class="dev-badge badge-offline">Offline</span></div>
+                    <div class="role-badge-box" id="devOverlay">🎬 OBS: <span class="dev-badge badge-offline">Offline</span></div>
+                    <div class="role-badge-box" id="devScoreboard">📊 Bảng: <span class="dev-badge badge-offline">Offline</span></div>
+                </div>
+            </div>
+
+            <details class="eco-acc" id="lanVpnDetails">
+                <summary>🌐 Chế độ LAN / Radmin VPN (Chạy Offline Desktop) <span>▾</span></summary>
+                <div id="localIpsArea">
+                    <div id="localIpsList" style="background: rgba(0,0,0,0.3); padding: 6px 8px; border-radius: 6px; font-size: 12px; margin-bottom: 6px;">⏳ Đang tải IP...</div>
+                </div>
+                <div id="serverLinkArea" style="display: none; font-size: 12px; word-break: break-all;">
+                    ✅ Link: <b id="lblLongUrl" style="color: #fcd34d;">-</b>
+                    <div id="serverWarningArea" style="display: none;"></div>
+                </div>
+                <div id="serverErrorArea" style="color: #fda4af; font-size: 12px; display: none;"></div>
+            </details>
+        </div>
+
+        <!-- CỘT 1: ĐỒ HOẠ (THEMES) + LUẬT CHƠI -->
+        <div class="settings-col-stack">
+            <div class="panel">
+                <h3 style="color:#67e8f9;" data-i18n="adm_sec6">🎨 Cài đặt Đồ hoạ (Themes)</h3>
+                <div class="compact-2col">
+                    <div>
+                        <label data-i18n="adm_theme">Giao diện (Theme):</label>
+                        <select id="settingTheme" onchange="applySettings()">
+                            <option value="default" data-i18n="adm_theme_classic">Cổ điển (Vũ trụ)</option>
+                            <option value="ascend_2026" data-i18n="adm_theme_ascend">Ascend 2026 (Mới)</option>
+                            <option value="v3" data-i18n="adm_theme_v3">Hiệu ứng Bay Lượn (V3)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label data-i18n="adm_lang">Ngôn ngữ:</label>
+                        <select id="settingLanguage" onchange="applySettings()">
+                            <option value="vi" data-i18n="adm_lang_vi">Tiếng Việt</option>
+                            <option value="en" data-i18n="adm_lang_en">English</option>
+                        </select>
                     </div>
                 </div>
-                <div>
-                    <button class="btn-yellow" id="btnToggleQR" onclick="toggleQRCode()" style="width: 100%; padding: 9px; margin-bottom: 8px;">📱 Bật / Tắt Mã QR Lên Màn Hình LED</button>
-                    <details class="eco-acc" id="lanVpnDetails">
-                        <summary>🌐 Chế độ LAN / Radmin VPN (Chạy Offline Desktop) <span>▾</span></summary>
-                        <div id="localIpsArea">
-                            <div id="localIpsList" style="background: rgba(0,0,0,0.3); padding: 8px; border-radius: 6px; font-size: 12.5px; margin-bottom: 8px;">⏳ Đang tải IP...</div>
+                <div class="compact-2col" style="margin-top: 4px;">
+                    <div>
+                        <label><span data-i18n="adm_scale">Thu phóng</span> (<span id="lblScale">100</span>%)</label>
+                        <input type="range" id="settingScale" min="50" max="150" value="100" oninput="document.getElementById('lblScale').innerText=this.value" onchange="applySettings()">
+                    </div>
+                    <div>
+                        <label><span data-i18n="adm_bright">Độ sáng</span> (<span id="lblBright">100</span>%)</label>
+                        <input type="range" id="settingBrightness" min="30" max="200" value="100" oninput="document.getElementById('lblBright').innerText=this.value" onchange="applySettings()">
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h3 style="color:#fda4af;" data-i18n="adm_game_rules">⚖️ Cài đặt Luật chơi</h3>
+                <div class="compact-2col">
+                    <div>
+                        <label style="color:#fda4af;" data-i18n="adm_team_cnt">Số đội thi:</label>
+                        <select id="settingTeamCount" onchange="changeTeamCount()">
+                            <option value="2" data-i18n="adm_team_2">2 Đội</option>
+                            <option value="3" data-i18n="adm_team_3">3 Đội</option>
+                            <option value="4" data-i18n="adm_team_4">4 Đội</option>
+                            <option value="5" data-i18n="adm_team_5">5 Đội</option>
+                            <option value="6" data-i18n="adm_team_6">6 Đội</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label style="color:#5eead4;" data-i18n="adm_question_cnt">Số câu/đội:</label>
+                        <div style="display: flex; gap: 5px; align-items: center;">
+                            <input type="number" id="settingQuestionsPerTeam" value="3" min="1" max="9" style="width: 54px; margin-bottom:0;">
+                            <button class="btn-green" onclick="changeQuestionsPerTeam()" style="padding: 5px 8px; font-size: 11px;" data-i18n="adm_save">LƯU</button>
+                            <span style="font-size: 10.5px; color: var(--eco-text-dim); white-space:nowrap;" id="maxQuestionsLabel">(Max: 9)</span>
                         </div>
-                        <div id="serverLinkArea" style="display: none; font-size: 12px; word-break: break-all;">
-                            ✅ Link: <b id="lblLongUrl" style="color: #fcd34d;">-</b>
-                            <div id="serverWarningArea" style="display: none;"></div>
-                        </div>
-                        <div id="serverErrorArea" style="color: #fda4af; font-size: 12px; display: none;"></div>
-                    </details>
-                </div>
-            </div>
-        </div>
-
-        <!-- THEMES PANEL -->
-        <div class="panel">
-            <h3 data-i18n="adm_sec6">6. Cài đặt Đồ hoạ (Themes)</h3>
-            <div class="control-row">
-                <div style="flex: 1;">
-                    <label data-i18n="adm_theme">Giao diện (Theme):</label>
-                    <select id="settingTheme" onchange="applySettings()">
-                        <option value="default" data-i18n="adm_theme_classic">Cổ điển (Vũ trụ)</option>
-                        <option value="ascend_2026" data-i18n="adm_theme_ascend">Ascend 2026 (Mới)</option>
-                        <option value="v3" data-i18n="adm_theme_v3">Hiệu ứng Bay Lượn (V3)</option>
-                    </select>
-                </div>
-                <div style="flex: 1;">
-                    <label data-i18n="adm_lang">Ngôn ngữ hiển thị (Language):</label>
-                    <select id="settingLanguage" onchange="applySettings()">
-                        <option value="vi" data-i18n="adm_lang_vi">Tiếng Việt</option>
-                        <option value="en" data-i18n="adm_lang_en">English</option>
-                    </select>
-                </div>
-            </div>
-            <div style="display: flex; gap: 15px; margin-top: 15px;">
-                <div style="flex: 1;">
-                    <label><span data-i18n="adm_scale">Thu phóng Kích cỡ</span> (<span id="lblScale">100</span>%):</label>
-                    <input type="range" id="settingScale" min="50" max="150" value="100" style="width:100%" oninput="document.getElementById('lblScale').innerText=this.value" onchange="applySettings()">
-                </div>
-                <div style="flex: 1;">
-                    <label><span data-i18n="adm_bright">Độ sáng Màn hình</span> (<span id="lblBright">100</span>%):</label>
-                    <input type="range" id="settingBrightness" min="30" max="200" value="100" style="width:100%" oninput="document.getElementById('lblBright').innerText=this.value" onchange="applySettings()">
-                </div>
-            </div>
-        </div>
-
-        <!-- ANTI-CHEAT PANEL -->
-        <div class="panel" style="border-left-color: #feca57; margin-top: 15px;">
-            <h3 style="color:#feca57; border-bottom: 1px solid #555; padding-bottom:5px; margin-bottom:10px;" data-i18n="adm_ac_title">Cài đặt Chống gian lận (Anti-Cheat)</h3>
-            <div class="control-row">
-                <div style="flex: 1;">
-                    <label style="color:#feca57;" data-i18n="adm_ac_status">Trạng thái Anti-Cheat:</label>
-                    <select id="settingAntiCheat" onchange="applySettings()" style="background:#2d3436; border:1px solid #feca57; color:#feca57; font-weight:bold;">
-                        <option value="0" data-i18n="adm_ac_off">TẮT (Chế độ Test)</option>
-                        <option value="1" data-i18n="adm_ac_on">BẬT (Thi đấu chính thức)</option>
-                    </select>
-                    <div id="antiCheatStats" style="margin-top: 10px; font-size: 13px; color: #ff9f43;"></div>
-                </div>
-                <div style="flex: 1; padding-left: 15px; border-left: 1px solid #555;">
-                    <label style="color:#feca57;">Độ trễ hiển thị chuông (ms):</label>
-                    <div style="display: flex; align-items: center; gap: 10px; margin-top: 5px;">
-                        <input type="range" id="settingBuzzerDelaySlider" min="0" max="3000" step="100" value="500" oninput="document.getElementById('settingBuzzerDelay').value = this.value; applySettings()" style="flex: 1;">
-                        <input type="number" id="settingBuzzerDelay" value="500" min="0" max="5000" step="100" oninput="document.getElementById('settingBuzzerDelaySlider').value = this.value; applySettings()" style="width: 80px; text-align: right; background: #2d3436; border: 1px solid #feca57; color: #feca57; font-weight: bold;"> ms
-                    </div>
-                    <div style="font-size: 12px; color: #ccc; margin-top: 5px; margin-bottom: 10px;">Kéo hoặc nhập số. Nhập 500-1000ms để tạo cảm giác hồi hộp.</div>
-                    
-                    <label style="display: flex; align-items: center; gap: 8px; color: #feca57; font-size: 14px; cursor: pointer;">
-                        <input type="checkbox" id="settingDisableBuzzerTimerBar" onchange="applySettings()" style="width:16px; height:16px;">
-                        Ẩn thanh thời gian chạy khi mở chuông 5s
-                    </label>
-                </div>
-            </div>
-        </div>
-
-        <!-- FONTS PANEL -->
-        <div class="panel" style="border-left-color: #ff9f43; margin-top: 15px;">
-            <h3 style="color:#ff9f43; border-bottom: 1px solid #555; padding-bottom:5px; margin-bottom:10px;" data-i18n="adm_font_title">Tùy chỉnh Font chữ</h3>
-            
-            <!-- FONTS TOOLS (QUÉT TỪ MÁY & UPLOAD FONT) -->
-            <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; padding: 10px; background: rgba(0,0,0,0.3); border-radius: 8px; border: 1px dashed rgba(255,159,67,0.4);">
-                <button type="button" class="btn-orange" onclick="scanLocalMachineFonts()" style="padding: 6px 12px; font-size: 12.5px; width: auto; background: #e67e22; border: none; border-radius: 6px; cursor: pointer; color: #fff; font-weight: bold; display: flex; align-items: center; gap: 6px;">
-                    🔍 Quét Font Trên Máy Này (Chrome/Edge)
-                </button>
-                
-                <input type="file" id="fontUploadFileInput" accept=".ttf,.otf,.woff,.woff2" style="display:none;" onchange="handleUploadFontFile(event)">
-                <button type="button" class="btn-green" onclick="document.getElementById('fontUploadFileInput').click()" style="padding: 6px 12px; font-size: 12.5px; width: auto; background: #10ac84; border: none; border-radius: 6px; cursor: pointer; color: #fff; font-weight: bold; display: flex; align-items: center; gap: 6px;">
-                    📤 Tải Lên File Font (.ttf / .otf)
-                </button>
-
-                <button type="button" onclick="promptCustomFontName()" style="padding: 6px 12px; font-size: 12.5px; width: auto; background: #2f3542; border: 1px solid #576574; border-radius: 6px; cursor: pointer; color: #ffd700; font-weight: bold; display: flex; align-items: center; gap: 6px;">
-                    ✏️ Gõ Tên Font Thủ Công
-                </button>
-            </div>
-
-            <div class="control-row">
-                <div style="flex: 1;">
-                    <label style="display:flex; align-items:center; gap:10px; color:#ff9f43; margin-bottom: 10px;">
-                        <input type="checkbox" id="settingGlobalFontEnabled" onchange="toggleFontSettings(); applySettings()" style="width:auto; margin:0;"> 
-                        <span data-i18n="adm_font_global_enable">Sử dụng một Font chung cho toàn bộ ứng dụng</span>
-                    </label>
-                </div>
-            </div>
-            <div class="control-row" id="globalFontGroup" style="display:none;">
-                <div style="flex: 1;">
-                    <label data-i18n="adm_font_global">Font chung (Global):</label>
-                    <select id="settingFontGlobal" onchange="applySettings()"></select>
-                </div>
-            </div>
-            <div id="detailedFontGroup">
-                <div class="control-row">
-                    <div style="flex: 1; padding-right: 10px;">
-                        <label data-i18n="adm_font_general">Font Tiêu chuẩn (General):</label>
-                        <select id="settingFontGeneral" onchange="applySettings()"></select>
-                    </div>
-                    <div style="flex: 1; padding-left: 10px;">
-                        <label data-i18n="adm_font_team">Font Tên Đội (Team Name):</label>
-                        <select id="settingFontTeamNameGlobal" onchange="let s=document.getElementById('settingFontTeamName'); if(s) s.value=this.value; applySettings()"></select>
                     </div>
                 </div>
-                <div class="control-row">
-                    <div style="flex: 1; padding-right: 10px;">
-                        <label data-i18n="adm_font_score">Font Điểm số (Score):</label>
-                        <select id="settingFontScoreGlobal" onchange="let s=document.getElementById('settingFontScore'); if(s) s.value=this.value; applySettings()"></select>
-                    </div>
-                    <div style="flex: 1; padding-left: 10px;">
-                        <label data-i18n="adm_font_question">Font Câu hỏi (Question):</label>
-                        <select id="settingFontQuestion" onchange="applySettings()"></select>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- GAME RULES PANEL -->
-        <div class="panel" style="border-left-color: #ff4757; margin-top: 15px;">
-            <h3 style="color:#ff4757; border-bottom: 1px solid #555; padding-bottom:5px; margin-bottom:10px;" data-i18n="adm_game_rules">Cài đặt Luật chơi</h3>
-            <div class="control-row" style="margin-top: 15px;">
-                <div style="flex: 1;">
-                    <label style="color:#ff4757;" data-i18n="adm_team_cnt">⚠️ Số lượng Đội thi:</label>
-                    <select id="settingTeamCount" onchange="changeTeamCount()" style="background:#2d3436; border:1px solid #ff4757; color:#ff4757;">
-                        <option value="2" data-i18n="adm_team_2">2 Đội</option>
-                        <option value="3" data-i18n="adm_team_3">3 Đội</option>
-                        <option value="4" data-i18n="adm_team_4">4 Đội</option>
-                        <option value="5" data-i18n="adm_team_5">5 Đội</option>
-                        <option value="6" data-i18n="adm_team_6">6 Đội</option>
-                    </select>
-                </div>
-                <div style="flex: 2;">
-                    <label style="color:#0984e3;" data-i18n="adm_question_type">Kiểu chọn câu:</label>
-                    <select id="settingQuestionSelectionMode" onchange="changeSettingQuestionSelectionMode()" style="background:#2d3436; border:1px solid #0abde3; color:#0abde3;">
+                <div style="margin-top: 4px;">
+                    <label style="color:#67e8f9;" data-i18n="adm_question_type">Kiểu chọn câu:</label>
+                    <select id="settingQuestionSelectionMode" onchange="changeSettingQuestionSelectionMode()">
                         <option value="1" data-i18n="adm_sel_mode1">Kiểu 1: Chọn từng câu</option>
                         <option value="2" data-i18n="adm_sel_mode2">Kiểu 2: Chọn tất cả (tùy ý)</option>
                         <option value="3" data-i18n="adm_sel_mode3">Kiểu 3: Chọn tất cả (ngẫu nhiên)</option>
                     </select>
                 </div>
-                <div style="flex: 1;">
-                    <label style="color:#00b894;" data-i18n="adm_question_cnt">Số câu hỏi mỗi đội:</label>
-                    <div style="display: flex; gap: 10px; align-items: center;">
-                        <input type="number" id="settingQuestionsPerTeam" value="3" min="1" max="9" style="width: 60px; background:#2d3436; border:1px solid #00b894; color:#00b894;">
-                        <button class="btn-green" onclick="changeQuestionsPerTeam()" style="padding: 5px 10px; font-size: 12px;" data-i18n="adm_save">LƯU</button>
-                        <span style="font-size: 12px; color: #a4b0be;" id="maxQuestionsLabel">(Tối đa: 9)</span>
-                    </div>
-                </div>
-            </div>
-            <div class="control-row" id="mode2SettingsRow" style="display: none; margin-top: 10px;">
-                    <select id="settingTurnOrderRule" onchange="applySettings()" style="background:#2d3436; border:1px solid #fdcb6e; color:#fdcb6e;">
+                <div id="mode2SettingsRow" style="display: none; flex-direction: column; margin-top: 4px;">
+                    <label style="color:#fcd34d;">Thứ tự lượt chơi (Kiểu 2/3):</label>
+                    <select id="settingTurnOrderRule" onchange="applySettings()" style="margin-bottom:0;">
                         <option value="mode_order" data-i18n="adm_tr_seq">Theo thứ tự đội (1 -> 4)</option>
                         <option value="mode_desc" data-i18n="adm_tr_desc">Điểm từ Cao xuống Thấp</option>
                         <option value="mode_asc" data-i18n="adm_tr_asc">Điểm từ Thấp lên Cao</option>
                     </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- CỘT 2: CHỐNG GIAN LẬN & CHUÔNG -->
+        <div class="panel">
+            <h3 style="color:#fcd34d;" data-i18n="adm_ac_title">🛡️ Chống gian lận (Anti-Cheat) &amp; Chuông</h3>
+            <label style="color:#fcd34d;" data-i18n="adm_ac_status">Trạng thái Anti-Cheat:</label>
+            <select id="settingAntiCheat" onchange="applySettings()">
+                <option value="0" data-i18n="adm_ac_off">TẮT (Chế độ Test)</option>
+                <option value="1" data-i18n="adm_ac_on">BẬT (Thi đấu chính thức)</option>
+            </select>
+            <div id="antiCheatStats" style="margin: 4px 0 8px; font-size: 11.5px; color: #5eead4; background: var(--eco-sub); padding: 6px 8px; border-radius: 7px; border: 1px solid var(--eco-border);"></div>
+
+            <div style="border-top: 1px solid var(--eco-border); padding-top: 8px;">
+                <label style="color:#fcd34d;">⏱ Độ trễ hiển thị chuông (ms):</label>
+                <div style="display: flex; align-items: center; gap: 7px; margin-top: 3px;">
+                    <input type="range" id="settingBuzzerDelaySlider" min="0" max="3000" step="100" value="500" oninput="document.getElementById('settingBuzzerDelay').value = this.value; applySettings()" style="flex: 1; margin-bottom:0;">
+                    <input type="number" id="settingBuzzerDelay" value="500" min="0" max="5000" step="100" oninput="document.getElementById('settingBuzzerDelaySlider').value = this.value; applySettings()" style="width: 68px; text-align: right; margin-bottom:0;">
+                    <span style="font-size:11px; color:var(--eco-text-dim);">ms</span>
+                </div>
+                <div style="font-size: 11px; color: var(--eco-text-dim); margin: 4px 0 8px;">Gợi ý 500–1000ms tạo hồi hộp trên LED.</div>
+
+                <label style="display: flex; align-items: center; gap: 7px; color: #f8fafc; font-size: 12px; cursor: pointer; background: var(--eco-sub); padding: 7px 9px; border-radius: 8px; border: 1px solid var(--eco-border);">
+                    <input type="checkbox" id="settingDisableBuzzerTimerBar" onchange="applySettings()">
+                    <span>Ẩn thanh thời gian chạy khi mở chuông 5s</span>
+                </label>
+            </div>
+        </div>
+
+        <!-- CỘT 3: TÙY CHỈNH FONT CHỮ -->
+        <div class="panel">
+            <h3 style="color:#fdba74;" data-i18n="adm_font_title">🔤 Tùy chỉnh Font chữ</h3>
+            <div class="font-tools-row">
+                <button type="button" class="btn-orange" onclick="scanLocalMachineFonts()">🔍 Quét Font Máy</button>
+                <input type="file" id="fontUploadFileInput" accept=".ttf,.otf,.woff,.woff2" style="display:none;" onchange="handleUploadFontFile(event)">
+                <button type="button" class="btn-green" onclick="document.getElementById('fontUploadFileInput').click()">📤 Tải File Font</button>
+                <button type="button" class="btn-secondary" onclick="promptCustomFontName()">✏️ Nhập tên</button>
+            </div>
+
+            <label style="display:flex; align-items:center; gap:7px; color:#fdba74; margin-bottom: 7px; cursor:pointer; background: var(--eco-sub); padding: 6px 8px; border-radius: 7px; border: 1px solid var(--eco-border);">
+                <input type="checkbox" id="settingGlobalFontEnabled" onchange="toggleFontSettings(); applySettings()">
+                <span data-i18n="adm_font_global_enable">Dùng chung 1 Font cho toàn bộ ứng dụng</span>
+            </label>
+
+            <div id="globalFontGroup" style="display:none; flex-direction:column; margin-bottom: 6px;">
+                <label data-i18n="adm_font_global">Font chung (Global):</label>
+                <select id="settingFontGlobal" onchange="applySettings()"></select>
+            </div>
+
+            <div id="detailedFontGroup">
+                <div class="compact-2col">
+                    <div>
+                        <label data-i18n="adm_font_general">Font Tiêu chuẩn:</label>
+                        <select id="settingFontGeneral" onchange="applySettings()"></select>
+                    </div>
+                    <div>
+                        <label data-i18n="adm_font_team">Font Tên Đội:</label>
+                        <select id="settingFontTeamNameGlobal" onchange="let s=document.getElementById('settingFontTeamName'); if(s) s.value=this.value; applySettings()"></select>
+                    </div>
+                    <div>
+                        <label data-i18n="adm_font_score">Font Điểm số:</label>
+                        <select id="settingFontScoreGlobal" onchange="let s=document.getElementById('settingFontScore'); if(s) s.value=this.value; applySettings()"></select>
+                    </div>
+                    <div>
+                        <label data-i18n="adm_font_question">Font Câu hỏi:</label>
+                        <select id="settingFontQuestion" onchange="applySettings()"></select>
+                    </div>
                 </div>
             </div>
         </div>

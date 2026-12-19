@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="/assets/logo-owl.png">
     <title>ECONOVA 2026: ASCEND | EEC - NEU</title>
     
     <!-- GOOGLE FONTS: BE VIETNAM PRO & MONTSERRAT CHUẨN 100% TIẾNG VIỆT -->
@@ -44,29 +45,23 @@
                 radial-gradient(ellipse 50% 45% at 50% 105%, rgba(20, 184, 166, 0.10) 0%, transparent 65%);
             background-attachment: fixed;
             color: #f1f5f9;
-            padding: 14px 16px 24px;
+            padding: clamp(8px, 1.5vh, 14px) 16px 20px;
             user-select: none;
             overflow-x: hidden;
+            overflow-y: auto;
         }
 
         .portal-header {
             text-align: center;
-            margin-bottom: 10px;
-        }
-
-        .portal-title {
-            font-family: 'Montserrat', 'Be Vietnam Pro', sans-serif !important;
-            font-size: clamp(22px, 3vw, 30px);
-            font-weight: 900;
-            background: linear-gradient(135deg, #e0e7ff 0%, #67e8f9 55%, #5eead4 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            margin-bottom: 3px;
-            letter-spacing: 0.6px;
+            margin-bottom: clamp(6px, 1.1vh, 10px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
         }
 
         .portal-subtitle {
-            font-size: 12.5px;
+            font-size: 12px;
             color: #94a3b8;
             font-weight: 500;
         }
@@ -77,8 +72,8 @@
             background: rgba(8, 12, 22, 0.85);
             border: 1px solid var(--card-border);
             border-radius: 999px;
-            padding: 4px;
-            margin-bottom: 12px;
+            padding: 3px;
+            margin-bottom: clamp(8px, 1.2vh, 12px);
             gap: 4px;
             box-shadow: inset 0 2px 6px rgba(0,0,0,0.4);
         }
@@ -87,9 +82,9 @@
             background: transparent;
             border: none;
             color: #94a3b8;
-            font-size: 13px;
+            font-size: 12.5px;
             font-weight: 700;
-            padding: 7px 20px;
+            padding: 6px 18px;
             border-radius: 999px;
             cursor: pointer;
             transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
@@ -111,7 +106,7 @@
             backdrop-filter: blur(18px);
             -webkit-backdrop-filter: blur(18px);
             border-radius: 16px;
-            padding: 18px 22px;
+            padding: clamp(12px, 1.8vh, 18px) 20px;
             box-shadow: inset 0 1px 0 rgba(255,255,255,0.09), 0 20px 50px rgba(2, 6, 23, 0.6);
             display: flex;
             flex-direction: column;
@@ -124,25 +119,25 @@
             flex-direction: column;
             align-items: center;
             width: 100%;
-            max-width: 360px;
-            margin-bottom: 14px;
+            max-width: 340px;
+            margin-bottom: 10px;
         }
 
         .pin-input {
             width: 100%;
-            padding: 11px 16px;
+            padding: 9px 14px;
             background: rgba(8, 12, 22, 0.85);
             border: 1.5px solid rgba(99, 102, 241, 0.38);
             border-radius: 12px;
             color: #ffd700;
             font-family: 'Montserrat', 'Be Vietnam Pro', monospace;
-            font-size: 26px;
+            font-size: 24px;
             font-weight: 800;
             letter-spacing: 6px;
             text-align: center;
             outline: none;
             transition: all 0.2s;
-            margin-bottom: 6px;
+            margin-bottom: 4px;
         }
 
         .pin-input::placeholder {
@@ -591,8 +586,11 @@
     </div>
 
     <div class="portal-header">
-        <h1 class="portal-title">✨ ECONOVA 2026: ASCEND</h1>
-        <p class="portal-subtitle">Cuộc thi tiếng Anh Kinh tế của CLB Tiếng Anh Kinh tế (EEC - NEU)</p>
+        <div class="eco-brand-lockup lg" aria-label="ECONOVA 2026: ASCEND">
+            <img src="/assets/logo-owl.png" alt="Econova Owl" class="eco-logo-owl">
+            <img src="/assets/logo-text.png" alt="ECONOVA" class="eco-logo-text">
+        </div>
+        <p class="portal-subtitle">2026: ASCEND · Cuộc thi tiếng Anh Kinh tế của CLB Tiếng Anh Kinh tế (EEC - NEU)</p>
     </div>
 
     <!-- TAB SWITCHER -->
