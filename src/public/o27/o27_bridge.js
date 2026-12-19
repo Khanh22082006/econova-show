@@ -76,7 +76,7 @@
     let timerRaf = null;
     let timerStartMs = 0;
     let timerDurationMs = 0;
-    let timerSegments = 15;
+    let timerSegments = 5;
     let timerIsBuzzer = false;
     let timerRunning = false;
     let timerProgress = 0;
@@ -912,7 +912,8 @@
         const secs = Math.max(1, parseInt(seconds, 10) || 15);
         timerStartMs = performance.now();
         timerDurationMs = secs * 1000;
-        timerSegments = secs;
+        // Authentic Crimson3D bar always has 5 equal segments (4 inner dividing ticks: 2s/10s, 3s/15s, 4s/20s, 6s/30s, 1s/5s)
+        timerSegments = 5;
         timerIsBuzzer = Boolean(isBuzzer);
         timerRunning = true;
         timerProgress = 0;

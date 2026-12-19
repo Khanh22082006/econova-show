@@ -1627,9 +1627,17 @@
             });
         }
 
-        function buildRoleUrl(role) {
+        let latestLanIps = [];
+        let desktopLanAdminPin = '';
+
+        function buildRoleUrl(role, preferLan = false) {
             const pin = (currentState && currentState.roomPIN) || adminRoomPin || '';
-            const origin = window.location.origin;
+            let origin = window.location.origin;
+            const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+            if (preferLan && isLocal && latestLanIps.length > 0) {
+                const port = window.location.port || '39281';
+                origin = `http://${latestLanIps[0]}:${port}`;
+            }
             const pinQs = pin ? `?pin=${encodeURIComponent(pin)}` : '';
             const keyQs = (pin && currentDisplayKey) ? `?pin=${encodeURIComponent(pin)}&key=${encodeURIComponent(currentDisplayKey)}` : pinQs;
             if (role === 'contestant') return `${origin}/contestant.html${pinQs}`;
@@ -1641,14 +1649,14 @@
         }
 
         function openDisplayWindow(role) {
-            window.open(buildRoleUrl(role), '_blank');
+            window.open(buildRoleUrl(role, false), '_blank');
         }
 
         async function copySingleRoleLink(role) {
-            const url = buildRoleUrl(role);
+            const url = buildRoleUrl(role, true);
             try {
                 await navigator.clipboard.writeText(url);
-                if (typeof showAdminToast === 'function') showAdminToast(`📋 Đã copy link ${role.toUpperCase()}!`, 'success', 2500);
+                if (typeof showAdminToast === 'function') showAdminToast(`📋 Đã copy link ${role.toUpperCase()}: ${url}`, 'success', 2800);
             } catch (e) {
                 _nativeBrowserAlert(url);
             }
@@ -1667,13 +1675,14 @@
         async function copyQuickRoomLinks() {
             const pin = (currentState && currentState.roomPIN) || adminRoomPin || '';
             const text = [
-                `=== ECONOVA SHOW - PHÒNG PIN: ${pin || 'LOCAL'} ===`,
-                `📱 Thí sinh: ${buildRoleUrl('contestant')}`,
-                `🎙️ MC Dashboard: ${buildRoleUrl('mc')}`,
-                `📺 Màn hình LED: ${buildRoleUrl('screen')}`,
-                `🎬 OBS Overlay: ${buildRoleUrl('overlay')}`,
-                `🏆 Bảng điểm riêng: ${buildRoleUrl('scoreboard')}`
-            ].join('\n');
+                `=== ECONOVA SHOW - PHÒNG PIN: ${pin || 'LAN OFFLINE'} ===`,
+                desktopLanAdminPin ? `🔐 Mã PIN Admin/MC LAN: ${desktopLanAdminPin}` : null,
+                `📱 Thí sinh: ${buildRoleUrl('contestant', true)}`,
+                `🎙️ MC Dashboard: ${buildRoleUrl('mc', true)}`,
+                `📺 Màn hình LED: ${buildRoleUrl('screen', true)}`,
+                `🎬 OBS Overlay (1920x1080): ${buildRoleUrl('overlay', true)}`,
+                `🏆 Bảng điểm riêng: ${buildRoleUrl('scoreboard', true)}`
+            ].filter(Boolean).join('\n');
             try {
                 await navigator.clipboard.writeText(text);
                 if (typeof showAdminToast === 'function') showAdminToast('🔗 Đã sao chép toàn bộ đường dẫn phòng thi!', 'success', 3500);
@@ -5454,22 +5463,33 @@
             // Localtunnel init removed
         });
 
-        // Nhận danh sách IP LAN/VPN
-        socket.on('serverIPs', (ips) => {
+        function renderLocalIpsPanel() {
             const list = document.getElementById('localIpsList');
-            if (list) {
-                let html = '';
-                if (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
-                    html += `<div style="margin-bottom:8px; color:#0abde3;">🌐 <b>Web Host:</b> <a href="${window.location.origin}" target="_blank" style="color:#0abde3; text-decoration:underline;"><b>${window.location.origin}</b></a></div>`;
-                }
-                if (ips && ips.length > 0) {
-                    html += ips.map(ip => `<div style="margin-bottom:5px; color:#10ac84;">👉 <b>http://${ip}:39281</b></div>`).join('');
-                }
-                if (!html) {
-                    html = `<span style="color:#ff4757;">${t('adm_ip_none', currentGlobalLang)}</span>`;
-                }
-                list.innerHTML = html;
+            if (!list) return;
+            let html = '';
+            if (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+                html += `<div style="margin-bottom:8px; color:#0abde3;">🌐 <b>Web Host:</b> <a href="${window.location.origin}" target="_blank" style="color:#0abde3; text-decoration:underline;"><b>${window.location.origin}</b></a></div>`;
             }
+            if (latestLanIps.length > 0) {
+                html += latestLanIps.map(ip => `<div style="margin-bottom:5px; color:#10ac84;">👉 <b>http://${ip}:39281</b></div>`).join('');
+            }
+            if (desktopLanAdminPin) {
+                html += `<div style="margin-top:6px; padding-top:6px; border-top:1px dashed rgba(255,255,255,0.15); color:#fbbf24;">🔐 <b>Mã PIN Admin/MC LAN:</b> <code style="font-size:13px; color:#fff; background:rgba(0,0,0,0.4); padding:2px 6px; border-radius:4px;">${desktopLanAdminPin}</code></div>`;
+            }
+            if (!html) {
+                html = `<span style="color:#ff4757;">${t('adm_ip_none', currentGlobalLang)}</span>`;
+            }
+            list.innerHTML = html;
+        }
+
+        // Nhận danh sách IP LAN/VPN & Mã PIN LAN cho Desktop App
+        socket.on('serverIPs', (ips) => {
+            latestLanIps = Array.isArray(ips) ? ips : [];
+            renderLocalIpsPanel();
+        });
+        socket.on('desktopAdminPin', (pin) => {
+            desktopLanAdminPin = String(pin || '');
+            renderLocalIpsPanel();
         });
 
         // Nhận link Localtunnel

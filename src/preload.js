@@ -7,5 +7,6 @@ contextBridge.exposeInMainWorld('electronAPI', {
     setAntiCheat: (enabled) => ipcRenderer.send('set-anti-cheat', enabled),
     forceQuit: () => ipcRenderer.send('force-quit'),
     onForceReportCheat: (callback) => ipcRenderer.on('force-report-cheat', (event, reason) => callback(reason)),
-    saveMatchHistory: (data) => ipcRenderer.invoke('save-match-history', data)
+    saveMatchHistory: (data) => ipcRenderer.invoke('save-match-history', data),
+    discoverLanServers: () => ipcRenderer.invoke('discover-lan-servers')
 });

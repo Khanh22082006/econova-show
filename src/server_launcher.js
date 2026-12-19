@@ -47,7 +47,7 @@ async function launchServer() {
     serverProcess = fork(serverPath, [], {
         stdio: ['pipe', 'pipe', 'pipe', 'ipc'],
         detached: false, // Giữ liên kết với parent để có thể kill khi cần
-        env: { ...process.env, ECONOVA_BACKGROUND_SERVER: '1', ECONOVA_USER_DATA: userDataPath }
+        env: { ...process.env, IS_DESKTOP_APP: 'true', ECONOVA_BACKGROUND_SERVER: '1', ECONOVA_USER_DATA: userDataPath }
     });
 
     // Pipe stdout/stderr của Server ngầm ra console chính

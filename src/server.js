@@ -2236,6 +2236,7 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         if (process.env.IS_DESKTOP_APP === 'true' && pass === ADMIN_PIN) {
             socket.isAdmin = true;
             socket.emit('updateState', gameState);
+            socket.emit('desktopAdminPin', ADMIN_PIN);
             if (typeof callback === 'function') callback({ success: true });
             return;
         }
@@ -4251,7 +4252,28 @@ const HOST = process.env.HOST || '0.0.0.0';
 
 server.listen(PORT, HOST, () => {
     console.log(`🚀 Server Econova Show đang chạy tại http://${HOST}:${PORT}`);
-    console.log('Đang khởi tạo kết nối mạng ngoài (Public Link), vui lòng chờ...');
+    if (process.env.IS_DESKTOP_APP === 'true') {
+        try {
+            const dgram = require('dgram');
+            const udp = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+            udp.on('error', () => {});
+            udp.on('message', (msg, rinfo) => {
+                if (msg && msg.toString('utf8').startsWith('ECONOVA_DISCOVER')) {
+                    const reply = Buffer.from(JSON.stringify({
+                        app: 'econova-show',
+                        hostName: os.hostname(),
+                        port: Number(PORT) || 39281,
+                        roomPIN: gameState.roomPIN || 'LOCAL'
+                    }));
+                    try { udp.send(reply, 0, reply.length, rinfo.port, rinfo.address); } catch (_) {}
+                }
+            });
+            udp.bind(39282, () => {
+                try { udp.setBroadcast(true); } catch (_) {}
+                console.log('📡 LAN Auto-Discovery UDP đang bật trên cổng 39282');
+            });
+        } catch (_) {}
+    }
     
     global.startFixedTunnel = async function(socket, data) {
         // Obsolete function since we use Virtual LAN. Just return success with localhost to not break UI logic.

@@ -1,5 +1,8 @@
 const { app, BrowserWindow, ipcMain, desktopCapturer } = require('electron');
 const path = require('path');
+const fs = require('fs');
+const os = require('os');
+const dgram = require('dgram');
 const { launchServer, killServer, isServerAlive } = require('./server_launcher');
 
 try {
@@ -286,6 +289,65 @@ app.on('window-all-closed', function () {
     }
 });
 
+
+ipcMain.handle('discover-lan-servers', async () => {
+    return new Promise((resolve) => {
+        const found = new Map();
+        let sock;
+        try {
+            sock = dgram.createSocket('udp4');
+        } catch (e) {
+            return resolve([]);
+        }
+        const finish = () => {
+            try { sock.close(); } catch (_) {}
+            resolve(Array.from(found.values()));
+        };
+        sock.on('error', () => finish());
+        sock.on('message', (msg, rinfo) => {
+            try {
+                const data = JSON.parse(msg.toString('utf8'));
+                if (data && data.app === 'econova-show' && data.port) {
+                    const ip = rinfo.address || (Array.isArray(data.ips) && data.ips[0]);
+                    if (ip) {
+                        const url = `http://${ip}:${data.port}`;
+                        found.set(url, {
+                            url,
+                            ip,
+                            port: data.port,
+                            hostName: data.hostName || 'Máy chủ Econova',
+                            roomPIN: data.roomPIN || ''
+                        });
+                    }
+                }
+            } catch (_) {}
+        });
+        sock.bind(0, () => {
+            try {
+                sock.setBroadcast(true);
+                const probe = Buffer.from('ECONOVA_DISCOVER_V1');
+                const targets = new Set(['255.255.255.255']);
+                const ifaces = os.networkInterfaces();
+                for (const k of Object.keys(ifaces)) {
+                    for (const iface of ifaces[k] || []) {
+                        if (iface.family === 'IPv4' && !iface.internal && iface.address && iface.netmask) {
+                            const ipParts = iface.address.split('.').map(Number);
+                            const maskParts = iface.netmask.split('.').map(Number);
+                            if (ipParts.length === 4 && maskParts.length === 4) {
+                                const bcast = ipParts.map((b, i) => (b | (~maskParts[i] & 255))).join('.');
+                                targets.add(bcast);
+                            }
+                        }
+                    }
+                }
+                targets.forEach(t => {
+                    try { sock.send(probe, 0, probe.length, 39282, t); } catch (_) {}
+                });
+            } catch (_) {}
+        });
+        setTimeout(finish, 1100);
+    });
+});
 
 ipcMain.handle('save-match-history', async (event, historyData) => {
     try {

@@ -103,11 +103,14 @@
 
     <!-- Màn hình nhập IP (chỉ hiện khi không tìm thấy máy chủ localhost) -->
     <div class="container" id="network-container" style="display: none;">
-        <h2>🔗 Kết nối Mạng</h2>
-        <p>Không tìm thấy máy chủ Quản trị trên máy tính này. Vui lòng nhập địa chỉ IP hoặc link Public của máy chủ:</p>
-        <input type="text" id="ipInput" placeholder="VD: 192.168.1.10:39281 hoặc link loca.lt" value="localhost:39281">
+        <h2>🔗 Kết nối Máy chủ</h2>
+        <p>Chọn máy chủ tự tìm thấy trong mạng LAN, kết nối Web Cloud hoặc nhập IP máy Admin:</p>
+        <div id="lanServersList" style="display:flex; flex-direction:column; gap:8px; margin-bottom:12px;"></div>
+        <button type="button" onclick="scanLanServers()" style="background: rgba(14,165,233,0.18); border: 1px solid rgba(56,189,248,0.45); box-shadow:none; margin-bottom:12px; font-size:12.5px; padding:9px;">📡 Quét lại máy chủ trong mạng LAN</button>
+        <input type="text" id="ipInput" placeholder="VD: 192.168.1.10 (tự thêm :39281)" value="">
         <div id="networkError" class="error-msg">Không thể kết nối!</div>
         <button onclick="connectManual()">KẾT NỐI NGAY</button>
+        <button type="button" onclick="connectCloud()" style="margin-top:10px; background: rgba(99,102,241,0.18); border: 1px solid rgba(129,140,248,0.45); box-shadow:none; font-size:13px; padding:10px;">☁️ Kết nối Web Cloud (econova.sytes.net)</button>
     </div>
     
     <!-- Màn hình Xác thực (hiện sau khi đã kết nối IP thành công) -->
@@ -150,31 +153,93 @@
                 } else throw new Error("Not OK");
             })
             .catch(e => {
-                // Không tìm thấy, hiện form để nhập IP
+                // Không tìm thấy máy chủ nội bộ -> hiện màn chọn LAN / Cloud / nhập tay & tự quét LAN!
                 document.getElementById('loading').style.display = 'none';
                 document.getElementById('network-container').style.display = 'block';
+                const savedUrl = (() => { try { return localStorage.getItem('econova_last_server_url') || ''; } catch(_) { return ''; } })();
+                if (savedUrl) document.getElementById('ipInput').value = savedUrl;
+                scanLanServers();
             });
 
-        function connectManual() {
-            let ip = document.getElementById('ipInput').value.trim();
-            if (!ip) return;
-            if (!ip.startsWith('http://') && !ip.startsWith('https://')) {
+        function normalizeServerUrl(raw) {
+            let ip = String(raw || '').trim().replace(/\/+$/, '');
+            if (!ip) return '';
+            if (!/^https?:\/\//i.test(ip)) {
                 ip = 'http://' + ip;
             }
-            
+            try {
+                const u = new URL(ip);
+                // Auto-append :39281 for bare LAN IPv4 / localhost without explicit port
+                if (!u.port && u.protocol === 'http:' && (/^(\d{1,3}\.){3}\d{1,3}$/.test(u.hostname) || u.hostname === 'localhost')) {
+                    u.port = '39281';
+                }
+                return u.origin;
+            } catch (_) {
+                return ip;
+            }
+        }
+
+        async function scanLanServers() {
+            const listEl = document.getElementById('lanServersList');
+            if (!listEl) return;
+            if (!window.electronAPI || typeof window.electronAPI.discoverLanServers !== 'function') {
+                listEl.innerHTML = '';
+                return;
+            }
+            listEl.innerHTML = '<div style="font-size:12px; color:#7dd3fc;">📡 Đang quét máy chủ Admin trong mạng LAN...</div>';
+            try {
+                const servers = await window.electronAPI.discoverLanServers();
+                if (!servers || servers.length === 0) {
+                    listEl.innerHTML = '<div style="font-size:11.5px; color:#94a3b8;">Chưa thấy máy chủ LAN tự động. Kiểm tra cùng Wi-Fi/Router & mở Firewall cổng 39281.</div>';
+                    return;
+                }
+                listEl.innerHTML = servers.map(s =>
+                    `<button type="button" onclick="connectToUrl('${s.url}')" style="background:linear-gradient(135deg,#059669,#0284c7); padding:10px 12px; border-radius:10px; font-size:13px;">⚡ ${s.hostName} (${s.ip}:${s.port}) — Bấm để vào</button>`
+                ).join('');
+            } catch (_) {
+                listEl.innerHTML = '';
+            }
+        }
+
+        function connectCloud() {
+            connectToUrl('https://econova.sytes.net');
+        }
+
+        function connectManual() {
+            const raw = document.getElementById('ipInput').value.trim();
+            if (!raw) return;
+            connectToUrl(normalizeServerUrl(raw));
+        }
+
+        function connectToUrl(ip) {
+            if (!ip) return;
             document.getElementById('networkError').style.display = 'none';
             document.getElementById('loading').style.display = 'block';
-            document.getElementById('loading').innerText = '⏳ Đang thử kết nối...';
+            document.getElementById('loading').innerText = '⏳ Đang kết nối tới ' + ip + '...';
             document.getElementById('network-container').style.display = 'none';
 
             fetch(ip + '/ping')
                 .then(r => {
-                    if(r.ok) {
-                        showAuthScreen(ip);
-                    } else throw new Error("Bad response");
+                    if (!r.ok) throw new Error('Bad response');
+                    try { localStorage.setItem('econova_last_server_url', ip); } catch (_) {}
+                    return fetch(ip + '/api/capabilities').then(c => c.ok ? c.json() : {}).catch(() => ({}));
+                })
+                .then(caps => {
+                    const isDesktopLan = Boolean(caps && (caps.isDesktopApp || caps.isDesktop));
+                    // On Desktop LAN, Display/OBS/Scoreboard connect straight in without hidden Admin PIN!
+                    if (isDesktopLan && ['screen', 'overlay', 'scoreboard'].includes(role)) {
+                        window.location.href = ip + '/' + role + '.html';
+                        return;
+                    }
+                    // On Cloud Web (multi-room), jump straight to the room portal / role page with PIN entry!
+                    if (!isDesktopLan && ['index', 'admin', 'mc', 'screen', 'overlay', 'scoreboard'].includes(role)) {
+                        window.location.href = ip + '/';
+                        return;
+                    }
+                    showAuthScreen(ip);
                 })
                 .catch(e => {
-                    document.getElementById('networkError').innerText = "❌ Không thể kết nối tới máy chủ!";
+                    document.getElementById('networkError').innerText = '❌ Không thể kết nối tới ' + ip + '! Kiểm tra cùng mạng LAN & Firewall cổng 39281.';
                     document.getElementById('networkError').style.display = 'block';
                     document.getElementById('loading').style.display = 'none';
                     document.getElementById('network-container').style.display = 'block';
