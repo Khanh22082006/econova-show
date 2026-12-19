@@ -533,7 +533,30 @@
         .turn-list { display: flex; gap: 5px; margin-top: 5px; flex-wrap: wrap; }
         .turn-item { background: var(--eco-input); border: 1px solid var(--eco-border); padding: 4px 9px; border-radius: 999px; display: flex; align-items: center; gap: 5px; font-weight: 700; font-size: 11.5px; }
         .turn-item.active { background: var(--eco-grad-success); border-color: transparent; color: #fff; box-shadow: 0 3px 10px rgba(16,185,129,0.35); }
-        .turn-item.played { opacity: 0.42; text-decoration: line-through; }
+        .turn-item.played { opacity: 0.72; }
+        .turn-item.played .turn-played-name { text-decoration: line-through; opacity: 0.75; }
+        .btn-reopen-turn {
+            margin-top: 5px;
+            padding: 2px 7px;
+            font-size: 10.5px;
+            border-radius: 6px;
+            background: rgba(6, 182, 212, 0.16);
+            color: #67e8f9;
+            border: 1px solid rgba(6, 182, 212, 0.45);
+            text-decoration: none !important;
+        }
+        .btn-reopen-turn:hover { background: rgba(6, 182, 212, 0.32); color: #fff; }
+        .all-finished-banner {
+            margin-bottom: 8px;
+            padding: 8px 10px;
+            border-radius: 8px;
+            background: rgba(245, 158, 11, 0.14);
+            border: 1px solid rgba(245, 158, 11, 0.45);
+            color: #fde68a;
+            font-size: 12px;
+            font-weight: 700;
+            text-align: center;
+        }
 
         /* Device Management — Ultra Compact Inline */
         .net-bottom-row {
@@ -913,7 +936,7 @@
             
             <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
                 <label data-i18n="adm_qset_main" style="white-space:nowrap; margin:0;">Đội chính:</label>
-                <select id="mainTeam" style="flex: 1; margin-bottom: 0;">
+                <select id="mainTeam" style="flex: 1; margin-bottom: 0;" onchange="if (typeof syncHopeStarButtons === 'function' && currentState) syncHopeStarButtons(currentState);">
                     <option value="-1" data-i18n="adm_qset_auto">-- Tự động theo Lượt --</option>
                     <option value="1" data-i18n="adm_qset_t1">Đội 1</option><option value="2" data-i18n="adm_qset_t2">Đội 2</option><option value="3" data-i18n="adm_qset_t3">Đội 3</option><option value="4" data-i18n="adm_qset_t4">Đội 4</option>
                 </select>
@@ -2294,6 +2317,10 @@
                 }
                 html += '</div>';
             }
+            const allTeamsFinished = isAllTeamsFinishedClient(currentState);
+            if (allTeamsFinished) {
+                html = `<div class="all-finished-banner">🏁 Tất cả các đội đã hoàn thành lượt thi! Bấm <b>"↺ Mở lại"</b> ở Mục 4 (nếu cần thi lại) hoặc <b>RESET GAME</b> để bắt đầu vòng mới.</div>` + html;
+            }
             container.innerHTML = html;
             
             const actions = document.getElementById('qSelectionActions');
@@ -2308,6 +2335,13 @@
                         pkgCount = 0;
                     }
                 }
+                const hasLockedPkg = Boolean(currentState && currentState.lockedPackage);
+                const isLastPkgQ = hasLockedPkg && pkgCount >= totalPkgQ;
+                const nextBtnLabel = hasLockedPkg
+                    ? (isLastPkgQ ? `🏁 KẾT THÚC LƯỢT (${pkgCount}/${totalPkgQ})` : `🚀 MỞ CÂU TIẾP THEO (${pkgCount}/${totalPkgQ})`)
+                    : '🚀 CHUYỂN CÂU';
+                const lockBtnDisabled = hasLockedPkg || allTeamsFinished;
+                const lockBtnLabel = hasLockedPkg ? '🔒 ĐÃ CHỐT GÓI' : (allTeamsFinished ? '🏁 ĐÃ XONG TẤT CẢ LƯỢT' : 'CHỐT GÓI CÂU HỎI');
 
                 actions.innerHTML = `
                     <div style="display: flex; gap: 10px; width: 100%; margin-bottom: 5px;">
@@ -2318,14 +2352,17 @@
                     </div>
                     <div style="display: flex; gap: 10px; width: 100%;">
                         ${mode == 1 ? `
-                            <button class="btn-blue" style="flex: 1;" id="btnOpenQ" onclick="setQuestion()" data-i18n="adm_open_q">🚀 MỞ CÂU HỎI</button>
+                            <button class="btn-blue" style="flex: 1; ${allTeamsFinished ? 'opacity:0.45; cursor:not-allowed;' : ''}" id="btnOpenQ" onclick="setQuestion()" ${allTeamsFinished ? 'disabled' : ''} data-i18n="adm_open_q">${allTeamsFinished ? '🏁 ĐÃ XONG TẤT CẢ LƯỢT' : '🚀 MỞ CÂU HỎI'}</button>
                         ` : `
-                            <button class="btn-primary" style="flex: 1.5; background: ${currentState && currentState.lockedPackage ? '#2ecc71' : '#9b59b6'}; font-weight: bold;" onclick="nextQuestionInPackage()">🚀 ${currentState && currentState.lockedPackage ? ('MỞ CÂU TIẾP THEO (' + pkgCount + '/' + totalPkgQ + ')') : 'CHUYỂN CÂU'}</button>
-                            <button class="btn-danger" style="flex: 1; background: #e74c3c; color: white; border: none; padding: 10px; border-radius: 5px; font-weight: bold; cursor: pointer;" onclick="cancelLockedPackage()">HUỶ GÓI</button>
-                            <button class="btn-orange" style="flex: 1.2; background: ${currentState && currentState.lockedPackage ? '#7f8c8d' : '#e67e22'}; font-weight: bold;" onclick="${currentState && currentState.lockedPackage ? '' : 'lockPackage()'}" ${currentState && currentState.lockedPackage ? 'disabled' : ''}>${currentState && currentState.lockedPackage ? '🔒 ĐÃ CHỐT GÓI' : 'CHỐT GÓI CÂU HỎI'}</button>
+                            <button class="btn-primary" style="flex: 1.5; background: ${hasLockedPkg ? (isLastPkgQ ? '#f59e0b' : '#2ecc71') : '#9b59b6'}; font-weight: bold; ${!hasLockedPkg ? 'opacity:0.5; cursor:not-allowed;' : ''}" onclick="nextQuestionInPackage()" ${!hasLockedPkg ? 'disabled' : ''}>${nextBtnLabel}</button>
+                            <button class="btn-danger" style="flex: 1; background: #e74c3c; color: white; border: none; padding: 10px; border-radius: 5px; font-weight: bold; cursor: pointer; ${!hasLockedPkg ? 'opacity:0.45; cursor:not-allowed;' : ''}" onclick="cancelLockedPackage()" ${!hasLockedPkg ? 'disabled' : ''}>HUỶ GÓI</button>
+                            <button class="btn-orange" style="flex: 1.2; background: ${lockBtnDisabled ? '#7f8c8d' : '#e67e22'}; font-weight: bold; ${lockBtnDisabled ? 'opacity:0.55; cursor:not-allowed;' : ''}" onclick="${lockBtnDisabled ? '' : 'lockPackage()'}" ${lockBtnDisabled ? 'disabled' : ''}>${lockBtnLabel}</button>
                         `}
                     </div>
                 `;
+                if (typeof syncHopeStarButtons === 'function' && currentState) {
+                    syncHopeStarButtons(currentState);
+                }
             }
         }
 
@@ -2449,18 +2486,92 @@
             socket.emit('syncPendingPackage', { mode: mode, package: packageData, playSound: playSound });
         }
 
-        function lockPackage() {
+        function isTeamFinishedClient(state, teamId) {
+            const id = parseInt(teamId, 10);
+            if (!state || isNaN(id) || id <= 0) return false;
+            const qPerTeam = (state.settings && parseInt(state.settings.questionsPerTeam, 10)) || 3;
+            const playedArr = Array.isArray(state.playedTeams) ? state.playedTeams : [];
+            const statsVal = (state.turnStats && state.turnStats[id]) || 0;
+            return playedArr.includes(id) || statsVal >= qPerTeam;
+        }
+
+        function isAllTeamsFinishedClient(state) {
+            if (!state || !Array.isArray(state.teams) || state.teams.length === 0) return false;
+            if (state.lockedPackage || (state.currentQuestion && state.currentQuestion.active)) return false;
+            const remaining = state.teams.filter(t => !isTeamFinishedClient(state, t.id));
+            return remaining.length === 0;
+        }
+
+        function getEffectiveUpcomingTeamId(state) {
+            if (!state) return null;
+            if (state.lockedPackage && state.lockedPackage.mainTeamId) return parseInt(state.lockedPackage.mainTeamId, 10);
+            if (state.currentQuestion && state.currentQuestion.active && state.currentQuestion.mainTeamId) return parseInt(state.currentQuestion.mainTeamId, 10);
             const teamSelect = document.getElementById('mainTeam');
-            let teamId = teamSelect ? parseInt(teamSelect.value, 10) : -1;
+            const selected = teamSelect ? parseInt(teamSelect.value, 10) : -1;
+            if (!isNaN(selected) && selected > 0 && !isTeamFinishedClient(state, selected)) return selected;
+            if (Array.isArray(state.turnOrder) && state.turnOrder.length > 0) return parseInt(state.turnOrder[0], 10);
+            return null;
+        }
+
+        function syncHopeStarButtons(state) {
+            if (!state) return;
+            const q = state.currentQuestion || {};
+            const hopeStarOn = q.isHopeStar === true;
+            const allFinished = isAllTeamsFinishedClient(state);
+            const activeTeamId = getEffectiveUpcomingTeamId(state);
+            const usedList = Array.isArray(state.hopeStarUsedTeams) ? state.hopeStarUsedTeams : [];
+            const alreadyUsed = activeTeamId && usedList.includes(activeTeamId);
+
+            let label = '⭐ BẬT NS HY VỌNG';
+            let bg = '#e67e22';
+            let disabled = false;
+
+            if (hopeStarOn) {
+                label = '⭐ TẮT NS HY VỌNG';
+                bg = '#e74c3c';
+                disabled = false;
+            } else if (allFinished) {
+                label = '⭐ NS HY VỌNG';
+                bg = '#475569';
+                disabled = true;
+            } else if (alreadyUsed) {
+                label = '⭐ ĐÃ DÙNG NS HY VỌNG';
+                bg = '#475569';
+                disabled = true;
+            }
+
+            ['btnToggleHopeStar1', 'btnToggleHopeStar2'].forEach(function(bid) {
+                const btn = document.getElementById(bid);
+                if (btn) {
+                    btn.innerText = label;
+                    btn.style.background = bg;
+                    btn.disabled = disabled;
+                    btn.style.opacity = disabled ? '0.55' : '1';
+                    btn.style.cursor = disabled ? 'not-allowed' : 'pointer';
+                }
+            });
+        }
+
+        function lockPackage() {
+            if (isAllTeamsFinishedClient(currentState)) {
+                showAdminToast('🏁 Tất cả các đội đã hoàn thành lượt thi! Dùng "↺ Mở lại" hoặc "Reset Game".', 'warning', 3800);
+                return;
+            }
+            const teamSelect = document.getElementById('mainTeam');
+            let rawSelected = teamSelect ? parseInt(teamSelect.value, 10) : -1;
+            let teamId = rawSelected;
             if (isNaN(teamId) || teamId <= 0) {
+                // Chế độ Tự động theo Lượt: luôn lấy đúng turnOrder[0] và KHÔNG ghi đè dropdown!
                 if (currentState && currentState.turnOrder && currentState.turnOrder.length > 0) {
                     teamId = currentState.turnOrder[0];
-                } else if (currentState && currentState.teams && currentState.teams.length > 0) {
-                    teamId = currentState.teams[0].id;
                 } else {
-                    teamId = 1;
+                    showAdminToast('🏁 Không còn đội nào chưa chơi!', 'warning', 3500);
+                    return;
                 }
-                if (teamSelect) teamSelect.value = teamId;
+            } else if (isTeamFinishedClient(currentState, teamId)) {
+                showAdminToast('⛔ Đội này đã hoàn thành lượt thi! Đã tự chuyển về Tự động theo Lượt.', 'error', 3800);
+                if (teamSelect) teamSelect.value = '-1';
+                return;
             }
             
             const mode = getCleanSelectionMode();
@@ -2490,7 +2601,7 @@
             
             const statusInd = document.getElementById('statusIndicator');
             if (statusInd) {
-                statusInd.innerText = '🔒 ĐÃ CHỐT GÓI CÂU HỎI — BẤM "CHUYỂN CÂU" ĐỂ MỞ';
+                statusInd.innerText = '🔒 ĐÃ CHỐT GÓI CÂU HỎI — BẤM "MỞ CÂU TIẾP THEO" ĐỂ MỞ';
                 statusInd.style.background = '#e67e22';
             }
             
@@ -2498,12 +2609,12 @@
         }
 
         function cancelLockedPackage() {
-            socket.emit('nextQuestionInPackage', { cancel: true }); // We'll add cancel logic later if needed, but for now we'll just reload page or add custom socket event. Actually, just send a new socket event.
-            socket.emit('updateSettings', {}); // trigger update to clear lockedPackage (Need server logic for this)
+            adminSelectedQuestions = [];
+            socket.emit('nextQuestionInPackage', { cancel: true });
         }
 
         function nextQuestionInPackage() {
-            if (!currentState.lockedPackage) return;
+            if (!currentState || !currentState.lockedPackage) return;
             let pkg = currentState.lockedPackage;
             let targetIndex = pkg.currentIndex + 1;
             if (targetIndex < pkg.questions.length) {
@@ -2539,20 +2650,32 @@
                 }
                 
                 currentVideoUrl = vid;
-                let isHopeStar = (currentState && currentState.currentQuestion && currentState.currentQuestion.isHopeStar) ? true : false;
+                // Chỉ giữ isHopeStar nếu đang chuẩn bị mở câu 1 (currentIndex === -1) và đã bật sao trước đó
+                let isHopeStar = (pkg.currentIndex === -1 && currentState && currentState.currentQuestion && currentState.currentQuestion.isHopeStar) ? true : false;
                 socket.emit('nextQuestionInPackage', { text: text, answer: answer, vid: vid, idx: newIdx, revealOnly: false, isHopeStar: isHopeStar });
             } else {
-                finishTurn();
+                adminSelectedQuestions = [];
+                socket.emit('nextQuestionInPackage', { revealOnly: false });
             }
         }
 
         // GAME CONTROL
         function toggleHopeStar() {
-            const teamId = parseInt(document.getElementById('mainTeam').value);
-            socket.emit('toggleHopeStar', teamId);
-            var language = document.getElementById('settingLanguage').value || 'vi';
-            document.getElementById('statusIndicator').innerText = t('adm_q_selected', language) + t('adm_star_added', language);
-            document.getElementById('statusIndicator').style.background = "#f39c12";
+            const isCurrentlyOn = Boolean(currentState && currentState.currentQuestion && currentState.currentQuestion.isHopeStar);
+            if (!isCurrentlyOn) {
+                if (isAllTeamsFinishedClient(currentState)) {
+                    showAdminToast('🏁 Tất cả các đội đã hoàn thành lượt thi!', 'warning', 3200);
+                    return;
+                }
+                const targetTeamId = getEffectiveUpcomingTeamId(currentState);
+                const usedList = (currentState && Array.isArray(currentState.hopeStarUsedTeams)) ? currentState.hopeStarUsedTeams : [];
+                if (targetTeamId && usedList.includes(targetTeamId)) {
+                    showAdminToast('⭐ Đội này đã sử dụng Ngôi sao Hy vọng trong lượt thi!', 'warning', 3500);
+                    return;
+                }
+            }
+            const rawTeam = parseInt(document.getElementById('mainTeam').value, 10);
+            socket.emit('toggleHopeStar', isNaN(rawTeam) ? -1 : rawTeam);
         }
 
         function claimTurnForMainTeam() {
@@ -2637,7 +2760,17 @@
 
         function setQuestion() {
             try {
-                const teamId = parseInt(document.getElementById('mainTeam').value);
+                if (isAllTeamsFinishedClient(currentState)) {
+                    showAdminToast('🏁 Tất cả các đội đã hoàn thành lượt thi! Dùng "↺ Mở lại" hoặc "Reset Game".', 'warning', 3800);
+                    return;
+                }
+                const mainSel = document.getElementById('mainTeam');
+                let teamId = mainSel ? parseInt(mainSel.value, 10) : -1;
+                if (teamId > 0 && isTeamFinishedClient(currentState, teamId)) {
+                    showAdminToast('⛔ Đội này đã hoàn thành lượt thi! Đã tự chuyển về Tự động theo Lượt.', 'error', 3800);
+                    if (mainSel) mainSel.value = '-1';
+                    return;
+                }
                 const mode = getCleanSelectionMode();
                 if (mode !== 1) return; // Only mode 1
                 
@@ -3434,8 +3567,19 @@
         function correctBuzzedTeam() { socket.emit('correctBuzzedTeam', { pin: getAdminRoomPin() }); }
         function wrongBuzzedTeam() { socket.emit('wrongBuzzedTeam', { pin: getAdminRoomPin() }); }
         function closeQuestion() { socket.emit('closeQuestion', { pin: getAdminRoomPin() }); }
+        socket.on('actionError', (msg) => {
+            showAdminToast(msg || 'Thao tác không hợp lệ theo luật chơi!', 'error', 4200);
+        });
         function finishTurn() { socket.emit('finishTurn', { pin: getAdminRoomPin() }); }
         function finishTurnForTeam(id) { socket.emit('finishTurnForTeam', { teamId: id, pin: getAdminRoomPin() }); }
+        function reopenTurnForTeam(id) {
+            const teamObj = (currentState && Array.isArray(currentState.teams)) ? currentState.teams.find(t => t.id === id) : null;
+            const teamName = teamObj ? teamObj.name : ('Đội ' + id);
+            if (confirm(`Mở lại lượt thi cho ${teamName}?\n(Reset số câu đã chơi và quyền Ngôi sao Hy vọng của đội này — giữ nguyên điểm số hiện tại.)`)) {
+                socket.emit('reopenTurnForTeam', { teamId: id, pin: getAdminRoomPin() });
+                showAdminToast(`↺ Đã mở lại lượt thi cho ${teamName}`, 'info', 2500);
+            }
+        }
         function manualChangeInput(id, multiplier) { 
             let input = document.getElementById(`customPts${id}`);
             let pts = parseInt(input.value) || 0;
@@ -4214,20 +4358,66 @@
             renderTeamInputs();
             renderTeamSettings();
 
-            // 1. Inputs
+            // 1. Inputs — Tự động theo lượt & khoá cứng đội đã chơi
+            if (!Array.isArray(state.turnOrder)) {
+                state.turnOrder = [];
+            }
+            if (!Array.isArray(state.playedTeams)) {
+                state.playedTeams = [];
+            }
+            if (!Array.isArray(state.hopeStarUsedTeams)) {
+                state.hopeStarUsedTeams = [];
+            }
+            if (state.turnOrder.length === 0) {
+                const hasFinishedAny = (state.playedTeams.length > 0) || (state.turnStats && Object.values(state.turnStats).some(v => v > 0));
+                if (!hasFinishedAny && Array.isArray(state.teams)) {
+                    state.turnOrder = state.teams.map(t => t.id);
+                }
+            }
+
+            // Nếu gói trước vừa kết thúc (lockedPackage chuyển từ có sang null), xoá chọn tạm
+            if (window._prevHadLockedPackage && !state.lockedPackage) {
+                adminSelectedQuestions = [];
+            }
+            window._prevHadLockedPackage = Boolean(state.lockedPackage);
+
             const mainSel = document.getElementById('mainTeam');
-            if (mainSel.options.length - 1 !== state.teams.length) {
-                mainSel.innerHTML = `<option value="0">${t("adm_sel_team", currentGlobalLang)}</option>`;
-                state.teams.forEach(t => {
-                    let opt = document.createElement('option');
-                    opt.value = t.id;
-                    opt.text = t.name;
-                    mainSel.add(opt);
-                });
-            } else {
+            if (mainSel) {
+                let prevVal = mainSel.value;
+                if (prevVal === '0' || prevVal === '' || prevVal === undefined) prevVal = '-1';
+                const nextUpTeam = state.turnOrder.length > 0 ? state.teams.find(t => t.id === state.turnOrder[0]) : null;
+                const autoLabel = nextUpTeam
+                    ? `-- Tự động theo Lượt (Tiếp: ${nextUpTeam.name}) --`
+                    : '🏁 Tất cả các đội đã thi xong';
+
+                if (mainSel.options.length - 1 !== state.teams.length || (mainSel.options[0] && mainSel.options[0].value !== '-1')) {
+                    mainSel.innerHTML = `<option value="-1">${autoLabel}</option>`;
+                    state.teams.forEach(t => {
+                        let opt = document.createElement('option');
+                        opt.value = String(t.id);
+                        mainSel.add(opt);
+                    });
+                } else if (mainSel.options[0]) {
+                    mainSel.options[0].text = autoLabel;
+                }
+
                 state.teams.forEach((t, idx) => {
-                    if (mainSel.options[idx+1]) mainSel.options[idx+1].text = t.name;
+                    const opt = mainSel.options[idx + 1];
+                    if (!opt) return;
+                    const finished = isTeamFinishedClient(state, t.id);
+                    opt.value = String(t.id);
+                    opt.disabled = finished;
+                    opt.text = finished ? `${t.name} (Đã chơi — khoá)` : t.name;
                 });
+
+                // Nếu đội đang chọn vừa hoàn thành lượt (hoặc không còn hợp lệ) -> tự nhảy về Tự động (-1)
+                const prevNum = parseInt(prevVal, 10);
+                if (!isNaN(prevNum) && prevNum > 0 && isTeamFinishedClient(state, prevNum)) {
+                    mainSel.value = '-1';
+                    adminSelectedQuestions = [];
+                } else {
+                    mainSel.value = prevVal;
+                }
             }
             state.teams.forEach(t => {
                 if (!window.initialLoaded) {
@@ -4245,20 +4435,10 @@
             turnList.style.gap = '10px';
             turnList.style.width = '100%';
             turnList.innerHTML = '';
-            
-            if (!Array.isArray(state.turnOrder)) {
-                state.turnOrder = [];
-            }
-            if (state.turnOrder.length === 0) {
-                const hasFinishedAny = state.turnStats && Object.values(state.turnStats).some(v => v > 0);
-                if (!hasFinishedAny && Array.isArray(state.teams)) {
-                    state.turnOrder = state.teams.map(t => t.id);
-                }
-            }
 
-            const playedTeams = state.teams.filter(team => !state.turnOrder.includes(team.id));
+            const playedTeams = state.teams.filter(team => isTeamFinishedClient(state, team.id) || !state.turnOrder.includes(team.id));
             playedTeams.forEach(team => {
-                turnList.innerHTML += `<div class="turn-item played" style="flex: 1; padding: 10px; text-align: center; display: flex; flex-direction: column; justify-content: center; min-width: 0;"><div style="font-weight: bold; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${team.name}</div><div style="font-size: 11px; margin-top: 5px;">${window.t("adm_to_played", currentGlobalLang)}</div></div>`;
+                turnList.innerHTML += `<div class="turn-item played" style="flex: 1; padding: 8px 6px; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0;"><div class="turn-played-name" style="font-weight: bold; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;">${team.name}</div><div style="font-size: 10.5px; color:#94a3b8; margin-top: 2px;">${window.t("adm_to_played", currentGlobalLang)}</div><button type="button" class="btn-reopen-turn" onclick="reopenTurnForTeam(${team.id})" title="Cho đội này thi lại lượt (reset số câu & NS Hy vọng)">↺ Mở lại</button></div>`;
             });
             
             state.turnOrder.forEach((tid, idx) => {
@@ -4424,17 +4604,8 @@
                 }
             }
 
-            // Hope Star Button Update
-            var hopeStarOn = q.isHopeStar === true;
-            var hopeStarBtnLabel = hopeStarOn ? '⭐ TắT NS HY VỌNG' : '⭐ BẬT NS HY VỌNG';
-            var hopeStarBtnBg = hopeStarOn ? '#e74c3c' : '#e67e22';
-            ['btnToggleHopeStar1', 'btnToggleHopeStar2'].forEach(function(bid) {
-                var btn = document.getElementById(bid);
-                if (btn) {
-                    btn.innerText = hopeStarBtnLabel;
-                    btn.style.background = hopeStarBtnBg;
-                }
-            });
+            // Hope Star Button Update (1 lần/đội + khoá khi đã dùng hoặc hết lượt)
+            syncHopeStarButtons(state);
 
             // 5. Scoreboard
             const container = document.getElementById('team-container');

@@ -51,6 +51,8 @@ class RoomManager {
             buzzTimes: {},
             turnOrder: [1, 2, 3, 4],
             turnStats: {},
+            playedTeams: [],
+            hopeStarUsedTeams: [],
             isGridVisibleOnOverlay: false,
             playedQuestions: { "10": [], "20": [], "40": [] },
             scoreLog: [],
@@ -118,8 +120,11 @@ class RoomManager {
         initialGameState.teams = cleanTeams;
         initialGameState.turnOrder = cleanTeams.map(t => t.id);
         initialGameState.turnStats = {};
+        initialGameState.playedTeams = [];
+        initialGameState.hopeStarUsedTeams = [];
         initialGameState.activeTeam = cleanTeams.length > 0 ? cleanTeams[0].id : 1;
         initialGameState.playedQuestions = { "10": [], "20": [], "40": [] };
+        initialGameState.questionCount = initialGameState.questionCount || { "10": 12, "20": 12, "40": 12 };
         initialGameState.currentQuestion = { active: false, points: 0, mainTeamId: null, isHopeStar: false, deductedFromMain: false, text: "", answer: "", idx: null, isHidden: true };
         const cleanMode = typeof questionSelectionMode === 'string' ? (parseInt(questionSelectionMode.replace(/\D/g, ''), 10) || 1) : (parseInt(questionSelectionMode, 10) || 1);
         initialGameState.settings = initialGameState.settings || {};

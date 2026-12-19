@@ -346,7 +346,9 @@ function restoreRoomsFromSnapshot(data) {
             room.gameState.isRoomOpen = true;
             room.gameState.roomPIN = r.pin;
             room.lastActive = Date.now();
-            if (!Array.isArray(room.gameState.turnOrder) || (room.gameState.turnOrder.length === 0 && (!room.gameState.turnStats || Object.keys(room.gameState.turnStats).length === 0))) {
+            if (!Array.isArray(room.gameState.playedTeams)) room.gameState.playedTeams = [];
+            if (!Array.isArray(room.gameState.hopeStarUsedTeams)) room.gameState.hopeStarUsedTeams = [];
+            if (!Array.isArray(room.gameState.turnOrder) || (room.gameState.turnOrder.length === 0 && room.gameState.playedTeams.length === 0 && (!room.gameState.turnStats || Object.keys(room.gameState.turnStats).length === 0))) {
                 room.gameState.turnOrder = (room.gameState.teams || []).map(t => t.id);
             }
             count++;
@@ -1462,6 +1464,8 @@ let gameState = {
     playedQuestions: (savedData && savedData.playedQuestions) || { "10": [], "20": [], "40": [] },
     turnOrder: (savedData && savedData.turnOrder) || [], // Array of teamIds in order of play
     turnStats: (savedData && savedData.turnStats) || {}, // { teamId: questionsPlayedCount }
+    playedTeams: (savedData && savedData.playedTeams) || [], // Explicit list of teamIds that finished their turn
+    hopeStarUsedTeams: (savedData && savedData.hopeStarUsedTeams) || [], // TeamIds that already used Hope Star this round
     buzzerTimeout: null, // For 5s automatic lock
     settings: (savedData && savedData.settings) || { theme: 'default', brightness: 100, scale: 100, avatarSize: 100, avatarOverlap: 10, teamCount: 4, questionsPerTeam: 3, questionSelectionMode: 1, mode2Rows: 3, mode2StartQ: 1, globalFontEnabled: false, fontGlobal: 'SF Pro Display Bold', fontGeneral: 'SF Pro Display Bold', fontTeamName: 'SF Pro Display Bold', fontScore: 'Orbitron', fontQuestion: 'SF Pro Display Bold', hideRound2Graphics: true },
     lockedTeams: (savedData && savedData.lockedTeams) || [],
@@ -1604,41 +1608,108 @@ function updateTeamScore(teamId, points, reason = "Chỉnh sửa thủ công", t
     }
 }
 
+function ensureTurnRuleArrays(targetState) {
+    if (!targetState) return;
+    if (!targetState.turnStats || typeof targetState.turnStats !== 'object') targetState.turnStats = {};
+    if (!Array.isArray(targetState.playedTeams)) targetState.playedTeams = [];
+    if (!Array.isArray(targetState.hopeStarUsedTeams)) targetState.hopeStarUsedTeams = [];
+    if (!Array.isArray(targetState.turnOrder)) targetState.turnOrder = [];
+    const qPerTeam = (targetState.settings && parseInt(targetState.settings.questionsPerTeam, 10)) || 3;
+    // Backfill legacy rooms where turnStats reached qPerTeam before playedTeams existed
+    (targetState.teams || []).forEach(t => {
+        const stats = targetState.turnStats[t.id] || 0;
+        if (stats >= qPerTeam && !targetState.playedTeams.includes(t.id)) {
+            targetState.playedTeams.push(t.id);
+        }
+    });
+}
+
+function isTeamFinished(targetState, teamId) {
+    const id = parseInt(teamId, 10);
+    if (isNaN(id) || id <= 0) return false;
+    ensureTurnRuleArrays(targetState);
+    const qPerTeam = (targetState.settings && parseInt(targetState.settings.questionsPerTeam, 10)) || 3;
+    return targetState.playedTeams.includes(id) || ((targetState.turnStats[id] || 0) >= qPerTeam);
+}
+
+function markHopeStarUsed(targetState, teamId) {
+    const id = parseInt(teamId, 10);
+    if (isNaN(id) || id <= 0) return;
+    ensureTurnRuleArrays(targetState);
+    if (!targetState.hopeStarUsedTeams.includes(id)) {
+        targetState.hopeStarUsedTeams.push(id);
+    }
+}
+
+function emitActionError(socket, message) {
+    if (socket && typeof socket.emit === 'function') {
+        socket.emit('actionError', message);
+    }
+}
+
+function markTeamTurnFinished(targetState, teamId) {
+    const id = parseInt(teamId, 10);
+    ensureTurnRuleArrays(targetState);
+    const qPerTeam = (targetState.settings && parseInt(targetState.settings.questionsPerTeam, 10)) || 3;
+    if (!isNaN(id) && id > 0) {
+        if (targetState.forcedTeamId === id) targetState.forcedTeamId = null;
+        targetState.turnStats[id] = Math.max(targetState.turnStats[id] || 0, qPerTeam);
+        if (!targetState.playedTeams.includes(id)) targetState.playedTeams.push(id);
+        targetState.turnOrder = targetState.turnOrder.filter(tid => tid !== id);
+    }
+    if (targetState.currentQuestion && targetState.currentQuestion.isHopeStar && targetState.currentQuestion.mainTeamId === id && targetState.currentQuestion.active) {
+        markHopeStarUsed(targetState, id);
+    }
+    targetState.currentQuestion = {
+        active: false,
+        resolved: false,
+        points: 0,
+        mainTeamId: null,
+        isHopeStar: false,
+        deductedFromMain: false,
+        text: "",
+        answer: "",
+        idx: null,
+        isHidden: true
+    };
+    targetState.buzzedTeam = null;
+    targetState.isBuzzerLocked = true;
+    clearBuzzerTimeout(targetState);
+    if (targetState.lockedPackage && (isNaN(id) || targetState.lockedPackage.mainTeamId === id)) {
+        targetState.lockedPackage = null;
+    }
+    targetState.pendingPackage = null;
+    targetState.isGridVisibleOnOverlay = false;
+    updateTurnOrder(targetState, false);
+}
+
 function updateTurnOrder(targetState = gameState, lockActive = true) {
     if (typeof targetState === 'boolean') {
         lockActive = targetState;
         targetState = gameState;
     }
     targetState = targetState || gameState;
+    ensureTurnRuleArrays(targetState);
     let rule = (targetState.settings && targetState.settings.turnOrderRule) || 'mode_asc';
     let qPerTeam = (targetState.settings && targetState.settings.questionsPerTeam) || 3;
     let allTeams = targetState.teams || [];
 
-    // Filter out teams that have finished their turn
-    let remainingTeams = allTeams.filter(t => {
-        let stats = (targetState.turnStats && targetState.turnStats[t.id]) || 0;
-        return stats < qPerTeam;
-    });
+    // Filter out teams that have finished their turn (strictly respects playedTeams + turnStats)
+    let remainingTeams = allTeams.filter(t => !isTeamFinished(targetState, t.id));
 
     if (remainingTeams.length === 0) {
         targetState.turnOrder = [];
         return;
     }
 
-    // Determine which teams to sort
+    // Sort all unplayed teams so reopened teams are always included
     let teamsToSort = remainingTeams;
-    if (Array.isArray(targetState.turnOrder) && targetState.turnOrder.length > 0) {
-        let inTurnOrder = remainingTeams.filter(t => targetState.turnOrder.includes(t.id));
-        if (inTurnOrder.length > 0) {
-            teamsToSort = inTurnOrder;
-        }
-    }
 
     let lockedTeamId = null;
     if (lockActive && targetState.turnOrder && targetState.turnOrder.length > 0) {
         let candidate = targetState.turnOrder[0];
-        let candStats = (targetState.turnStats && targetState.turnStats[candidate]) || 0;
-        if (candStats < qPerTeam) {
+        if (!isTeamFinished(targetState, candidate)) {
+            let candStats = (targetState.turnStats && targetState.turnStats[candidate]) || 0;
             let hasStarted = (candStats > 0);
             let isActive = (targetState.currentQuestion && targetState.currentQuestion.active && targetState.currentQuestion.mainTeamId === candidate);
             let hasLocked = (targetState.lockedPackage && targetState.lockedPackage.mainTeamId === candidate);
@@ -2193,39 +2264,70 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         broadcastState(socket);
     });
 
-    // --- ADMIN: Bật/Tắt Ngôi sao hy vọng ---
+    // --- ADMIN: Bật/Tắt Ngôi sao hy vọng (giới hạn 1 lần/đội) ---
     socket.on('toggleHopeStar', (teamId) => {
         const state = getActiveState(socket);
+        ensureTurnRuleArrays(state);
         if (!state.currentQuestion) {
             state.currentQuestion = { active: false, isHopeStar: false, points: 0, isHidden: true, mainTeamId: null };
         }
         var wasOn = Boolean(state.currentQuestion.isHopeStar);
-        state.currentQuestion.isHopeStar = !wasOn;
 
-        if (state.currentQuestion.isHopeStar) {
-            // Đang bật: gán đội
-            let targetTeam = parseInt(teamId);
-            if (targetTeam === -1 && state.turnOrder && state.turnOrder.length > 0) {
-                targetTeam = state.turnOrder[0];
-            } else if (targetTeam === -1) {
-                targetTeam = 1;
+        if (!wasOn) {
+            // Đang bật: xác định đội mục tiêu
+            let targetTeam = null;
+            if (state.lockedPackage && state.lockedPackage.mainTeamId) {
+                targetTeam = parseInt(state.lockedPackage.mainTeamId, 10);
+            } else if (state.currentQuestion.active && state.currentQuestion.mainTeamId) {
+                targetTeam = parseInt(state.currentQuestion.mainTeamId, 10);
+            } else {
+                const parsed = parseInt(teamId, 10);
+                if (!isNaN(parsed) && parsed > 0) {
+                    targetTeam = parsed;
+                } else if (state.turnOrder && state.turnOrder.length > 0) {
+                    targetTeam = state.turnOrder[0];
+                }
             }
+
+            if (!targetTeam || isNaN(targetTeam)) {
+                emitActionError(socket, '🏁 Tất cả các đội đã hoàn thành lượt thi — không thể bật Ngôi sao Hy vọng!');
+                return;
+            }
+            if (isTeamFinished(state, targetTeam)) {
+                const tObj = (state.teams || []).find(t => t.id === targetTeam);
+                emitActionError(socket, `⛔ ${tObj ? tObj.name : ('Đội ' + targetTeam)} đã hoàn thành lượt thi!`);
+                return;
+            }
+            if (state.hopeStarUsedTeams.includes(targetTeam)) {
+                const tObj = (state.teams || []).find(t => t.id === targetTeam);
+                emitActionError(socket, `⭐ ${tObj ? tObj.name : ('Đội ' + targetTeam)} đã dùng Ngôi sao Hy vọng trong lượt này rồi!`);
+                return;
+            }
+
+            state.currentQuestion.isHopeStar = true;
             state.currentQuestion.mainTeamId = targetTeam;
             broadcastState(socket);
             playSoundInRoom(socket, 'hope_star');
         } else {
-            // Đang tắt
+            // Đang tắt (nếu câu chưa chấm thì không tính đã dùng)
+            state.currentQuestion.isHopeStar = false;
             broadcastState(socket);
         }
     });
 
-        // --- ADMIN: Ép chọn lượt chơi (cho đội) ---
+        // --- ADMIN: Ép chọn lượt chơi (cho đội chưa chơi) ---
     socket.on('forceTurn', (data) => {
         const state = getActiveState(socket);
         if (!state) return;
+        ensureTurnRuleArrays(state);
         let teamId = (typeof data === 'object' && data !== null) ? data.teamId : data;
         teamId = parseInt(teamId);
         if (isNaN(teamId)) return;
+        if (isTeamFinished(state, teamId)) {
+            const tObj = (state.teams || []).find(t => t.id === teamId);
+            emitActionError(socket, `⛔ ${tObj ? tObj.name : ('Đội ' + teamId)} đã chơi xong! Hãy bấm "Mở lại lượt" trước nếu muốn cho thi lại.`);
+            return;
+        }
 
         state.forcedTeamId = teamId;
         // Find team in turnOrder and move to front
@@ -2251,26 +2353,44 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         broadcastState(socket);
     });
 
-    // --- ADMIN: Đặt câu hỏi ---
+    // --- ADMIN: Đặt câu hỏi (Mode 1) ---
     socket.on('setQuestion', (data) => {
         const state = getActiveState(socket);
-try {
-            // If mainTeamId is not provided (auto), pick the first one from turnOrder
-            let mainTeamId = data.mainTeamId;
-            if (!mainTeamId || mainTeamId === -1) {
+        try {
+            ensureTurnRuleArrays(state);
+            updateTurnOrder(state, true);
+            // If mainTeamId is not provided (auto), pick the first unplayed team from turnOrder
+            let mainTeamId = parseInt(data && data.mainTeamId, 10);
+            if (isNaN(mainTeamId) || mainTeamId <= 0) {
                 if (state.turnOrder && state.turnOrder.length > 0) {
                     mainTeamId = state.turnOrder[0];
                 } else {
-                    mainTeamId = 1; // Fallback
+                    emitActionError(socket, '🏁 Tất cả các đội đã hoàn thành lượt thi! Dùng "Mở lại lượt" hoặc "Reset Game" để chơi tiếp.');
+                    return;
                 }
             }
+
+            if (isTeamFinished(state, mainTeamId)) {
+                const tObj = (state.teams || []).find(t => t.id === mainTeamId);
+                emitActionError(socket, `⛔ ${tObj ? tObj.name : ('Đội ' + mainTeamId)} đã hoàn thành lượt thi! Không thể mở thêm câu hỏi.`);
+                return;
+            }
+
+            // If Admin manually selected another unplayed team, promote it to front of turnOrder
+            if (state.turnOrder && state.turnOrder[0] !== mainTeamId) {
+                state.forcedTeamId = mainTeamId;
+                state.turnOrder = [mainTeamId, ...state.turnOrder.filter(id => id !== mainTeamId)];
+            }
+
+            const canUseHopeStar = !state.hopeStarUsedTeams.includes(mainTeamId);
+            const hopeStarActive = Boolean(state.currentQuestion && state.currentQuestion.isHopeStar && canUseHopeStar);
 
             state.currentQuestion = {
                 active: true,
                 resolved: false,
                 points: data.points || 0,
                 mainTeamId: mainTeamId,
-                isHopeStar: (state.currentQuestion && state.currentQuestion.isHopeStar) ? true : false,
+                isHopeStar: hopeStarActive,
                 deductedFromMain: false,
                 text: data.text || "",
                 answer: data.answer || "",
@@ -2309,16 +2429,35 @@ try {
         const state = getActiveState(socket);
         try {
             if (!data) return;
+            ensureTurnRuleArrays(state);
+            updateTurnOrder(state, true);
+
+            if (state.lockedPackage) {
+                emitActionError(socket, '🔒 Đang có gói câu hỏi đã chốt! Hãy hoàn thành hoặc bấm "HUỶ GÓI" trước.');
+                return;
+            }
+
             const mode = typeof data.mode === 'string' ? (parseInt(String(data.mode).replace(/\D/g, ''), 10) || 1) : (parseInt(data.mode, 10) || 1);
             let mainTeamId = parseInt(data.mainTeamId, 10);
             if (isNaN(mainTeamId) || mainTeamId <= 0) {
                 if (state.turnOrder && state.turnOrder.length > 0) {
                     mainTeamId = state.turnOrder[0];
-                } else if (state.teams && state.teams.length > 0) {
-                    mainTeamId = state.teams[0].id;
                 } else {
-                    mainTeamId = 1;
+                    emitActionError(socket, '🏁 Tất cả các đội đã hoàn thành lượt thi! Dùng "Mở lại lượt" hoặc "Reset Game" để chơi tiếp.');
+                    return;
                 }
+            }
+
+            if (isTeamFinished(state, mainTeamId)) {
+                const tObj = (state.teams || []).find(t => t.id === mainTeamId);
+                emitActionError(socket, `⛔ ${tObj ? tObj.name : ('Đội ' + mainTeamId)} đã hoàn thành lượt thi! Không thể chốt thêm gói câu hỏi.`);
+                return;
+            }
+
+            // If Admin manually selected another unplayed team, promote it to front of turnOrder
+            if (state.turnOrder && state.turnOrder[0] !== mainTeamId) {
+                state.forcedTeamId = mainTeamId;
+                state.turnOrder = [mainTeamId, ...state.turnOrder.filter(id => id !== mainTeamId)];
             }
 
             let finalPackage = [];
@@ -2341,7 +2480,9 @@ try {
                 pkgArr.forEach(item => {
                     let points = (item && typeof item === 'object') ? parseInt(item.points, 10) : parseInt(item, 10);
                     if (isNaN(points)) return;
-                    let totalQs = state.questionCount[points] || 0;
+                    let totalQs = (state.questionCount && state.questionCount[points])
+                        || (state.questionBank && Array.isArray(state.questionBank[points]) ? state.questionBank[points].length : 0)
+                        || 12;
                     let played = state.playedQuestions[points] || [];
                     let available = [];
                     for (let i = 0; i < totalQs; i++) {
@@ -2411,26 +2552,54 @@ try {
     socket.on('nextQuestionInPackage', (data) => {
         try {
             const state = getActiveState(socket);
+            ensureTurnRuleArrays(state);
             if (!data) data = {};
+            let pkg = state.lockedPackage;
+
             if (data.cancel) {
+                // Hoàn trả các câu chưa mở (nếu chưa mở câu nào thì trả lại toàn bộ gói)
+                if (pkg && Array.isArray(pkg.questions)) {
+                    const startReturnIdx = (typeof pkg.currentIndex === 'number' && pkg.currentIndex >= 0) ? (pkg.currentIndex + 1) : 0;
+                    const pkgTeamId = pkg.mainTeamId;
+                    for (let i = startReturnIdx; i < pkg.questions.length; i++) {
+                        const q = pkg.questions[i];
+                        if (q && q.points !== undefined && q.idx !== undefined && q.idx !== -1) {
+                            if (Array.isArray(state.playedQuestions[q.points])) {
+                                state.playedQuestions[q.points] = state.playedQuestions[q.points].filter(x => x !== q.idx);
+                            }
+                            if (pkgTeamId && state.teamQuestionHistory && Array.isArray(state.teamQuestionHistory[pkgTeamId])) {
+                                state.teamQuestionHistory[pkgTeamId] = state.teamQuestionHistory[pkgTeamId].filter(
+                                    x => !(x.points == q.points && x.idx == q.idx)
+                                );
+                            }
+                        }
+                    }
+                }
                 state.lockedPackage = null;
                 state.pendingPackage = null;
-                
-                if (state.currentQuestion && state.currentQuestion.active) {
-                    state.currentQuestion.active = false;
-                    state.currentQuestion.mainTeamId = null;
-                    state.currentQuestion.isHopeStar = false;
-                    state.buzzedTeam = null;
-                    state.isBuzzerLocked = true;
-                    clearBuzzerTimeout(typeof state !== 'undefined' ? state : gameState);
-                }
-                state.currentQuestion = null;
+                state.isGridVisibleOnOverlay = false;
+                state.buzzedTeam = null;
+                state.isBuzzerLocked = true;
+                clearBuzzerTimeout(typeof state !== 'undefined' ? state : gameState);
+                state.currentQuestion = {
+                    active: false,
+                    resolved: false,
+                    points: 0,
+                    mainTeamId: null,
+                    isHopeStar: false,
+                    deductedFromMain: false,
+                    text: "",
+                    answer: "",
+                    idx: null,
+                    isHidden: true
+                };
+                updateTurnOrder(state, true);
                 broadcastState(socket);
                 return;
             }
 
-            let pkg = state.lockedPackage;
             if (!pkg || !Array.isArray(pkg.questions)) return;
+            const pkgMainTeamId = parseInt(pkg.mainTeamId || (state.currentQuestion && state.currentQuestion.mainTeamId), 10) || null;
 
             if (data.revealOnly) {
                 if (state.currentQuestion) {
@@ -2441,7 +2610,7 @@ try {
                     if (pkg.questions[pkg.currentIndex]) {
                         state.currentQuestion.points = pkg.questions[pkg.currentIndex].points;
                     }
-                    if (data.isHopeStar !== undefined) {
+                    if (data.isHopeStar !== undefined && pkgMainTeamId && !state.hopeStarUsedTeams.includes(pkgMainTeamId)) {
                         state.currentQuestion.isHopeStar = Boolean(data.isHopeStar);
                     }
                 }
@@ -2449,13 +2618,14 @@ try {
                 return;
             }
 
-            if (pkg.currentIndex >= 0) {
-                let mainTeamId = pkg.mainTeamId || (state.currentQuestion ? state.currentQuestion.mainTeamId : null);
-                if (mainTeamId !== null) {
-                    if (!state.turnStats) state.turnStats = {};
-                    if (!state.turnStats[mainTeamId]) state.turnStats[mainTeamId] = 0;
-                    state.turnStats[mainTeamId]++;
+            const prevIndex = pkg.currentIndex;
+            if (prevIndex >= 0 && pkgMainTeamId !== null) {
+                // Nếu câu vừa xong có bật Ngôi sao Hy vọng -> đánh dấu đã dùng
+                if (state.currentQuestion && state.currentQuestion.isHopeStar) {
+                    markHopeStarUsed(state, pkgMainTeamId);
                 }
+                // Tính chính xác số câu đã hoàn thành trong gói (không bị đếm trùng)
+                state.turnStats[pkgMainTeamId] = Math.max(state.turnStats[pkgMainTeamId] || 0, prevIndex + 1);
             }
 
             pkg.currentIndex++;
@@ -2471,13 +2641,20 @@ try {
                     qVid = state.questionBank[qData.points][qData.idx].vid || "";
                 }
 
-                let hopeStarActive = (data.isHopeStar !== undefined) ? Boolean(data.isHopeStar) : ((state.currentQuestion && state.currentQuestion.isHopeStar) ? true : false);
+                // Câu đầu tiên (prevIndex === -1): giữ Hope Star nếu Admin bật sẵn trước khi mở câu 1 và đội chưa dùng.
+                // Từ câu 2 trở đi (prevIndex >= 0): luôn reset isHopeStar về false để tránh dính sao từ câu trước!
+                let hopeStarActive = false;
+                if (prevIndex === -1 && pkgMainTeamId && !state.hopeStarUsedTeams.includes(pkgMainTeamId)) {
+                    hopeStarActive = (data.isHopeStar !== undefined)
+                        ? Boolean(data.isHopeStar)
+                        : Boolean(state.currentQuestion && state.currentQuestion.isHopeStar);
+                }
 
                 state.currentQuestion = {
                     active: true,
                     resolved: false,
                     points: qData.points || 0,
-                    mainTeamId: pkg.mainTeamId || 1,
+                    mainTeamId: pkgMainTeamId || 1,
                     isHopeStar: hopeStarActive,
                     deductedFromMain: false,
                     text: qText,
@@ -2492,28 +2669,17 @@ try {
                 resetBuzzerState(typeof state !== 'undefined' ? state : gameState);
                 broadcastState(socket);
             } else {
-                // End of package
-                state.lockedPackage = null;
-                state.pendingPackage = null;
-                state.isGridVisibleOnOverlay = false;
-                if (state.currentQuestion) {
-                    state.currentQuestion.active = false;
-                    state.currentQuestion.mainTeamId = null;
-                    state.currentQuestion.isHopeStar = false;
-                    state.currentQuestion.resolved = false;
+                // Hết gói -> kết thúc đúng lượt của đội đang chơi trong gói!
+                if (pkgMainTeamId !== null) {
+                    markTeamTurnFinished(state, pkgMainTeamId);
+                } else {
+                    state.lockedPackage = null;
+                    state.pendingPackage = null;
+                    state.isGridVisibleOnOverlay = false;
+                    updateTurnOrder(state, false);
                 }
-                state.buzzedTeam = null;
-                state.isBuzzerLocked = true;
-                clearBuzzerTimeout(typeof state !== 'undefined' ? state : gameState);
-
-                if (mainTeamId !== null) {
-                    if (state.turnStats && state.turnStats[mainTeamId] >= (state.settings.questionsPerTeam || 3)) {
-                        if (state.turnOrder) state.turnOrder = state.turnOrder.filter(id => id !== mainTeamId);
-                        playSoundInRoom(socket, 'finish_turn');
-                    }
-                }
-                updateTurnOrder(state);
                 broadcastState(socket);
+                playSoundInRoom(socket, 'finish_turn');
             }
         } catch (err) {
             console.error("Lỗi khi nextQuestionInPackage:", err);
@@ -2556,7 +2722,10 @@ state.activeBankSlot = slotId;
             if (state.scoreLog.length > 50) state.scoreLog.pop();
         }
         q.resolved = true;
-        // Không reset isHopeStar ở đây - để MC tắt thủ công
+        if (q.isHopeStar && q.mainTeamId) {
+            markHopeStarUsed(state, q.mainTeamId);
+        }
+        // Giữ q.isHopeStar hiển thị đến khi chuyển câu/đóng câu, nhưng đã đánh dấu đã dùng
         if (state.turnStats && state.turnStats[q.mainTeamId] >= (state.settings.questionsPerTeam || 3)) {
             state.turnOrder = state.turnOrder.filter(id => id !== q.mainTeamId);
         }
@@ -2601,6 +2770,7 @@ state.activeBankSlot = slotId;
                 state.scoreLog.unshift({ id: require('crypto').randomUUID(), time: Date.now(), teamId: team.id, delta: -q.points, reason: "Đội chính SAI (Ngôi sao hy vọng)" });
                 if (state.scoreLog.length > 50) state.scoreLog.pop();
             }
+            markHopeStarUsed(state, q.mainTeamId);
             q.deductedFromMain = true;
         }
 
@@ -2724,35 +2894,43 @@ state.activeBankSlot = slotId;
         playSoundInRoom(socket, 'wrong');
     });
 
-    // --- ADMIN: Đóng câu hỏi, quay về Grid ---
+    // --- ADMIN: Đóng câu hỏi, quay về Grid (Mode 1) hoặc chỉ ẩn câu hiện tại nếu đang trong gói (Mode 2/3) ---
     socket.on('closeQuestion', () => {
         const state = getActiveState(socket);
+        ensureTurnRuleArrays(state);
         let mainTeamId = (state.currentQuestion && state.currentQuestion.mainTeamId) ? state.currentQuestion.mainTeamId : null;
+        let hadHopeStar = Boolean(state.currentQuestion && state.currentQuestion.active && state.currentQuestion.isHopeStar);
+
+        if (hadHopeStar && mainTeamId) {
+            markHopeStarUsed(state, mainTeamId);
+        }
 
         if (state.currentQuestion) {
             state.currentQuestion.active = false;
-            state.currentQuestion.mainTeamId = null;
             state.currentQuestion.isHopeStar = false;
             state.currentQuestion.resolved = false; // Reset trạng thái
+            if (!state.lockedPackage) {
+                state.currentQuestion.mainTeamId = null;
+            }
         }
 
         state.buzzedTeam = null;
         state.isBuzzerLocked = true;
-
         clearBuzzerTimeout(typeof state !== 'undefined' ? state : gameState);
 
-        // Tăng đếm số câu đã chơi SAU KHI đóng câu hỏi
+        // Mode 2/3 (đang có lockedPackage): không tăng turnStats trùng và không mở lại grid giữa gói!
+        if (state.lockedPackage) {
+            broadcastState(socket);
+            return;
+        }
+
+        // Mode 1: Tăng đếm số câu đã chơi SAU KHI đóng câu hỏi
         if (mainTeamId !== null) {
-            if (!state.turnStats) state.turnStats = {};
-            if (!state.turnStats[mainTeamId]) {
-                state.turnStats[mainTeamId] = 0;
-            }
+            if (!state.turnStats[mainTeamId]) state.turnStats[mainTeamId] = 0;
             state.turnStats[mainTeamId]++;
             
             if (state.turnStats[mainTeamId] >= (state.settings.questionsPerTeam || 3)) {
-                if (state.turnOrder) state.turnOrder = state.turnOrder.filter(id => id !== mainTeamId);
-                if (!state.turnOrder || state.turnOrder.length === 0) updateTurnOrder(state);
-                state.isGridVisibleOnOverlay = false;
+                markTeamTurnFinished(state, mainTeamId);
                 playSoundInRoom(socket, 'finish_turn');
             } else {
                 state.isGridVisibleOnOverlay = true;
@@ -2819,39 +2997,21 @@ let team = state.teams.find(t => t.id === data.id);
         broadcastState(socket);
     });
 
-        // --- ADMIN: Kết thúc phần chơi của đội hiện tại ---
+        // --- ADMIN: Kết thúc phần chơi của đội hiện tại (ưu tiên đội đang chạy gói/câu hỏi) ---
     socket.on('finishTurn', () => {
         const state = getActiveState(socket);
         if (!state) return;
+        ensureTurnRuleArrays(state);
         let teamId = null;
-        if (state.turnOrder && state.turnOrder.length > 0) {
-            teamId = state.turnOrder.shift(); // Gỡ đội hiện tại ra khỏi lượt
-        } else if (state.currentQuestion && state.currentQuestion.mainTeamId) {
+        if (state.lockedPackage && state.lockedPackage.mainTeamId) {
+            teamId = state.lockedPackage.mainTeamId;
+        } else if (state.currentQuestion && state.currentQuestion.active && state.currentQuestion.mainTeamId) {
             teamId = state.currentQuestion.mainTeamId;
+        } else if (state.turnOrder && state.turnOrder.length > 0) {
+            teamId = state.turnOrder[0];
         }
 
-        if (teamId) {
-            if (state.forcedTeamId === teamId) state.forcedTeamId = null;
-            if (!state.turnStats) state.turnStats = {};
-            state.turnStats[teamId] = (state.settings && state.settings.questionsPerTeam) || 3;
-            if (state.turnOrder) state.turnOrder = state.turnOrder.filter(id => id !== teamId);
-        }
-
-        if (state.currentQuestion && state.currentQuestion.active) {
-            state.currentQuestion.active = false;
-            state.currentQuestion.mainTeamId = null;
-            state.currentQuestion.isHopeStar = false;
-            state.buzzedTeam = null;
-            state.isBuzzerLocked = true;
-            clearBuzzerTimeout(typeof state !== 'undefined' ? state : gameState);
-        }
-        state.currentQuestion = { active: false };
-
-        state.lockedPackage = null;
-        state.pendingPackage = null;
-        state.isGridVisibleOnOverlay = false;
-        updateTurnOrder(state);
-
+        markTeamTurnFinished(state, teamId);
         broadcastState(socket);
         playSoundInRoom(socket, 'finish_turn');
     });
@@ -2861,33 +3021,31 @@ let team = state.teams.find(t => t.id === data.id);
         const state = getActiveState(socket);
         if (!state) return;
         let teamId = (typeof data === 'object' && data !== null) ? data.teamId : data;
-        teamId = parseInt(teamId);
+        teamId = parseInt(teamId, 10);
         if (isNaN(teamId)) return;
 
-        if (state.forcedTeamId === teamId) state.forcedTeamId = null;
-        if (!state.turnStats) state.turnStats = {};
-        state.turnStats[teamId] = (state.settings && state.settings.questionsPerTeam) || 3;
-        if (state.turnOrder) state.turnOrder = state.turnOrder.filter(id => id !== teamId);
-        
-        if (state.currentQuestion && state.currentQuestion.active && state.currentQuestion.mainTeamId === teamId) {
-            state.currentQuestion.active = false;
-            state.currentQuestion.mainTeamId = null;
-            state.currentQuestion.isHopeStar = false;
-            state.buzzedTeam = null;
-            state.isBuzzerLocked = true;
-            clearBuzzerTimeout(typeof state !== 'undefined' ? state : gameState);
-        }
-        state.currentQuestion = { active: false };
-        
-        if (state.lockedPackage && state.lockedPackage.mainTeamId === teamId) {
-            state.lockedPackage = null;
-        }
-        state.pendingPackage = null;
-        state.isGridVisibleOnOverlay = false;
-        updateTurnOrder(state);
-        
+        markTeamTurnFinished(state, teamId);
         broadcastState(socket);
         playSoundInRoom(socket, 'finish_turn');
+    });
+
+    // --- ADMIN: Mở lại lượt thi cho một đội đã chơi (xử lý sự cố kỹ thuật) ---
+    socket.on('reopenTurnForTeam', (data) => {
+        const state = getActiveState(socket);
+        if (!state) return;
+        ensureTurnRuleArrays(state);
+        let teamId = (typeof data === 'object' && data !== null) ? data.teamId : data;
+        teamId = parseInt(teamId, 10);
+        if (isNaN(teamId) || !(state.teams || []).some(t => t.id === teamId)) return;
+
+        state.playedTeams = state.playedTeams.filter(id => id !== teamId);
+        state.hopeStarUsedTeams = state.hopeStarUsedTeams.filter(id => id !== teamId);
+        state.turnStats[teamId] = 0;
+        if (!state.turnOrder.includes(teamId)) {
+            state.turnOrder.push(teamId);
+        }
+        updateTurnOrder(state, true);
+        broadcastState(socket);
     });
     // --- ADMIN: Cài đặt Hệ thống đồ hoạ ---
     socket.on('updateSettings', (newSettings) => {
@@ -2956,6 +3114,8 @@ let oldQuestionsPerTeam = state.settings.questionsPerTeam || 3;
         state.activeRound = roundNum;
         state.forcedTeamId = null;
         state.turnStats = {};
+        state.playedTeams = [];
+        state.hopeStarUsedTeams = [];
         state.turnOrder = [];
         updateTurnOrder(state, false);
         broadcastState(socket);
@@ -3144,6 +3304,8 @@ let oldQuestionsPerTeam = state.settings.questionsPerTeam || 3;
         state.isVideoPlaying = false;
         state.playedQuestions = { "10": [], "20": [], "40": [] };
         state.turnStats = {};
+        state.playedTeams = [];
+        state.hopeStarUsedTeams = [];
         state.turnOrder = []; // Bắt buộc nạp lại toàn bộ các đội
         updateTurnOrder(state);
         if (socket.currentRoomPin) {
@@ -3190,6 +3352,8 @@ if (newCount < 2 || newCount > 6) return;
         state.isGridVisibleOnOverlay = false;
         state.playedQuestions = { "10": [], "20": [], "40": [] };
         state.turnStats = {};
+        state.playedTeams = [];
+        state.hopeStarUsedTeams = [];
         state.turnOrder = [];
         updateTurnOrder(state, false);
         broadcastState(socket);
@@ -3603,6 +3767,8 @@ function saveStateToDiskSync() {
             playedQuestions: gameState.playedQuestions,
             turnOrder: gameState.turnOrder,
             turnStats: gameState.turnStats,
+            playedTeams: gameState.playedTeams,
+            hopeStarUsedTeams: gameState.hopeStarUsedTeams,
             unlockedAudios: gameState.unlockedAudios,
             hasPlayedIntro: gameState.hasPlayedIntro,
             settings: gameState.settings,
