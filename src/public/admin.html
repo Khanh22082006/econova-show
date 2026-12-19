@@ -1330,10 +1330,11 @@
                     <div>
                         <label data-i18n="adm_theme">Giao diện (Theme):</label>
                         <select id="settingTheme" onchange="applySettings()">
-                            <option value="default" data-i18n="adm_theme_classic">Cổ điển (Vũ trụ)</option>
-                            <option value="ascend_2026" data-i18n="adm_theme_ascend">Ascend 2026 (Mới)</option>
-                            <option value="v3" data-i18n="adm_theme_v3">Hiệu ứng Bay Lượn (V3)</option>
-                            <option value="v4_crystal" data-i18n="adm_theme_v4">💎 Econova 3D Broadcast (V4)</option>
+                            <option value="default" data-i18n="adm_theme_classic">🌌 Vũ trụ Cổ điển</option>
+                            <option value="ascend_2026" data-i18n="adm_theme_ascend">🔷 Pha lê Xanh Hiện đại</option>
+                            <option value="v3" data-i18n="adm_theme_v3">⚡ Cánh Bay Chuyển cảnh</option>
+                            <option value="o27_sapphire" data-i18n="adm_theme_sapphire3d">💎 Khối 3D Titan Xanh</option>
+                            <option value="o27_crimson" data-i18n="adm_theme_crimson3d">🔥 Khối 3D Thép Đỏ</option>
                         </select>
                     </div>
                     <div>
@@ -1355,19 +1356,19 @@
                     </div>
                 </div>
                 <div id="v4SettingsBox" style="margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--eco-border);">
-                    <label style="color:#7dd3fc;">🎬 Engine Theme V4 (App 3D Real / Web WebM Alpha):</label>
+                    <label style="color:#7dd3fc;">🎬 Chế độ hiển thị Khối 3D (App 3D thật / Web WebM Alpha):</label>
                     <select id="settingV4EngineMode" onchange="applySettings()" style="margin-bottom: 5px;">
-                        <option value="auto">Tự động (App Desktop: 3D Real-time / Web: WebM Alpha)</option>
-                        <option value="realtime3d">Ép chạy 3D Real-time (Three.js PBR)</option>
-                        <option value="webm_alpha">Ép chạy WebM Alpha Playout (Siêu nhẹ)</option>
+                        <option value="auto">Tự động (App Desktop: 3D thật / Web: WebM Alpha)</option>
+                        <option value="realtime3d">Ép chạy 3D Real-time</option>
+                        <option value="webm_alpha">Ép chạy WebM Alpha (Siêu nhẹ)</option>
                     </select>
                     <details class="eco-acc" style="margin-top: 3px;">
-                        <summary>🎞️ Tuỳ chỉnh clip WebM Alpha (After Effects) <span>▾</span></summary>
+                        <summary>🎞️ Tuỳ chỉnh clip WebM Alpha riêng <span>▾</span></summary>
                         <div style="font-size: 11px; color: var(--eco-text-dim); margin-bottom: 6px;">
-                            Mặc định đã tích hợp sẵn 7 clip 3D VP9 Alpha. Bạn có thể upload file <code>.webm</code> (VP9 có kênh Alpha) xuất từ After Effects để thay thế từng lớp:
+                            Mặc định đã tích hợp sẵn bộ WebM Alpha xuất trực tiếp từ 2 theme 3D. Bạn có thể tải file <code>.webm</code> (VP9 có kênh Alpha) để thay thế từng lớp:
                         </div>
                         <div id="v4MediaSlotsList" style="display: flex; flex-direction: column; gap: 4px; font-size: 11.5px;"></div>
-                        <button type="button" class="btn-secondary" style="width:100%; margin-top:6px; font-size:11px;" onclick="resetV4MediaSlot('')">↺ Khôi phục toàn bộ 7 clip 3D mặc định</button>
+                        <button type="button" class="btn-secondary" style="width:100%; margin-top:6px; font-size:11px;" onclick="resetV4MediaSlot('')">↺ Khôi phục toàn bộ clip 3D mặc định</button>
                     </details>
                 </div>
             </div>
@@ -1617,7 +1618,10 @@
             const themeChip = document.getElementById('stageThemeChip');
             if (themeChip && state.settings) {
                 const th = state.settings.theme || 'v3';
-                const thName = th === 'v4_crystal' ? '💎 V4 3D Broadcast' : (th === 'v3' ? 'V3 Bay Lượn' : (th === 'ascend_2026' ? 'Ascend 2026' : 'Cổ Điển'));
+                const thName = th === 'o27_sapphire' ? '💎 Khối 3D Titan Xanh'
+                    : (th === 'o27_crimson' ? '🔥 Khối 3D Thép Đỏ'
+                    : (th === 'v3' ? '⚡ Cánh Bay Chuyển cảnh'
+                    : (th === 'ascend_2026' ? '🔷 Pha lê Xanh Hiện đại' : '🌌 Vũ trụ Cổ điển')));
                 themeChip.textContent = `🎨 ${thName}`;
             }
             if (chip) {
@@ -4022,13 +4026,9 @@
         }
 
         const V4_SLOT_LABELS = [
-            { key: 'stage_idle', label: 'Nền trường quay & Logo (LED)' },
-            { key: 'grid_loop', label: 'Khung Bảng chọn câu (Alpha)' },
-            { key: 'transition_lock', label: 'Stinger Chốt gói 3D (Alpha)' },
-            { key: 'question_loop', label: 'Khung Câu hỏi 3D (Alpha)' },
-            { key: 'fx_correct', label: 'Hiệu ứng ĐÚNG (Alpha)' },
-            { key: 'fx_wrong', label: 'Hiệu ứng SAI (Alpha)' },
-            { key: 'fx_hopestar', label: 'Hiệu ứng NS Hy vọng (Alpha)' }
+            { key: 'stage_idle', label: 'Nền trường quay chờ (LED)' },
+            { key: 'grid_loop', label: 'Khung Bảng chọn gói điểm (Alpha)' },
+            { key: 'question_loop', label: 'Khung Câu hỏi 3D (Alpha)' }
         ];
 
         function renderV4MediaManager(state) {
@@ -4816,8 +4816,9 @@
                     let template = t('adm_tr_seq', lang);
                     turnOrderRuleSelect.options[0].text = template.replace('{X}', teamCount);
                 }
-                if (document.getElementById('settingTheme').value !== state.settings.theme) 
-                    document.getElementById('settingTheme').value = state.settings.theme || 'default';
+                const normTheme = state.settings.theme === 'v4_crystal' ? 'o27_sapphire' : (state.settings.theme || 'default');
+                if (document.getElementById('settingTheme').value !== normTheme)
+                    document.getElementById('settingTheme').value = normTheme;
                 if (document.getElementById('settingV4EngineMode')) {
                     const v4Mode = state.settings.v4EngineMode || 'auto';
                     if (document.getElementById('settingV4EngineMode').value !== v4Mode) {

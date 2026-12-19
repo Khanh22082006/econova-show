@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Econova 3D Broadcast Stage</title>
+    <script>
+        (function () {
+            const p = new URLSearchParams(window.location.search);
+            const mode = p.get('mode') === 'overlay' ? 'overlay' : 'display';
+            window.__O27_MODE = mode;
+            window.__O27_BAKE = p.get('bake') === '1';
+            const link = document.createElement('link');
+            link.rel = 'stylesheet';
+            link.href = mode === 'overlay' ? '/o27/overlay-style.css' : '/o27/display-style.css';
+            document.head.appendChild(link);
+        })();
+    </script>
+    <link rel="stylesheet" href="/o27/shared/olympia3d-themes.css">
+    <style>
+        html, body {
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 100vw !important;
+            height: 100vh !important;
+            overflow: hidden !important;
+        }
+        body.mode-overlay, html.mode-overlay {
+            background: transparent !important;
+        }
+        /* Strictly separate Display DOM from Overlay DOM so zero stray boxes leak across modes */
+        body.mode-overlay #layoutFocus,
+        body.mode-overlay #vdPackageOverlay {
+            display: none !important;
+        }
+        body.mode-display #ovVD,
+        body.mode-display #ovVdPackage {
+            display: none !important;
+        }
+        /* Crisp dark-crimson text contrast on bright active team pill in Crimson 3D */
+        body.theme-crimson3d .lf-bb-card.active .lf-bb-name,
+        body.theme-crimson3d .ov-score-chip.active .ov-chip-name {
+            color: #450a18 !important;
+            text-shadow: none !important;
+        }
+        #o27WebmLayer {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            object-fit: fill;
+            z-index: 0;
+            pointer-events: none;
+            display: none;
+        }
+        #olympia3dCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 0;
+            pointer-events: none;
+        }
+        /* WebM Alpha mode: identical transparent slab rule as olympia3d-scene.js so baked 3D WebM shows cleanly behind crisp DOM typography */
+        html.o27-webm-on[data-theme] .lf-topbar,
+        html.o27-webm-on[data-theme] .lf-q-area,
+        html.o27-webm-on[data-theme] .o3d-center-cap,
+        html.o27-webm-on[data-theme] .o3d-score-cap,
+        html.o27-webm-on[data-theme] .o3d-main-score-box,
+        html.o27-webm-on[data-theme] .ov-stage-main,
+        html.o27-webm-on[data-theme] .ov-qbox,
+        html.o27-webm-on[data-theme] .ov-scores-row,
+        html.o27-webm-on[data-theme] .vd-pkg-card {
+            background: transparent !important;
+            background-image: none !important;
+            border-color: transparent !important;
+            box-shadow: none !important;
+            backdrop-filter: none !important;
+            -webkit-backdrop-filter: none !important;
+        }
+        html.o27-webm-on[data-theme] .lf-q-area::before,
+        html.o27-webm-on[data-theme] .lf-q-area::after,
+        html.o27-webm-on[data-theme] .ov-qbox::before,
+        html.o27-webm-on[data-theme] .ov-qbox::after,
+        html.o27-webm-on[data-theme] .o3d-main-score-box::before,
+        html.o27-webm-on[data-theme] .o3d-main-score-box::after,
+        html.o27-webm-on[data-theme] .vd-pkg-card::before,
+        html.o27-webm-on[data-theme] .vd-pkg-card::after {
+            display: none !important;
+        }
+        /* Hide DOM content cleanly ONLY during automated WebM baking of #olympia3dCanvas */
+        html.o27-bake-canvas-only #mainContainer,
+        html.o27-bake-canvas-only #vdPackageOverlay,
+        html.o27-bake-canvas-only #ovVD,
+        html.o27-bake-canvas-only #ovVdPackage,
+        html.o27-bake-canvas-only #o27IdleLogo {
+            opacity: 0 !important;
+        }
+        /* Subtle centered Econova brand emblem during Idle on LED (never shown on OBS overlay) */
+        #o27IdleLogo {
+            position: fixed;
+            inset: 0;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 24px;
+            z-index: 5;
+            pointer-events: none;
+        }
+        #o27IdleLogo img.idle-owl {
+            width: min(26vw, 420px);
+            height: auto;
+            filter: drop-shadow(0 0 36px rgba(56, 189, 248, 0.55));
+        }
+        #o27IdleLogo img.idle-wordmark {
+            width: min(38vw, 620px);
+            height: auto;
+            filter: drop-shadow(0 0 28px rgba(56, 189, 248, 0.45));
+        }
+        body.theme-crimson3d #o27IdleLogo img.idle-owl {
+            filter: drop-shadow(0 0 36px rgba(244, 63, 94, 0.55));
+        }
+        body.theme-crimson3d #o27IdleLogo img.idle-wordmark {
+            filter: drop-shadow(0 0 28px rgba(251, 146, 60, 0.45));
+        }
+        /* Ensure Hope Star video renders cleanly inside the official .o3d-hope-star-badge */
+        .o3d-hope-star-badge video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            pointer-events: none;
+        }
+        /* Make Display #vdPackageOverlay background transparent when WebM or 3D studio already draws bg */
+        html.o3d-active #vdPackageOverlay {
+            background: transparent !important;
+        }
+        /* Mode 1 full bank grid inside vdPackageOverlay / ovVdPackage */
+        .o27-mode1-cells {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 14px;
+            width: 100%;
+        }
+        .o27-mode1-cells .vd-pkg-dot {
+            width: 72px !important;
+            height: 54px !important;
+            font-size: 22px !important;
+            font-weight: 800 !important;
+        }
+        .o27-mode1-cells .vd-pkg-dot.used {
+            opacity: 0.25;
+        }
+        /* WebM mode subtle transitions */
+        .o27-fade-in {
+            animation: o27FadeIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        @keyframes o27FadeIn {
+            from { opacity: 0; transform: translateY(10px) scale(0.985); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+    </style>
+    <script src="/o27/shared/vendor/three.min.js"></script>
+    <script src="/o27/shared/olympia3d-scene.js"></script>
+    <script src="/o27/shared/olympia3d-hud.js"></script>
+    <script src="/o27/shared/olympia3d-engine.js"></script>
+</head>
+<body>
+    <canvas id="olympia3dCanvas"></canvas>
+    <video id="o27WebmLayer" autoplay loop muted playsinline></video>
+
+    <!-- LED Idle Official Econova Brand Layer (hidden on OBS Overlay) -->
+    <div id="o27IdleLogo">
+        <img class="idle-owl" src="/assets/logo-owl.png" alt="Econova">
+        <img class="idle-wordmark" src="/assets/logo-text.png" alt="ECONOVA">
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- UNIFIED 1920x1080 SCALED CONTAINER (DISPLAY LED & OBS OVERLAY)   -->
+    <!-- ================================================================ -->
+    <div id="mainContainer" style="display:none;">
+        <!-- DISPLAY LED MODE DOM (EXACT OLYMPIA 27 #layoutFocus) -->
+        <div id="layoutFocus" class="layout">
+            <div class="o3d-stage-shell">
+                <div class="o3d-stage-main">
+                    <div class="lf-topbar" id="lfTopbar">
+                        <div class="lf-packages" id="lfPackages">
+                            <div class="lf-pkg" id="lfPkg0">10</div>
+                            <div class="lf-pkg" id="lfPkg1">20</div>
+                            <div class="lf-pkg" id="lfPkg2">40</div>
+                            <div class="lf-pkg" id="lfPkg3" style="display:none;">20</div>
+                            <div class="lf-pkg" id="lfPkg4" style="display:none;">20</div>
+                        </div>
+                        <div class="lf-bb-scores" id="lfBottomBar"></div>
+                    </div>
+
+                    <div class="o3d-center-cap" id="lfCenterCap"></div>
+
+                    <div class="lf-q-area" id="lfQArea" style="display:none;">
+                        <div class="lf-q-text" id="lfQText"></div>
+                        <img id="lfMedia" class="q-media" style="display:none;">
+                        <video id="lfVideo" class="q-media" style="display:none;" preload="auto"></video>
+                        <div class="lf-timers" id="lfTimers" style="display:none;">
+                            <div class="lf-timer think" id="lfThinkTimer">
+                                <span class="lf-timer-label">⏱ Thời gian</span>
+                                <div class="lf-timer-bar">
+                                    <div class="lf-timer-fill" id="lfThinkFill"></div>
+                                    <div class="timer-circle" id="lfThinkCircle"></div>
+                                </div>
+                                <span class="lf-timer-value" id="lfThinkValue">15s</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="o3d-score-column">
+                    <div class="o3d-score-cap" id="lfScoreCap"></div>
+                    <div class="o3d-main-score-box" id="lfMainScoreBox">
+                        <div class="o3d-main-score-pill" id="lfMainScorePill">10 ĐIỂM</div>
+                        <div class="o3d-main-score-val" id="lfMainScoreVal">0</div>
+                    </div>
+                </div>
+
+                <div class="o3d-hope-star-badge" id="lfHopeStar" style="display:none;" aria-label="Ngôi sao hy vọng">
+                    <video src="/o27/shared/assets/hope_star.webm" autoplay loop muted playsinline></video>
+                </div>
+            </div>
+        </div>
+
+        <!-- OBS OVERLAY MODE DOM (EXACT OLYMPIA 27 #ovVD + #ovVdPackage INSIDE #mainContainer) -->
+        <div id="ovVD" class="ov-layout" style="display:none;">
+            <div class="ov-rail-wrap" id="ovVdRailWrap">
+                <div class="ov-stage-main">
+                    <div class="ov-scores-row" id="ovVdScores">
+                        <div class="ov-chips-grid" id="ovVdChipsGrid"></div>
+                        <div class="ov-vd-pkgs" id="ovVdPkgs">
+                            <div class="ov-vd-pkg" id="ovVdPkg0">10</div>
+                            <div class="ov-vd-pkg" id="ovVdPkg1">20</div>
+                            <div class="ov-vd-pkg" id="ovVdPkg2">40</div>
+                            <div class="ov-vd-pkg" id="ovVdPkg3" style="display:none;">20</div>
+                            <div class="ov-vd-pkg" id="ovVdPkg4" style="display:none;">20</div>
+                        </div>
+                        <div class="ov-shutter-door" id="ovVdShutter"></div>
+                    </div>
+                    <div class="ov-qbox" id="ovVdQBox">
+                        <div class="ov-qtext-row">
+                            <div class="ov-q-text" id="ovVdQText"></div>
+                            <img class="ov-q-media" id="ovVdQMedia" style="display:none;">
+                        </div>
+                        <div class="ov-think-row" id="ovVdThinkRow" style="display:none;">
+                            <span class="ov-think-label">⏱ Thời gian</span>
+                            <div class="ov-think-track">
+                                <div class="ov-think-fill" id="ovVdThinkFill"></div>
+                                <div class="timer-circle" id="ovVdThinkCircle"></div>
+                            </div>
+                            <span class="ov-think-val" id="ovVdThinkVal">15s</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="o3d-score-column">
+                    <div class="o3d-score-cap" id="ovVdScoreCap"></div>
+                    <div class="o3d-main-score-box" id="ovVdMainScoreBox">
+                        <div class="o3d-main-score-pill" id="ovVdMainScorePill" style="display:none !important;">10 ĐIỂM</div>
+                        <div class="o3d-main-score-val" id="ovVdMainScoreVal">0</div>
+                    </div>
+                </div>
+                <div class="o3d-hope-star-badge" id="ovVdHopeStar" style="display:none;" aria-label="Ngôi sao hy vọng">
+                    <video src="/o27/shared/assets/hope_star.webm" autoplay loop muted playsinline></video>
+                </div>
+            </div>
+        </div>
+
+        <div id="ovVdPackage" style="display:none;"></div>
+    </div>
+
+    <div id="vdPackageOverlay" style="display:none; position:absolute; top:0; left:0; width:1920px; height:1080px; flex-direction:column; align-items:center; justify-content:center; gap:40px; z-index:5000;"></div>
+
+    <script src="/o27/o27_bridge.js"></script>
+</body>
+</html>

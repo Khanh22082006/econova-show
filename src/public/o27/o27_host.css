@@ -1,0 +1,43 @@
+/* 100% Isolated Host Mount for Authentic 3D Themes (o27_sapphire & o27_crimson) */
+#o27StageFrame {
+    display: none;
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    border: none;
+    background: transparent;
+    z-index: 45;
+    pointer-events: none;
+}
+
+body.o27_sapphire #main-container,
+body.o27_sapphire #v3-wrapper,
+body.o27_sapphire #v3-wrapper-overlay,
+body.o27_sapphire #v3MasterContainer,
+body.o27_sapphire #qArea,
+body.o27_sapphire #qGrid,
+body.o27_sapphire #ascendFrame,
+body.o27_sapphire #defaultScoreboard,
+body.o27_sapphire .bg-grid,
+body.o27_crimson #main-container,
+body.o27_crimson #v3-wrapper,
+body.o27_crimson #v3-wrapper-overlay,
+body.o27_crimson #v3MasterContainer,
+body.o27_crimson #qArea,
+body.o27_crimson #qGrid,
+body.o27_crimson #ascendFrame,
+body.o27_crimson #defaultScoreboard,
+body.o27_crimson .bg-grid {
+    display: none !important;
+}
+
+body.o27_sapphire #o27StageFrame.active,
+body.o27_crimson #o27StageFrame.active {
+    display: block;
+}
+
+body.o27_sapphire.overlay-mode,
+body.o27_crimson.overlay-mode {
+    background: transparent !important;
+}

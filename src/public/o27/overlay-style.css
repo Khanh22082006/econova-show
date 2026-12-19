@@ -1,0 +1,1010 @@
+/* ============================================================
+ * public/overlay/overlay.css
+ * OBS Studio Transparent Alpha-0 Overlay & DSK / Lower-Third 3D
+ * Strictly decoupled from /display/style.css
+ * ============================================================ */
+
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: transparent !important;
+    font-family: 'Segoe UI', 'Roboto', 'Arial', system-ui, sans-serif;
+    color: #fff;
+    position: relative;
+}
+
+body::before,
+body::after {
+    display: none !important;
+}
+
+#mainContainer {
+    position: fixed !important;
+    top: 0;
+    left: 0;
+    width: 1920px !important;
+    height: 1080px !important;
+    transform-origin: top left !important;
+    margin: 0 !important;
+    background: transparent !important;
+    z-index: 10;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+#mainContainer * {
+    box-sizing: border-box;
+}
+
+/* ============================================
+ * OV-LAYOUT BASE
+ * ============================================ */
+.ov-layout {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1920px;
+    height: 1080px;
+    display: none;
+    pointer-events: none;
+    background: transparent !important;
+}
+
+.ov-layout.ov-visible {
+    display: block;
+    opacity: 1;
+    animation: ovLayoutIn 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes ovLayoutIn {
+    from { transform: translateY(8px); }
+    to   { transform: translateY(0); }
+}
+
+/* ============================================
+ * SHARED: QUESTION BOX (KD / VD / VCNV)
+ * ============================================ */
+.ov-qbox {
+    position: absolute;
+    left: 192px;
+    right: 192px;
+    bottom: 72px;
+    background: var(--o3d-panel-bg);
+    border: var(--o3d-panel-border);
+    border-radius: var(--o3d-radius);
+    box-shadow: var(--o3d-shadow);
+    opacity: 0;
+    transform: translateY(24px);
+    transition: opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1), transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.ov-qbox.visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+/* ============================================
+ * SHARED: SCORE HEADER ROW (2–8 Teams Multi-Row)
+ * ============================================ */
+.ov-scores-row {
+    display: flex;
+    align-items: stretch;
+    border-bottom: 1.5px solid var(--o3d-accent-soft);
+    min-height: 64px;
+    flex-shrink: 0;
+    width: 100%;
+}
+
+.ov-chips-grid {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: repeat(var(--team-cols, 4), minmax(0, 1fr));
+    grid-auto-rows: minmax(60px, 1fr);
+}
+
+.ov-scores-row.multi-row .ov-chips-grid {
+    grid-auto-rows: minmax(52px, auto);
+}
+
+.ov-score-chip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+    padding: 6px 14px;
+    gap: 10px;
+    border-right: 1.5px solid var(--o3d-accent-soft);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    transition: background 0.2s ease;
+}
+
+.ov-score-chip:last-child {
+    border-right: none;
+}
+
+.ov-chip-name {
+    font-size: 24px;
+    font-weight: 700;
+    color: #fff;
+    text-transform: uppercase;
+    white-space: nowrap;
+    overflow: visible;
+    text-overflow: clip;
+    display: inline-block;
+    transform-origin: left center;
+}
+
+.ov-chip-score {
+    font-family: 'Segoe UI', 'Roboto', 'Arial', system-ui, sans-serif;
+    font-size: 32px;
+    font-weight: 700;
+    background: var(--o3d-panel-alt);
+    border: 1.5px solid var(--o3d-accent-soft);
+    border-radius: 6px;
+    padding: 4px 14px;
+    min-width: 60px;
+    text-align: center;
+    color: #fff;
+    flex-shrink: 0;
+    transition: transform 0.25s ease;
+}
+
+/* KD / Câu Phụ meta (always hidden in DOM, kept for legacy JS refs) */
+.ov-kd-meta,
+.o3d-main-score-pill {
+    display: none !important;
+}
+
+.ov-kd-idx {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--o3d-platinum);
+    white-space: nowrap;
+}
+
+/* VD package badges in header */
+.ov-vd-pkgs {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 18px;
+    border-left: 1.5px solid var(--o3d-accent-soft);
+    flex-shrink: 0;
+}
+
+.ov-vd-pkg {
+    width: 48px;
+    height: 38px;
+    border-radius: 6px;
+    background: var(--o3d-panel-alt);
+    border: 1.5px solid var(--o3d-accent-soft);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.65);
+    transition: all 0.3s;
+}
+
+.ov-vd-pkg.active {
+    background: var(--o3d-active-bg);
+    border-color: var(--o3d-accent);
+    color: var(--o3d-active-text);
+    box-shadow: 0 0 12px var(--o3d-accent-soft);
+}
+
+.ov-vd-pkg.done {
+    background: rgba(16, 185, 129, 0.25);
+    border-color: var(--o3d-correct);
+    color: var(--o3d-correct);
+}
+
+/* ============================================
+ * QUESTION TEXT + MEDIA ROW (60/40 Split, Auto-Fit)
+ * ============================================ */
+.ov-qtext-row {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 18px 28px 24px;
+    flex: 1 1 0;
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+    position: relative;
+}
+
+.ov-q-text {
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.38;
+    color: #fff;
+    flex: 1 1 60%;
+    min-width: 0;
+    height: 100%;
+    max-height: 100%;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+}
+
+.ov-q-media {
+    display: none;
+    align-self: center;
+    width: auto;
+    flex: 0 1 36%;
+    max-width: 36%;
+    max-height: 146px;
+    object-fit: contain;
+    flex-shrink: 0;
+    border-radius: 8px;
+}
+
+/* Timer bars inside qbox */
+.ov-kd-timer,
+.ov-vcnv-timer,
+.ov-think-row {
+    position: relative;
+    width: 100%;
+    height: 10px;
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 0 0 10px 10px;
+    overflow: visible;
+    display: none;
+    flex-shrink: 0;
+}
+
+.ov-think-track {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    overflow: visible;
+}
+
+.ov-think-label,
+.ov-think-val {
+    display: none;
+}
+
+.ov-kd-timer-fill,
+.ov-vcnv-timer-fill,
+.ov-think-fill {
+    height: 100%;
+    width: 100%;
+    transform-origin: left;
+    transform: scaleX(0);
+    transition: transform 0.1s linear;
+    will-change: transform;
+    border-radius: 0 0 10px 10px;
+}
+
+.timer-circle {
+    position: absolute;
+    top: 50%;
+    left: 0%;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #fff 0%, var(--o3d-accent) 100%);
+    border: 2px solid #fff;
+    box-shadow: 0 0 10px var(--o3d-accent);
+    transform: translate(-50%, -50%);
+    z-index: 11;
+    pointer-events: none;
+    display: none;
+}
+
+@keyframes pulseZoomCircle {
+    0%   { transform: translate(-50%, -50%) scale(1.0); }
+    50%  { transform: translate(-50%, -50%) scale(1.28); }
+    100% { transform: translate(-50%, -50%) scale(1.0); }
+}
+.timer-circle.pulse-active {
+    animation: pulseZoomCircle 0.8s infinite ease-in-out;
+}
+
+/* VCNV specific qbox (đồng bộ vị trí & kích thước với Display .vcnv-q) */
+#ovVCNV .ov-qbox {
+    bottom: 96px;
+    left: 192px;
+    right: 192px;
+    height: 196px;
+    min-height: 196px;
+    max-height: 196px;
+}
+
+html.o3d-hud-on .ov-kd-timer,
+html.o3d-hud-on .ov-vcnv-timer,
+html.o3d-hud-on .ov-think-row {
+    opacity: 0;
+    pointer-events: none;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+}
+
+/* ============================================
+ * VCNV BUZZER LIST & REVEAL (2-Col DSK Grid)
+ * ============================================ */
+#ovVCNV #vcnvBuzzerList {
+    position: absolute;
+    left: 192px;
+    right: 192px;
+    bottom: 296px;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 18px;
+    z-index: 999;
+}
+
+.vcnv-buzzer-item {
+    background: linear-gradient(135deg, rgba(217, 119, 6, 0.94), rgba(180, 83, 9, 0.96));
+    color: #fff;
+    padding: 8px 18px;
+    border-radius: 10px;
+    font-size: 22px;
+    font-weight: 700;
+    border: 2px solid var(--o3d-gold);
+    box-shadow: 0 4px 18px rgba(245, 158, 11, 0.55);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: 360px;
+    min-width: 0;
+}
+
+.vcnv-buzzer-item .name-slot {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.vcnv-buzzer-rank {
+    background: #fef3c7;
+    color: #92400e;
+    border-radius: 50%;
+    width: 28px;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+#overlayVCNVReveal {
+    position: absolute;
+    left: 192px;
+    right: 192px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: center;
+    gap: 14px 20px;
+    z-index: 120;
+    background: transparent !important;
+    max-height: 520px;
+}
+
+.ob-reveal-card {
+    width: 100%;
+    min-width: 0;
+    padding: 16px 24px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background: var(--o3d-panel-bg);
+    border: var(--o3d-panel-border);
+    border-left: 6px solid var(--o3d-accent);
+    border-radius: var(--o3d-card-radius);
+    box-shadow: var(--o3d-shadow);
+    gap: 6px;
+}
+
+.ob-reveal-card .name-slot {
+    width: 100%;
+    flex: 0 0 auto;
+    min-width: 0;
+}
+
+.ob-reveal-card .rc-name {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--o3d-accent);
+    text-transform: uppercase;
+}
+
+.ob-reveal-card .rc-answer {
+    font-size: 38px;
+    font-weight: 700;
+    color: #fff;
+    text-transform: uppercase;
+    min-height: 44px;
+    word-break: break-word;
+}
+
+/* ============================================
+ * TĂNG TỐC OVERLAY (DSK Media + 2-Col Ranking)
+ * ============================================ */
+#ovTT #layoutMedia {
+    position: absolute;
+    inset: 0;
+    padding: 36px 192px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    background: transparent !important;
+}
+
+#ovTT .lm-question-bar {
+    width: 1020px;
+    max-width: 100%;
+    height: 64px;
+    min-height: 64px;
+    max-height: 64px;
+    text-align: center;
+    font-size: 28px;
+    font-weight: 700;
+    color: #fff;
+    padding: 8px 28px;
+    margin-bottom: -2px;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45) !important;
+}
+
+#ovTT .lm-media-box {
+    flex: 0 0 auto;
+    align-self: center;
+    margin: 0;
+    width: 760px;
+    height: 380px;
+    min-width: 760px;
+    min-height: 380px;
+    max-width: 760px;
+    max-height: 380px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px 22px 28px;
+    overflow: hidden;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45) !important;
+}
+
+#ovTT .lm-media-area {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+}
+
+#ovTT .lm-media {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    border-radius: 8px;
+}
+
+#ovTT .lm-timer-bar-container {
+    position: relative;
+    width: 760px;
+    max-width: 100%;
+    height: 10px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.14);
+    flex-shrink: 0;
+    overflow: visible;
+    margin-top: 8px;
+}
+
+html.o3d-hud-on #ovTT .lm-timer-bar-container {
+    opacity: 0;
+    pointer-events: none;
+    position: absolute;
+    bottom: 0;
+    height: 0;
+    margin: 0;
+    overflow: hidden;
+}
+
+#ovTT .lm-timer-bar-fill {
+    height: 100%;
+    width: 100%;
+    transform-origin: left;
+    transform: scaleX(0);
+    transition: transform 0.1s linear;
+    border-radius: 5px;
+}
+
+#ovTT .lm-wait {
+    display: none !important;
+}
+
+#ovTT .lm-ranking {
+    position: absolute;
+    inset: 0;
+    width: 1920px;
+    height: 1080px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: transparent !important;
+    z-index: 120;
+    padding: 0;
+}
+#ovTT .lm-ranking.tt-no-anim,
+#ovTT .lm-ranking.tt-no-anim .tt-answer-entry {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+}
+#ovTT .lm-media-area .tt-dynamic-box {
+    width: 100%;
+    padding: 20px 32px;
+    box-sizing: border-box;
+}
+
+#ovTT .lm-rank-table {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#ovTT .tt-answer-wrapper {
+    display: flex;
+    flex-direction: column;
+    width: 80%;
+    max-width: 1536px;
+    margin: 0 auto;
+    padding-left: 112px;
+    gap: 64px;
+    align-items: stretch;
+    justify-content: center;
+}
+
+#ovTT .tt-answer-wrapper.multi-col,
+#ovTT .ov-ranking-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 88px;
+    row-gap: 26px;
+    width: 100%;
+    max-width: 1480px;
+    max-height: 620px;
+    padding-left: 72px;
+    align-content: center;
+}
+
+#ovTT .tt-answer-entry {
+    position: relative;
+    padding: 8px 20px 12px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45) !important;
+    min-width: 0;
+    overflow: visible !important;
+}
+
+#ovTT .tt-name-tab {
+    position: relative;
+    margin: -36px auto 8px;
+    width: fit-content;
+    min-width: 220px;
+    max-width: 82%;
+    height: 34px;
+    padding: 2px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--o3d-panel-alt);
+    border: 1.5px solid var(--o3d-accent-soft);
+    border-radius: 10px;
+    z-index: 5;
+}
+
+#ovTT .tt-name-tab .name-slot {
+    width: 100%;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    justify-content: center;
+}
+
+#ovTT .tt-answer-entry .name-slot {
+    width: 100%;
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+}
+
+#ovTT .tt-answer-wrapper.multi-col .tt-answer-entry {
+    padding: 8px 16px 10px;
+}
+
+#ovTT .tt-answer-entry .contestant-name {
+    font-size: 18px;
+    font-weight: 700;
+    color: #ffffff;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    text-align: center;
+    margin-bottom: 0;
+}
+
+#ovTT .tt-answer-entry .answer-row {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    justify-content: space-between;
+    flex: 1 1 0;
+    min-height: 0;
+    width: 100%;
+    overflow: hidden;
+}
+
+#ovTT .tt-answer-entry .answer-text {
+    font-size: 28px;
+    font-weight: 700;
+    color: #fff;
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    max-height: 100%;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
+#ovTT .tt-answer-entry .answer-time {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--o3d-platinum);
+    background: var(--o3d-panel-alt);
+    border: 1.5px solid var(--o3d-accent-soft);
+    padding: 4px 12px;
+    border-radius: 8px;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+#ovTT .tt-answer-entry.tt-wrong-entry {
+    filter: grayscale(100%) brightness(0.7);
+    opacity: 0.65;
+}
+
+/* ============================================
+ * VD PACKAGE OVERLAY (Theme Token DSK Panel)
+ * ============================================ */
+#ovVdPackage {
+    position: absolute;
+    left: 192px;
+    right: 192px;
+    bottom: 72px;
+    min-height: 220px;
+    padding: 20px 32px;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    z-index: 150;
+    background: var(--o3d-panel-bg);
+    border: var(--o3d-panel-border);
+    border-radius: var(--o3d-radius);
+    box-shadow: var(--o3d-shadow);
+    overflow: hidden;
+}
+
+.ov-vd-pkg-title {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: 4px;
+    color: var(--o3d-gold);
+    text-transform: uppercase;
+}
+
+.ov-vd-pkg-cols {
+    display: flex;
+    gap: 32px;
+    align-items: center;
+    justify-content: center;
+}
+
+.ov-vd-pkg-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+}
+
+.ov-vd-pkg-badge {
+    width: 132px;
+    height: 94px;
+    border-radius: 16px;
+    background: var(--o3d-panel-alt);
+    border: var(--o3d-panel-border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 46px;
+    font-weight: 700;
+    color: #fff;
+}
+
+.ov-vd-pkg-badge span {
+    font-size: 16px;
+    color: var(--o3d-accent);
+    margin-top: -4px;
+}
+
+.ov-vd-pkg-dots {
+    display: flex;
+    gap: 8px;
+}
+
+.ov-vd-pkg-dot {
+    width: 20px;
+    height: 20px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.2);
+    border: 1.5px solid rgba(255, 255, 255, 0.4);
+    transition: all 0.3s;
+}
+
+/* ============================================
+ * PARTIAL-STAGE SECTION TITLE (Transparent DSK Ribbon)
+ * NEVER covers full screen with opaque dark background!
+ * ============================================ */
+#sectionTitleScreen {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: transparent !important;
+    z-index: 9999;
+    pointer-events: none;
+}
+
+#sectionTitleScreen.ov-visible {
+    display: flex;
+}
+
+#sectionTitleText {
+    padding: 28px 72px;
+    background: var(--o3d-panel-bg);
+    border: var(--o3d-panel-border);
+    border-radius: var(--o3d-radius);
+    box-shadow: var(--o3d-shadow);
+    font-size: 86px;
+    font-weight: 700;
+    color: var(--o3d-platinum);
+    text-transform: uppercase;
+    letter-spacing: 5px;
+    text-align: center;
+    text-shadow: 0 4px 20px rgba(0, 0, 0, 0.65);
+    animation: o3dUnfoldIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ============================================
+ * OVERLAY LOWER-THIRD RAIL WRAP & SCORE COLUMN
+ * ============================================ */
+.ov-stage-main {
+    flex: 1 1 0;
+    min-width: 0;
+    width: 100%;
+    pointer-events: auto;
+}
+
+.ov-stage-main > .ov-qbox {
+    position: relative;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    width: 100%;
+}
+
+.o3d-score-column {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 21px;
+    flex-shrink: 0;
+    pointer-events: auto;
+}
+
+[data-theme="crimson3d"] .o3d-score-column {
+    display: flex;
+}
+
+.o3d-score-cap {
+    width: 218px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 12px;
+    border-radius: 10px;
+    background: var(--o3d-panel-bg);
+    border: var(--o3d-panel-border);
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #ffffff;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.o3d-cap-pkg {
+    width: 44px;
+    height: 26px;
+    border-radius: 6px;
+    background: var(--o3d-panel-alt);
+    border: 1.5px solid var(--o3d-accent-soft);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.7);
+}
+
+.o3d-cap-pkg.active {
+    background: var(--o3d-active-bg);
+    border-color: var(--o3d-accent);
+    color: var(--o3d-active-text);
+}
+
+.o3d-cap-pkg.done {
+    background: rgba(16, 185, 129, 0.25);
+    border-color: var(--o3d-correct);
+    color: var(--o3d-correct);
+}
+
+/* ============================================
+ * OVERLAY SCOREBOARD — Single Team Broadcast Plinth
+ * ============================================ */
+#ovScoreboard {
+    position: absolute;
+    width: 540px;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 54px;
+    height: 184px;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+}
+
+#ovScoreboard.ov-visible {
+    display: flex;
+}
+
+.ov-sb-card {
+    width: 100%;
+    height: 100%;
+    padding: 12px;
+    border-radius: var(--o3d-card-radius);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    animation: ovLayoutIn 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ov-sb-name-col {
+    flex: 0 0 54px;
+    min-width: 0;
+    background: var(--o3d-panel-bg);
+    padding: 4px 18px;
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+}
+
+.ov-sb-name-col .name-slot {
+    width: 100%;
+    justify-content: center;
+}
+
+.ov-sb-name {
+    font-size: 28px;
+    font-weight: 700;
+    color: #fff;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    text-align: center;
+    white-space: nowrap;
+    overflow: visible;
+    text-overflow: clip;
+    display: inline-block;
+    transform-origin: center center;
+}
+
+.ov-sb-score-col {
+    flex: 1 1 0;
+    background: var(--o3d-panel-alt);
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 12px;
+    gap: 6px;
+}
+
+.ov-sb-score {
+    font-size: 56px;
+    font-weight: 700;
+    line-height: 1;
+    color: #f8fafc;
+    text-shadow: 0 2px 16px rgba(56, 189, 248, 0.42);
+}
+
+.ov-sb-card.gs-rank-1 .ov-sb-score,
+.ov-sb-card.winner .ov-sb-score {
+    color: var(--o3d-gold);
+    text-shadow: 0 0 20px rgba(251, 191, 36, 0.55);
+}
+
+.ov-sb-progress {
+    display: flex;
+    gap: 6px;
+    justify-content: center;
+}
+
+.ov-sb-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.25);
+    transition: all 0.3s;
+}
+
+.ov-sb-dot.active {
+    background: var(--o3d-accent);
+    transform: scale(1.3);
+}
+
+/* OBS Clean Feed: hide gear button unless hovered or toggled via Ctrl+H */
+#ovSettingsBtn {
+    opacity: 0;
+}
+#ovSettingsBtn:hover {
+    opacity: 0.9 !important;
+}

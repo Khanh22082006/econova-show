@@ -399,8 +399,8 @@
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="css/theme_ascend_2026.css">
     <link rel="stylesheet" href="v3_anim.css?v=5">
-    <link rel="stylesheet" href="/v4/v4_stage.css">
-    <script type="module" src="/v4/v4_engine.js"></script>
+    <link rel="stylesheet" href="/o27/o27_host.css">
+    <script src="/o27/o27_host.js" defer></script>
 </head>
 <body class="default">
     
@@ -615,7 +615,7 @@
         }
         socket.on('playSound', (soundId) => {
             playSound(soundId);
-            if (window.EconovaV4) window.EconovaV4.onPlaySound(soundId);
+            if (window.EconovaO27) window.EconovaO27.onPlaySound(soundId);
         });
 
         // --- ROUND 1 TIMER (OVERLAY) ---
@@ -853,7 +853,7 @@
             let elsV3 = { c: document.getElementById('timerContainerV3'), b: document.getElementById('timerBarV3') };
             clearInterval(timerInterval);
             stopCountdownAudio();
-            if (window.EconovaV4) window.EconovaV4.onStopCountdown();
+            if (window.EconovaO27) window.EconovaO27.onStopCountdown();
             if (elsDefault.c && currentTheme !== 'default') elsDefault.c.style.display = 'none';
             if (elsAscend.c && currentTheme !== 'ascend_2026') elsAscend.c.style.display = 'none';
             if (elsV3.c && currentTheme !== 'v3') elsV3.c.style.display = 'none';
@@ -871,7 +871,7 @@
         }
 
         socket.on('startCountdown', (seconds) => {
-            if (window.EconovaV4) window.EconovaV4.onStartCountdown(seconds);
+            if (window.EconovaO27) window.EconovaO27.onStartCountdown(seconds);
             let els = getTimerEls();
             els.c.style.display = (els.c.id === 'timerContainerDefault' || els.c.id === 'timerContainerV3') ? 'flex' : 'block';
             if (els.b) {
@@ -1006,8 +1006,8 @@
             }
 
             window.currentState = state;
-            if (window.EconovaV4) {
-                window.EconovaV4.handleState(state);
+            if (window.EconovaO27) {
+                window.EconovaO27.handleState(state);
             }
             const v3Wrapper = document.getElementById(typeof isScreen !== 'undefined' && isScreen ? 'v3-wrapper' : 'v3-wrapper-overlay');
             const v3Master = document.getElementById('v3MasterContainer');

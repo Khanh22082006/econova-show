@@ -1,0 +1,1585 @@
+/* ============================================
+   ĐƯỜNG LÊN ĐỈNH OLYMPIA — Main Display Screen Styles
+   1920×1080 base, auto-scale
+   PowerPoint "Classic Blue" Theme
+   ============================================ */
+
+/* Import Montserrat for Vietnamese diacritic support */
+
+
+/* Local UTM Neutra font */
+
+
+
+
+
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+.bg-image-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    z-index: -1;
+    transition: opacity 0.5s ease-in-out;
+}
+
+:root {
+    /* === Core palette — Bright PowerPoint blue theme === */
+    --bg-deep:   #061535;
+    --bg-mid:    #0e3a9e;
+    --bg-bright: #1f5cd4;
+    --panel:     rgba(12, 42, 120, 0.88);
+    --panel-alt: rgba(20, 60, 160, 0.80);
+    --border:    rgba(255, 255, 255, 0.45);
+    --accent:    #4a9eff;
+    --accent2:   #80c4ff;
+    --gold:      #ffd700;
+    --danger:    #ff4444;
+    --success:   #4de89a;
+    /* Unified theme colour — ALL contestants use theme slate/platinum */
+    --team1: #e2e8f0; --team2: #e2e8f0; --team3: #e2e8f0; --team4: #e2e8f0;
+    --team5: #e2e8f0; --team6: #e2e8f0; --team7: #e2e8f0; --team8: #e2e8f0;
+    /* Legacy aliases */
+    --glass: var(--panel);
+    --glass-border: var(--border);
+    --bg2: var(--bg-mid);
+}
+
+html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    font-family: 'Segoe UI', 'Roboto', 'Arial', system-ui, sans-serif;
+    color: #fff;
+    position: relative;
+    background: var(--o3d-bg-base, radial-gradient(ellipse 130% 110% at 50% 25%, #0b224f 0%, #061333 50%, #03091a 100%));
+}
+
+/* Theme backdrop halos */
+body::before {
+    content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background:
+        radial-gradient(ellipse 45% 60% at 90% 5%, var(--o3d-accent-soft, rgba(56,189,248,0.22)) 0%, transparent 60%),
+        radial-gradient(ellipse 35% 45% at 10% 92%, var(--o3d-accent-soft, rgba(0,212,255,0.14)) 0%, transparent 60%);
+}
+
+/* Subtle scan-line texture — very faint */
+body::after {
+    content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background-image: linear-gradient(rgba(255,255,255,0.012) 1px, transparent 1px);
+    background-size: 100% 4px;
+}
+
+#layoutGrid,
+#layoutMedia,
+.reveal-cards,
+.vcnv-answer-wrapper {
+    background: transparent !important;
+}
+
+
+/* Fixed 1920×1080 canvas — JS scales via transform to fit viewport */
+#mainContainer {
+    width: 1920px;
+    height: 1080px;
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 10;
+    box-sizing: border-box;
+    overflow: hidden;
+    transform-origin: top left !important;
+}
+
+/* Puzzle pieces stay absolutely positioned within their container */
+.lg-piece {
+    position: absolute !important;
+}
+
+
+/* Media elements fill their containers */
+.lm-media,
+.lg-image-container img {
+    position: relative !important;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+
+.layout {
+    position: absolute;
+    top: 0; left: 0;
+    width: 1920px; height: 1080px;
+    display: flex; flex-direction: column;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.layout.visible {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+}
+
+/* ============================================
+   VISUAL HIDE/SHOW UTILITIES
+   Use these instead of display:none to preserve layout
+   ============================================ */
+.visually-hidden {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    transform: scale(0.95) !important;
+    transition: opacity 0.25s ease, visibility 0.25s ease, transform 0.25s ease;
+}
+
+.visually-visible {
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+    transform: scale(1) !important;
+}
+
+/* Fast hide for instant state changes */
+.fast-hidden {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
+
+/* ============================================
+   KHỞI ĐỘNG 3.6s DELAY ANIMATION CLASSES
+   Bulletproof timer - prevents socket updates from breaking animation
+   ============================================ */
+.kd-standby {
+    opacity: 0 !important;
+    visibility: hidden !important;
+    transition: none !important;
+    pointer-events: none !important;
+}
+
+.kd-active {
+    opacity: 1 !important;
+    visibility: visible !important;
+    transition: opacity 0.5s ease-in !important;
+    pointer-events: auto !important;
+}
+
+/* O22/O23: show layout title + score cards, completely hide question area */
+#layoutScore.kd-titleonly {
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+}
+#layoutScore.kd-titleonly .ls-question-area {
+    display: none !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+}
+
+/* Staggered entrance animations for Khởi Động elements revealed after 3.6s
+   NOTE: Parent opacity is controlled by kd-active !important.
+   Child animations use transform only (no opacity) to avoid conflicts. */
+#layoutScore.kd-active {
+    animation: kdRevealLayout 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+#layoutScore.kd-active .ls-topbar {
+    animation: kdEnterTop 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: 0.05s;
+}
+
+#layoutScore.kd-active .ls-card:nth-child(1) {
+    animation: kdEnterCard 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: 0.1s;
+}
+#layoutScore.kd-active .ls-card:nth-child(2) {
+    animation: kdEnterCard 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: 0.18s;
+}
+#layoutScore.kd-active .ls-card:nth-child(3) {
+    animation: kdEnterCard 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: 0.26s;
+}
+#layoutScore.kd-active .ls-card:nth-child(4) {
+    animation: kdEnterCard 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: 0.34s;
+}
+
+#layoutScore.kd-active .ls-question-area {
+    animation: kdEnterQuestion 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: 0.15s;
+}
+
+@keyframes kdRevealLayout {
+    from { opacity: 0 !important; }
+    to   { opacity: 1 !important; }
+}
+@keyframes kdEnterTop {
+    from { transform: translateY(-24px); }
+    to   { transform: translateY(0); }
+}
+@keyframes kdEnterCard {
+    from { transform: translateY(20px) scale(0.96); }
+    to   { transform: translateY(0) scale(1); }
+}
+@keyframes kdEnterQuestion {
+    from { transform: translateY(30px) scale(0.97); }
+    to   { transform: translateY(0) scale(1); }
+}
+
+/* Box model baseline */
+#mainContainer * {
+    box-sizing: border-box;
+}
+
+/* Prevent image/video reflow */
+#mainContainer img,
+#mainContainer video {
+    display: block;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+}
+
+/* All layout containers fill the 1920×1080 canvas exactly */
+#layoutGrid,
+#layoutMedia {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 1920px !important;
+    height: 1080px !important;
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+/* ============================================
+   GLOBAL SCOREBOARD OVERLAY - ANIMATED SINGLE TEAM
+   ============================================ */
+#globalScoreboard {
+    position: absolute;
+    top: 0; left: 0; width: 1920px; height: 1080px;
+    z-index: 9999997;
+    background: transparent;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    animation: fadeIn 0.4s ease-out;
+}
+.gs-title {
+    display: none;
+}
+.gs-cards {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    width: 100%;
+}
+.gs-card {
+    background: var(--o3d-panel-bg, var(--panel));
+    border: var(--o3d-panel-border, 3px solid var(--border));
+    border-radius: 20px;
+    padding: 50px 80px;
+    text-align: center;
+    position: relative !important;
+    overflow: hidden;
+    box-shadow: var(--o3d-shadow, 0 12px 60px rgba(0,0,0,0.5));
+    animation: gsCardReveal 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+    width: min(1440px, 84vw);
+    max-width: 1520px;
+    min-width: 0;
+    height: auto;
+}
+.gs-card.winner {
+    border-color: var(--o3d-winner, #ffd700);
+    box-shadow: 0 0 42px rgba(255, 215, 0, 0.55), var(--o3d-shadow, 0 12px 60px rgba(0,0,0,0.5));
+}
+.gs-card .name-slot {
+    width: 100%;
+    min-width: 0;
+    justify-content: center;
+}
+.gs-card .gs-name {
+    text-align: center;
+}
+@keyframes gsCardReveal {
+    from { transform: scale(0.88) translateY(28px); }
+    to { transform: scale(1) translateY(0); }
+}
+.gs-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; height: 8px;
+    background: linear-gradient(90deg, var(--o3d-accent, var(--accent2)), var(--o3d-gold, var(--gold)));
+}
+.gs-rank {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    width: 72px;
+    height: 72px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Segoe UI', 'Roboto', 'Arial', system-ui, sans-serif;
+    font-size: 34px;
+    font-weight: 700;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+}
+.gs-rank.r1 { background: #ffd700; color: #1a1a2e; }
+.gs-rank.r2 { background: #b0bec5; color: #1a1a2e; }
+.gs-rank.r3 { background: #cd7f32; color: #1a1a2e; }
+.gs-rank.r4 { background: rgba(255,255,255,0.15); color: rgba(255,255,255,0.7); }
+.gs-name { font-size: 72px; font-weight: 700; margin-top: 0; color: #fff; letter-spacing: 2px; }
+.gs-school { font-size: 36px; color: rgba(255,255,255,0.7); margin: 14px 0 32px; }
+.gs-score {
+    font-family: 'Segoe UI', 'Roboto', 'Arial', system-ui, sans-serif;
+    font-size: 144px;
+    font-weight: 700;
+    color: #fff;
+    text-shadow: 0 4px 30px rgba(0,0,0,0.4);
+    line-height: 1;
+}
+
+/* Progress indicator showing current position */
+.gs-progress {
+    position: static;
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    margin-top: 8px;
+}
+.gs-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.3);
+    transition: all 0.3s ease;
+}
+.gs-dot.active {
+    background: var(--o3d-accent, var(--accent2));
+    transform: scale(1.3);
+}
+
+/* ============================================
+   LAYOUT 1: SCORE-CENTRIC (Khởi động + Câu hỏi phụ)
+   Unified single-board: top-bar (label+counter+scores) + question box
+   ============================================ */
+#layoutScore {
+    position: absolute !important;
+    top: 0 !important; left: 0 !important;
+    width: 1920px !important; height: 1080px !important;
+    padding: 0;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.ls-topbar {
+    display: flex; align-items: stretch; gap: 0;
+    width: 1536px;
+    min-height: 100px;
+    height: auto;
+    background: var(--panel);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    flex-shrink: 0;
+    margin-top: 0;
+}
+.ls-topbar-left {
+    display: flex; flex-direction: column; justify-content: center;
+    padding: 12px 20px; gap: 4px;
+    border-right: 1.5px solid var(--border);
+    min-width: 190px; flex-shrink: 0;
+}
+.ls-round-name {
+    font-family: 'Segoe UI', 'Roboto', 'Arial', system-ui, sans-serif; font-size: 32px; font-weight: 700;
+    letter-spacing: 3px; text-transform: uppercase; color: #fff;
+}
+.ls-counter {
+    font-size: 24px; color: rgba(255,255,255,0.75); font-weight: 600; letter-spacing: 1px;
+}
+
+/* Score cards inside the top bar (2-8 teams responsive grid) */
+.ls-teams {
+    display: grid;
+    grid-template-columns: repeat(var(--team-cols, 4), minmax(0, 1fr));
+    grid-auto-rows: minmax(70px, 1fr);
+    align-items: stretch;
+    flex: 1; min-width: 0;
+}
+.ls-teams.multi-row {
+    grid-auto-rows: minmax(64px, auto);
+}
+.ls-card {
+    flex: 1; background: transparent; min-width: 0;
+    border-right: 1.5px solid var(--o3d-accent-soft, var(--border));
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    padding: 8px 14px;
+    position: relative; transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.ls-card:last-child { border-right: none; }
+.ls-card::before { display: none; }
+.ls-card::after  { display: none; }
+.ls-card.active { background: #ffffff; }
+.ls-card.active .card-name  { color: #0a2580; }
+.ls-card.active .card-score { background: #0a2580; color: #fff; border-color: #0a2580; }
+.ls-card.buzzed { background: #d97706 !important; animation: none !important; }
+.ls-card.buzzed .card-name  { color: #fff !important; }
+.ls-card.buzzed .card-score { background: #78350f !important; color: #fef3c7 !important; border-color: #fbbf24 !important; }
+.ls-card .name-slot,
+.ls-card .card-name-wrap { flex: 1 1 0; min-width: 0; overflow: hidden; display: flex; align-items: center; }
+.ls-card .card-name,
+.ls-card .name-text  { font-size: 24px; font-weight: 700; text-transform: uppercase; color: #fff; white-space: nowrap; overflow: visible; text-overflow: clip; display: inline-block; transform-origin: left center; }
+.ls-card .card-school { display: none; }
+.ls-card .card-score,
+.ls-card .score-slot {
+    font-family: 'Segoe UI', 'Roboto', 'Arial', system-ui, sans-serif; font-size: 32px; font-weight: 700;
+    background: var(--panel-alt); border: 1.5px solid var(--border);
+    border-radius: 6px; padding: 4px 12px; min-width: 60px; text-align: center; color: #fff;
+    position: relative; z-index: 2; flex-shrink: 0;
+}
+
+/* === QUESTION BOX — normal flow in flex column, hidden by default === */
+.ls-question-area {
+    position: relative;
+    width: 1536px;
+    height: 340px;
+    background: var(--panel); border-radius: 12px;
+    border: 1.5px solid var(--border);
+    box-shadow: 0 4px 24px rgba(0,0,0,0.45);
+    transition: opacity 0.35s ease, transform 0.35s ease;
+    opacity: 0; transform: translateY(12px); pointer-events: none;
+    display: none; flex-direction: row; align-items: flex-start;
+    padding: 28px 40px 24px;
+    flex-shrink: 0;
+    margin-top: 0;
+    overflow: visible;
+}
+.ls-question-area.visible {
+    display: flex;
+    opacity: 1; transform: translateY(0); pointer-events: auto;
+}
+.ls-q-text {
+    font-size: 50px; font-weight: 700; line-height: 1.5; color: #fff;
+    flex: 1;
+}
+/* Timer bar pinned to very bottom of canvas, full width */
+.ls-timer-bar {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 10px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 0 0 12px 12px;
+    overflow: visible; /* Allow timer circle to extend above bar */
+    display: none;
+}
+.ls-question-area.visible .ls-timer-bar {
+    /* Display controlled dynamically by JS timer running state */
+}
+.ls-timer-fill {
+    height: 100%; width: 100%;
+    transform-origin: left; transform: scaleX(0); transition: transform 0.1s linear; will-change: transform;
+    background: linear-gradient(90deg, #0984e3, #00d2d3);
+    border-radius: 0 0 12px 12px;
+    overflow: hidden;
+}
+
+/* ============================================
+   SHARED TIMER CIRCLE — appears on 4 rounds after KD
+   Rides along the timer bar from left to right
+   ============================================ */
+.timer-circle {
+    position: absolute;
+    top: 50%;
+    left: 0%;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #00d2d3 0%, #0984e3 100%);
+    border: 2.5px solid #fff;
+    box-shadow: 0 0 8px rgba(0,210,211,0.7), 0 0 3px rgba(0,0,0,0.4);
+    transform: translate(-50%, -50%);
+    z-index: 11;
+    pointer-events: none;
+}
+
+@keyframes pulseZoomCircle {
+    0% { transform: translate(-50%, -50%) scale(1.0); }
+    50% { transform: translate(-50%, -50%) scale(1.3); }
+    100% { transform: translate(-50%, -50%) scale(1.0); }
+}
+.timer-circle.pulse-active {
+    animation: pulseZoomCircle 0.8s infinite ease-in-out;
+}
+
+.score-up   { animation: none; }
+.score-down { animation: none; }
+@keyframes scoreBounceUp   { 0%{transform:scale(1)} 40%{transform:scale(1.25)} 100%{transform:scale(1)} }
+@keyframes scoreBounceDown { 0%{transform:scale(1)} 40%{transform:scale(0.8)}  100%{transform:scale(1)} }
+
+/* ============================================
+   LAYOUT 2: GRID-CENTRIC (VCNV)
+   PowerPoint style
+   ============================================ */
+/* VCNV layout — all children at fixed pixel coords on 1920×1080 canvas
+   Safe area: 60px margins L/R, 30px top, 20px bottom
+   Bottom section (question+timer): bottom 0, height 180px
+   Content area: top 30px to bottom 180px = 870px tall
+*/
+#layoutGrid { padding: 0; }
+
+.lg-content {
+    position: absolute;
+    top: 30px; left: 192px; /* 10% safe area */
+    width: 1536px; /* 1920 - 192*2 */
+    height: 820px; /* 1080 - 30 top - 200 bottom - 30 gap */
+    display: flex; gap: 40px;
+    overflow: visible;
+}
+
+.lg-image-area {
+    position: relative;
+    width: 680px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+}
+.lg-image-container {
+    width: 680px; height: 560px;
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    border-radius: 12px; overflow: hidden;
+    box-shadow: 0 6px 30px rgba(0,0,0,0.6);
+    border: 2px solid var(--border);
+    background: var(--bg-mid);
+}
+.lg-image-container img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.4s ease; }
+.lg-image-container img.loaded { opacity: 1; }
+.lg-piece {
+    position: absolute;
+    background: linear-gradient(155deg, #1b4398 0%, #0f2a6b 48%, #071742 100%);
+    border: 2px solid rgba(186, 230, 253, 0.45);
+    transition: all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Segoe UI', 'Roboto', 'Arial', system-ui, sans-serif; font-size: 40px; font-weight: 700;
+    color: rgba(226, 232, 240, 0.88);
+    text-shadow: 0 3px 8px rgba(0, 0, 0, 0.75);
+    box-shadow:
+        inset 2px 2px 4px rgba(226, 232, 240, 0.35),
+        inset -3px -3px 6px rgba(3, 9, 26, 0.78),
+        0 4px 20px rgba(0, 0, 0, 0.45);
+}
+.lg-piece.revealed { opacity: 0; pointer-events: none; transition: transform 0.58s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.42s ease; }
+#piece0.revealed { transform: translate(-160px, -120px); }
+#piece1.revealed { transform: translate(160px, -120px); }
+#piece2.revealed { transform: translate(-160px, 120px); }
+#piece3.revealed { transform: translate(160px, 120px); }
+#piece4.revealed { transform: translateY(-90px) scale(1.16); }
+#piece0 { top: 0; left: 0; width: 50%; height: 50%; clip-path: polygon(0 0, 100% 0, 100% 60%, 60% 60%, 60% 100%, 0 100%); }
+#piece1 { top: 0; right: 0; width: 50%; height: 50%; clip-path: polygon(0 0, 100% 0, 100% 100%, 40% 100%, 40% 60%, 0 60%); }
+#piece2 { bottom: 0; left: 0; width: 50%; height: 50%; clip-path: polygon(0 0, 60% 0, 60% 40%, 100% 40%, 100% 100%, 0 100%); }
+#piece3 { bottom: 0; right: 0; width: 50%; height: 50%; clip-path: polygon(40% 0, 100% 0, 100% 100%, 0 100%, 0 40%, 40% 40%); }
+#piece4 { top: 30%; left: 30%; width: 40%; height: 40%; z-index: 5; }
+
+/* Căn giữa số cho từng miếng ghép bị cắt xén */
+#piece0::after { content: '1'; position: absolute; top: 30%; left: 30%; transform: translate(-50%, -50%); }
+#piece1::after { content: '2'; position: absolute; top: 30%; right: 30%; transform: translate(50%, -50%); }
+#piece2::after { content: '3'; position: absolute; bottom: 30%; left: 30%; transform: translate(-50%, 50%); }
+#piece3::after { content: '4'; position: absolute; bottom: 30%; right: 30%; transform: translate(50%, 50%); }
+#piece4::after { content: '5'; }
+
+.lg-keywords { flex: 1; display: flex; flex-direction: column; gap: 14px; justify-content: center; overflow: hidden; min-width: 0; }
+.lg-row {
+    background: var(--panel); border: 1.5px solid var(--border);
+    border-radius: 10px; padding: 18px 28px;
+    display: flex; align-items: center; gap: 20px;
+    transition: all 0.25s;
+    min-height: 72px;
+}
+.lg-row.active { border-color: var(--accent2); background: rgba(43,125,233,0.22); }
+.lg-row.opened { border-color: var(--success); background: rgba(61,214,128,0.12); }
+.lg-row.wrong-row {
+    opacity: 0.3; pointer-events: none;
+    border-color: var(--danger) !important;
+    background: rgba(232,64,64,0.08) !important;
+    box-shadow: none !important;
+}
+.lg-row.wrong-row.active { border-color: var(--danger) !important; box-shadow: none !important; }
+.lg-hint {
+    width: 56px; height: 56px; border-radius: 8px; flex-shrink: 0;
+    background: var(--panel-alt); border: 1.5px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 28px; font-weight: 700; color: #fff;
+}
+.lg-answer { font-size: 36px; font-weight: 700; text-transform: uppercase; letter-spacing: 2px; color: #fff; }
+.lg-row.opened .lg-answer { color: var(--success); }
+
+.lg-center-row {
+    background: var(--panel-alt);
+    border: 2px solid var(--gold);
+    border-radius: 10px; padding: 6px 24px;
+    height: 68px; min-height: 68px; max-height: 68px;
+    box-sizing: border-box;
+    display: flex; align-items: center; justify-content: center; gap: 16px;
+    margin-top: 0;
+}
+.lg-center-label { font-family: 'Segoe UI', 'Roboto', 'Arial', system-ui, sans-serif; font-size: 24px; font-weight: 700; color: var(--gold); letter-spacing: 1px; text-transform: uppercase; line-height: 1.1; }
+.lg-center-answer { font-size: 38px; font-weight: 700; color: var(--gold); letter-spacing: 3px; line-height: 1.1; }
+
+.lg-center-hint-row {
+    padding: 18px 28px;
+    display: flex; align-items: center; gap: 20px;
+    min-height: 72px;
+    margin-top: 0;
+    border-radius: 10px;
+}
+.lg-center-hint-text { font-size: 34px; font-weight: 700; color: #fff; letter-spacing: 1px; }
+
+/* VCNV timer bar — anchored inside .vcnv-q at its very bottom */
+.lg-timer-bar {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 10px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 0 0 10px 10px;
+    overflow: visible;
+}
+.lg-timer-fill {
+    height: 100%; width: 100%;
+    transform-origin: left; transform: scaleX(0); transition: transform 0.1s linear; will-change: transform;
+    background: linear-gradient(90deg, #0984e3, #00d2d3);
+    border-radius: 0 0 10px 10px;
+    overflow: hidden;
+}
+
+/* VCNV Reveal overlay — absolute on 1920×1080 canvas */
+.lg-reveal {
+    position: absolute !important;
+    top: 0; left: 0;
+    width: 1920px !important; height: 1080px !important;
+    flex-direction: column; align-items: center; justify-content: center;
+    background: none !important;
+    z-index: 1000;
+    animation: none;
+}
+
+/* .vcnv-reveal-grid: 1-row 4-col for <=4 teams, 2-col grid for 5-8 teams */
+.vcnv-reveal-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 24px;
+    padding: 40px 50px;
+    width: 100%;
+    box-sizing: border-box;
+}
+.vcnv-reveal-grid.multi-col {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 18px;
+    width: 1536px;
+    max-height: 520px;
+    padding: 20px 30px;
+    margin: auto;
+}
+
+@keyframes cardSlideIn {
+    from { transform: translateY(18px) scale(0.97); }
+    to   { transform: translateY(0) scale(1); }
+}
+
+.vcnv-answer-card {
+    background: var(--panel); min-width: 0;
+    border: 1.5px solid var(--border);
+    border-left: 6px solid var(--accent2);
+    border-radius: 10px;
+    padding: 24px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+}
+
+.vcnv-answer-card.animate-in {
+    animation: cardSlideIn 0.5s cubic-bezier(0.22,1,0.36,1) both;
+}
+
+.rac-name {
+    font-family: 'Segoe UI', 'Roboto', 'Arial', system-ui, sans-serif;
+    font-size: 34px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    text-align: center;
+}
+
+.rac-answer {
+    font-size: 52px;
+    font-weight: 700;
+    color: #ffffff;
+    text-transform: uppercase;
+    letter-spacing: 3px;
+    text-align: center;
+    min-height: 1.2em;
+    word-break: break-word;
+}
+
+/* VCNV Bottom Section — pinned to bottom of 1920×1080 canvas */
+.lg-bottom-section {
+    position: absolute;
+    bottom: 0; left: 0;
+    width: 1920px;
+    height: 190px;
+    display: flex; flex-direction: column;
+    justify-content: flex-end;
+}
+.lg-buzzer-wrapper {
+    position: absolute;
+    bottom: 302px; /* above qbox: 90 + 192 + 20px gap */
+    left: 192px;
+    right: 192px;
+    min-height: 48px;
+    padding: 4px 0 0 0;
+}
+.vcnv-q {
+    background: var(--panel); padding: 24px 32px 36px;
+    border: 1.5px solid var(--border); border-radius: 10px;
+    display: flex; align-items: flex-start; justify-content: space-between;
+    min-height: 192px; text-align: left;
+    overflow: hidden;
+    flex-shrink: 0;
+    position: absolute; bottom: 90px; left: 192px; right: 192px; /* 10% safe area */
+    width: auto; max-width: 1536px; box-sizing: border-box;
+}
+.vcnv-q .lg-q-text {
+    flex: 1; min-width: 0; overflow-wrap: break-word; word-break: break-word;
+    font-size: 36px; font-weight: 700; color: #fff; line-height: 1.5;
+}
+
+/* Wait phase: hide content to reveal clean background — INSTANT snap, no transition */
+#layoutGrid.vcnv-waiting .lg-content,
+#layoutGrid.vcnv-waiting .vcnv-q,
+#layoutGrid.vcnv-waiting .lg-timer-bar,
+#layoutGrid.vcnv-waiting .lg-buzzer-wrapper {
+    opacity: 0; pointer-events: none; transition: none;
+}
+
+/* waitAnswer/revealing: hide grid content but keep layout in DOM */
+#layoutGrid.vcnv-content-hidden .lg-content,
+#layoutGrid.vcnv-content-hidden .lg-bottom-section {
+    opacity: 0; pointer-events: none; transition: none;
+}
+
+.lg-wait-screen {
+    position: absolute; inset: 0; z-index: 15;
+    display: none;
+    background: transparent !important;
+}
+
+/* Khi #layoutGrid có class .vcnv-waiting thì hiện màn hình chờ */
+#layoutGrid.vcnv-waiting .lg-wait-screen {
+    display: flex !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Ẩn/Hiện chữ tên phần thi bên trong */
+.lg-wait-text {
+    transition: opacity 0.3s ease-in-out;
+}
+
+#layoutGrid.vcnv-waiting .lg-wait-text {
+    display: block !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+}
+
+/* Legacy reveal-cards (2-col grid for 5-8 teams, <=480px tall) */
+.reveal-cards { 
+    display: flex; 
+    flex-direction: column; 
+    justify-content: center; 
+    gap: 24px;
+    width: 85%;
+    margin: 0 auto; 
+    height: 100%;
+}
+.reveal-cards.multi-col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: center;
+    gap: 14px 20px;
+    width: 1536px;
+    max-height: 520px;
+    height: auto;
+    margin: auto;
+}
+
+.reveal-card {
+    background: var(--o3d-panel-bg, var(--panel));
+    border: var(--o3d-panel-border, 1.5px solid var(--border));
+    border-left: 6px solid var(--o3d-accent, var(--accent));
+    border-radius: 12px;
+    padding: 20px 28px;
+    width: 48%;
+    min-width: 0;
+    text-align: left;
+    opacity: 0;
+    transform: translateY(24px) scale(0.96);
+    transition: all 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.45);
+}
+.reveal-card .name-slot {
+    width: 100%;
+    flex: 0 0 auto;
+    min-width: 0;
+}
+.reveal-cards:not(.multi-col) .reveal-card:nth-child(even) .name-slot {
+    justify-content: flex-end;
+}
+.reveal-cards:not(.multi-col) .reveal-card:nth-child(even) .rc-name {
+    text-align: right;
+}
+.reveal-cards.multi-col .reveal-card {
+    width: 100%;
+    padding: 14px 22px;
+    align-self: stretch !important;
+    text-align: left !important;
+    align-items: flex-start !important;
+    border-left: 6px solid var(--o3d-accent, var(--accent)) !important;
+    border-right: var(--o3d-panel-border, 1.5px solid var(--border)) !important;
+}
+.reveal-cards.multi-col .reveal-card .rc-name { font-size: 24px; margin-bottom: 4px; }
+.reveal-cards.multi-col .reveal-card .rc-answer { font-size: 36px; min-height: 44px; }
+
+.reveal-card.animate-in {
+    opacity: 1 !important;
+    transform: translateY(0) scale(1);
+    animation: cardSlideIn 0.35s ease both;
+}
+
+/* Thí sinh 1, 3 (Số lẻ): Ép sát lề TRÁI (khi <=4 thí sinh) */
+.reveal-cards:not(.multi-col) .reveal-card:nth-child(odd) {
+    align-self: flex-start;
+}
+
+/* Thí sinh 2, 4 (Số chẵn): Ép sát lề PHẢI (khi <=4 thí sinh) */
+.reveal-cards:not(.multi-col) .reveal-card:nth-child(even) {
+    align-self: flex-end;
+    border-left: var(--o3d-panel-border, 1.5px solid var(--border));
+    border-right: 6px solid var(--o3d-accent, var(--accent));
+    text-align: right;
+    align-items: flex-end;
+}
+
+/* Unified theme border (no rainbow contestant colors) */
+.reveal-card .rc-name { font-size: 30px; font-weight: 700; margin-bottom: 8px; color: var(--o3d-platinum, rgba(255,255,255,0.88)); letter-spacing: 1px; max-width: 100%; }
+.reveal-card .rc-answer { font-size: 48px; font-weight: 700; text-transform: uppercase; height: 100%; max-height: 100%; width: 100%; overflow: hidden; display: flex; align-items: center; justify-content: center; color: #fff; letter-spacing: 2px; }
+
+/* ============================================
+   VCNV REVEAL — ZIG-ZAG GRID LAYOUT (Broadcast)
+   ============================================ */
+
+/* Giữ nguyên grid wrapper hiện tại của bạn */
+.vcnv-answer-wrapper {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-content: center;
+    gap: 30px 40px;
+    width: 85%;
+    max-width: 1400px;
+    height: 100%; 
+    margin: 0 auto;
+    padding: 0;
+}
+
+/* ============================================
+   LAYOUT 3: MEDIA-CENTRIC (Tăng tốc)
+   Question bar ON TOP, media below
+   ============================================ */
+#layoutMedia {
+    position: absolute !important;
+    top: 0 !important; left: 0 !important;
+    width: 1920px !important; height: 1080px !important;
+    padding: 40px 192px 20px; /* 10% safe area sides */
+    gap: 20px;
+    opacity: 1;
+    animation: ttFadeIn 0.45s ease forwards;
+}
+@keyframes ttFadeIn {
+    from { transform: translateY(16px); }
+    to   { transform: translateY(0); }
+}
+
+@keyframes ttQuestionReveal {
+    0%   { transform: translateY(-20px) scale(0.97); }
+    60%  { transform: translateY(3px) scale(1.005); }
+    100% { transform: translateY(0) scale(1); }
+}
+.tt-question-animate {
+    animation: ttQuestionReveal 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Media box with visible background/border */
+.lm-media-box {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    overflow: hidden;
+    min-height: 0;
+}
+
+.lm-media-area { flex: 1; display: flex; align-items: stretch; justify-content: stretch; overflow: hidden; border-radius: 10px; width: 100%; }
+.lm-media { width: 100%; height: 100%; object-fit: contain; border-radius: 8px; display: block; }
+
+.lm-question-bar {
+    width: 100%; text-align: left;
+    font-size: 42px; font-weight: 700; color: #fff;
+    background: var(--panel); border: 1.5px solid var(--border);
+    padding: 20px 36px; border-radius: 10px; flex-shrink: 0;
+}
+
+.lm-timer-bar-container {
+    position: relative;
+    width: 100%;
+    height: 10px;
+    border-radius: 4px;
+    background: rgba(255,255,255,0.1);
+    flex-shrink: 0;
+    overflow: visible;
+}
+.lm-timer-bar-fill {
+    height: 100%; width: 100%;
+    transform-origin: left; transform: scaleX(0); transition: transform 0.1s linear; will-change: transform;
+    background: linear-gradient(90deg, #0984e3, #00d2d3);
+    border-radius: 4px;
+    overflow: hidden;
+}
+.lm-timer-bar-fill.danger {
+    background: linear-gradient(90deg, #0984e3, #00d2d3);
+}
+/* Timer text overlay - hidden by default, only progress bar is shown */
+.lm-timer-text-overlay {
+    display: none !important;
+}
+
+.lm-wait-text {
+    display: none;
+}
+
+/* TT overlays — absolute on 1920×1080 canvas */
+.lm-wait {
+    position: absolute !important;
+    top: 0; left: 0;
+    width: 1920px !important; height: 1080px !important;
+    background: transparent;
+    flex-direction: column; align-items: center; justify-content: center;
+    z-index: 1000; animation: fadeIn 0.35s;
+}
+
+/* Ranking overlay */
+.lm-ranking {
+    position: absolute !important;
+    top: 0; left: 0;
+    width: 1920px !important; height: 1080px !important;
+    background: transparent;
+    flex-direction: column; align-items: center; justify-content: center;
+    z-index: 1000; animation: fadeIn 0.35s;
+}
+.lm-ranking.tt-no-anim,
+.lm-ranking.tt-no-anim .tt-answer-entry {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+}
+.lm-media-area .tt-dynamic-box {
+    width: 100%;
+    padding: 20px 32px;
+    box-sizing: border-box;
+}
+
+/* When ranking is active, layoutMedia becomes transparent */
+#layoutMedia.ranking-active {
+    background: transparent !important;
+}
+.lm-wait-icon { font-size: 72px; margin-bottom: 16px; animation: spin 2s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.lm-rank-title {
+    font-family: 'Segoe UI', 'Roboto', 'Arial', system-ui, sans-serif; font-size: 38px; font-weight: 700;
+    color: #fff; letter-spacing: 4px; margin-bottom: 36px; text-transform: uppercase;
+}
+.lm-rank-table { width: 80%; max-width: 900px; }
+.lm-rank-row {
+    display: flex; align-items: center; gap: 20px;
+    padding: 14px 22px; margin-bottom: 10px;
+    background: var(--panel); border: 1.5px solid var(--border);
+    border-radius: 8px;
+    animation: fadeIn 0.35s ease both;
+}
+.lm-rank-row:nth-child(1) { border-color: var(--gold); }
+.lm-rank-row .rr-pos { font-family: 'Segoe UI', 'Roboto', 'Arial', system-ui, sans-serif; font-size: 30px; font-weight: 700; width: 48px; }
+.lm-rank-row .rr-name { flex: 1; font-size: 26px; font-weight: 700; }
+.lm-rank-row .rr-answer { font-size: 22px; color: rgba(255,255,255,0.6); }
+.lm-rank-row .rr-time { font-family: 'Segoe UI', 'Roboto', 'Arial', system-ui, sans-serif; font-size: 24px; color: var(--accent2); }
+.lm-rank-row .rr-pts { font-family: 'Segoe UI', 'Roboto', 'Arial', system-ui, sans-serif; font-size: 28px; font-weight: 700; color: var(--success); }
+
+/* ============================================
+   TĂNG TỐC RANKING — PowerPoint flat blue cards
+   ============================================ */
+.tt-answer-wrapper {
+    display: flex; flex-direction: column;
+    width: 80%; gap: 18px;
+    margin: 0 auto; align-items: stretch;
+    justify-content: center;
+}
+.tt-answer-wrapper.multi-col {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 18px;
+    width: 1536px;
+    max-height: 520px;
+    align-content: center;
+}
+.lm-ranking .lm-rank-table {
+    display: flex; align-items: center; justify-content: center;
+    width: 100%; height: 100%; max-width: none;
+}
+.tt-answer-entry {
+    background: var(--panel); min-width: 0;
+    border-radius: 14px;
+    padding: 22px 32px;
+    height: 108px;
+    border: 1.5px solid var(--border);
+    border-left: 8px solid var(--o3d-accent, var(--accent2));
+    width: 100%;
+    opacity: 1;
+    animation: cardSlideIn 0.35s ease both;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.45);
+    overflow: hidden;
+    display: flex; flex-direction: column; justify-content: center; box-sizing: border-box;
+}
+.tt-answer-wrapper.multi-col .tt-answer-entry {
+    padding: 12px 18px;
+    height: 86px;
+}
+.tt-answer-wrapper.multi-col .tt-answer-entry .contestant-name {
+    font-size: 22px;
+    margin-bottom: 6px;
+}
+.tt-answer-wrapper.multi-col .tt-answer-entry .answer-text {
+    font-size: 34px;
+}
+.tt-answer-wrapper.multi-col .tt-answer-entry .answer-time {
+    font-size: 24px;
+    padding: 6px 16px;
+}
+.tt-answer-entry:nth-child(1) { animation-delay: 0.05s; }
+.tt-answer-entry:nth-child(2) { animation-delay: 0.14s; }
+.tt-answer-entry:nth-child(3) { animation-delay: 0.23s; }
+.tt-answer-entry:nth-child(4) { animation-delay: 0.32s; }
+.tt-answer-entry .contestant-name {
+    font-size: 28px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 2px;
+    margin-bottom: 10px; color: var(--o3d-accent, var(--accent2));
+    text-align: left;
+}
+.tt-answer-entry .answer-row {
+    display: flex; gap: 16px; align-items: center; flex: 1 1 0; min-height: 0; width: 100%; overflow: hidden;
+}
+.tt-answer-entry .answer-text {
+    font-size: 48px; font-weight: 700; color: #fff; flex: 1; min-width: 0; height: 100%; max-height: 100%; overflow: hidden;
+    text-align: center; display: flex; justify-content: center; align-items: center;
+}
+.tt-answer-entry .answer-time {
+    font-size: 30px; font-weight: 700; color: #fff;
+    background: var(--panel-alt); border: 1.5px solid var(--border);
+    padding: 8px 24px; border-radius: 8px;
+    white-space: nowrap; font-family: 'Segoe UI', 'Roboto', 'Arial', system-ui, sans-serif;
+}
+
+/* ============================================
+   LAYOUT 4: FOCUS-CENTRIC (Về đích)
+   Unified: top-bar (name + packages + all scores) + question area
+   ============================================ */
+#layoutFocus {
+    position: absolute !important;
+    top: 0 !important; left: 0 !important;
+    width: 1920px !important; height: 1080px !important;
+    padding: 0 192px; /* 10% of 1920 = 192px */
+    justify-content: center;
+    align-items: stretch;
+    flex-direction: column;
+    gap: 24px;
+}
+
+/* === VD TOP BAR === */
+.lf-topbar {
+    display: flex; align-items: stretch; gap: 0;
+    min-height: 100px;
+    height: auto;
+    background: var(--panel);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+/* Package boxes in top bar - now at the left */
+.lf-packages {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 16px;
+    border-right: 1.5px solid var(--border);
+    flex-shrink: 0;
+}
+.lf-pkg {
+    width: 90px; height: 70px; border-radius: 8px;
+    background: var(--panel-alt); border: 1.5px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Segoe UI', 'Roboto', 'Arial', system-ui, sans-serif; font-size: 32px; font-weight: 700;
+    transition: all 0.3s; color: #fff;
+}
+.lf-pkg.active {
+    background: #ffffff; border-color: #ffffff;
+    color: #0a2580;
+    transform: scale(1.08);
+}
+.lf-pkg.done { opacity: 0.28; }
+
+/* Score cards in top bar (2-8 teams responsive 1-row / 2-row grid) */
+.lf-bb-scores {
+    display: grid;
+    grid-template-columns: repeat(var(--team-cols, 4), minmax(0, 1fr));
+    grid-auto-rows: minmax(62px, 1fr);
+    flex: 1; min-width: 0;
+}
+.lf-bb-card {
+    display: flex; align-items: center; justify-content: space-between; min-width: 0;
+    padding: 8px 14px; gap: 10px;
+    border-right: 1.5px solid var(--o3d-accent-soft, var(--border));
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    transition: background 0.25s;
+}
+.lf-bb-card:last-child { border-right: none; }
+/* Active team card: white background, theme deep text */
+.lf-bb-card.active {
+    background: #FFFFFF;
+}
+.lf-bb-card.active .lf-bb-name {
+    color: var(--o3d-active-text, #061333);
+}
+.lf-bb-card.active .lf-bb-score {
+    background: var(--o3d-primary-deep, #061333);
+    color: #FFFFFF;
+    border-color: var(--o3d-accent, #00d4ff);
+}
+.lf-bb-card.buzzed { background: #d97706 !important; animation: none !important; }
+.lf-bb-card.buzzed .lf-bb-name  { color: #fff !important; }
+.lf-bb-card.buzzed .lf-bb-score { background: #78350f !important; color: #fef3c7 !important; border-color: #fbbf24 !important; }
+.lf-bb-card .name-slot { flex: 1 1 0; min-width: 0; overflow: hidden; display: flex; align-items: center; }
+.lf-bb-name { font-size: 24px; font-weight: 700; color: #fff; white-space: nowrap; overflow: visible; text-overflow: clip; display: inline-block; transform-origin: left center; text-transform: uppercase; }
+.lf-bb-score {
+    font-family: 'Segoe UI', 'Roboto', 'Arial', system-ui, sans-serif; font-size: 32px; font-weight: 700;
+    background: var(--panel-alt); border: 1.5px solid var(--border);
+    border-radius: 6px; padding: 4px 12px; min-width: 58px; text-align: center; color: #fff; flex-shrink: 0;
+}
+
+/* === VD QUESTION AREA — normal flow in flex column === */
+.lf-q-area {
+    position: relative;
+    height: 340px;
+    background: var(--panel); border-radius: 12px;
+    border: 1.5px solid var(--border);
+    box-shadow: 0 4px 24px rgba(0,0,0,0.45);
+    padding: 28px 40px 0 40px;
+    display: flex; flex-direction: column; gap: 12px;
+    overflow: visible;
+    flex-shrink: 0;
+}
+
+.lf-q-text {
+    font-size: 50px; font-weight: 700; line-height: 1.5; color: #fff;
+    flex: 1;
+}
+
+.lf-timers {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 12px;
+    background: transparent; /* No background */
+    border-radius: 0 0 12px 12px;
+}
+.lf-timer {
+    display: flex; align-items: center; gap: 12px;
+    margin: 0; /* No margin */
+    width: 100%; /* Full width */
+    height: 100%;
+}
+.lf-timer-label { display: none; }
+.lf-timer-bar {
+    flex: 1; height: 100%; background: transparent; /* No background */
+    border-radius: 0 0 12px 12px; /* Rounded only at bottom */
+    overflow: visible; /* Allow circle to extend above bar */
+    position: relative;
+}
+.lf-timer-fill {
+    height: 100%; width: 100%;
+    transform-origin: left; transform: scaleX(0); transition: transform 0.1s linear; will-change: transform;
+    border-radius: 0 0 12px 12px;
+    background: linear-gradient(90deg, #0984e3, #00d2d3);
+    overflow: hidden;
+}
+.lf-timer-value { display: none !important; }
+
+
+/* lf-bottom-bar removed — scores now live inside .lf-bb-scores in .lf-topbar */
+
+/* ============================================
+   VCNV ROW ANSWER — letter flip animation
+   ============================================ */
+@keyframes letterFlip {
+    0%   { transform: rotateY(0deg);   background: rgba(255,255,255,0.15); }
+    45%  { transform: rotateY(90deg);  background: rgba(255,255,255,0.15); }
+    55%  { transform: rotateY(90deg);  background: var(--accent2); }
+    100% { transform: rotateY(0deg);   background: var(--accent2); }
+}
+.lg-answer-circle {
+    width: 44px; height: 44px; border-radius: 50%;
+    background: rgba(255,255,255,0.15);
+    display: inline-flex; align-items: center; justify-content: center;
+    margin: 0 3px; font-weight: 700; color: #fff;
+    border: 2px solid rgba(255,255,255,0.4);
+    font-size: 24px; text-transform: uppercase;
+    perspective: 200px;
+    backface-visibility: hidden;
+}
+.lg-answer-circle.flip {
+    animation: letterFlip 0.55s ease-in-out both;
+}
+.lg-answer-circle.revealed-circle {
+    background: var(--accent2);
+    border-color: var(--accent);
+    color: #fff;
+}
+
+/* ============================================
+   VỀ ĐÍCH — Package Choosing Overlay
+   ============================================ */
+#vdPackageOverlay {
+    position: absolute; top: 0; left: 0; width: 1920px; height: 1080px;
+    background: var(--bg);
+    display: none; flex-direction: column;
+    align-items: center; justify-content: center; gap: 40px;
+    z-index: 5000; animation: fadeIn 0.3s;
+}
+#vdPackageOverlay .vd-pkg-title {
+    font-size: 40px; font-weight: 700; letter-spacing: 6px;
+    color: rgba(255,255,255,0.55); text-transform: uppercase;
+}
+#vdPackageOverlay .vd-pkg-boxes {
+    display: flex; gap: 48px; align-items: center;
+}
+.vd-pkg-box {
+    width: 220px; height: 220px; border-radius: 24px;
+    background: var(--panel);
+    border: 2px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Segoe UI', 'Roboto', 'Arial', system-ui, sans-serif;
+    font-size: 80px; font-weight: 700; color: #fff;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.5);
+    transition: transform 0.2s, border-color 0.2s;
+    cursor: default;
+}
+.vd-pkg-box.chosen {
+    border-color: var(--accent2);
+    background: rgba(43,125,233,0.25);
+    transform: scale(1.1);
+    box-shadow: 0 0 60px rgba(43,125,233,0.4);
+}
+
+/* ============================================
+   VỀ ĐÍCH — Practice Timer Overlay (fullscreen digital clock)
+   ============================================ */
+#vdPracticeOverlay {
+    position: absolute; top: 0; left: 0; width: 1920px; height: 1080px;
+    background: rgba(3, 10, 28, 0.92);
+    display: none; flex-direction: column;
+    align-items: center; justify-content: center; gap: 20px;
+    z-index: 6000; animation: fadeIn 0.25s;
+}
+#vdPracticeOverlay .vd-practice-label {
+    font-size: 40px; font-weight: 700; letter-spacing: 6px;
+    color: rgba(255,255,255,0.5); text-transform: uppercase;
+}
+#vdPracticeOverlay .vd-practice-countdown {
+    font-family: 'Segoe UI', 'Roboto', 'Arial', system-ui, sans-serif;
+    font-size: 200px; font-weight: 700; line-height: 1;
+    color: #fff;
+    text-shadow: 0 0 80px rgba(43,125,233,0.7), 0 0 120px rgba(43,125,233,0.4);
+    transition: color 0.3s;
+}
+#vdPracticeOverlay .vd-practice-countdown.danger {
+    color: var(--danger);
+    text-shadow: 0 0 80px rgba(232,64,64,0.7), 0 0 120px rgba(232,64,64,0.4);
+}
+
+/* ============================================
+   GLOBAL ANIMATIONS
+   ============================================ */
+@keyframes fadeIn { from { transform: translateY(8px); } to { transform: translateY(0); } }
+@keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes slideUp { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes slideDown { from { opacity: 0; transform: translateY(-40px); } to { opacity: 1; transform: translateY(0); } }
+
+/* ============================================
+   MÀN CHÀO (WELCOME SPLASH — setup / idle)
+   ============================================ */
+#welcomeScreen {
+    position: absolute;
+    top: 0; left: 0; width: 1920px; height: 1080px;
+    background: transparent;
+    z-index: 9999998;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+/* Premium metallic typography for welcome screen */
+#welcomeLine1,
+#welcomeLine2 {
+    /* UTM Neutra font with Montserrat fallback for Vietnamese diacritic support */
+    font-family: 'Segoe UI', 'Roboto', 'Arial', system-ui, sans-serif;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    text-align: center;
+    padding: 20px 0;
+    line-height: 1.3;
+
+    /* Premium metallic silver-gray gradient */
+    background: linear-gradient(
+        180deg,
+        #ffffff 0%,
+        #d4d4d4 30%,
+        #8c8c8c 50%,
+        #e6e6e6 55%,
+        #ffffff 100%
+    );
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+
+    -webkit-text-stroke: 0.2px #969696;
+
+    & > span {
+        -webkit-background-clip: text;
+        background-clip: text;
+        line-height: 1.3;
+    }
+}
+
+/* Container for 3D shadow effect - apply drop-shadow to container NOT text */
+#welcomeScreen {
+    filter: drop-shadow(0px 15px 15px rgba(0, 0, 0, 0.7));
+}
+
+#welcomeLine1 {
+    font-size: 130px;
+    font-weight: 700;
+    padding: 0;
+}
+
+#welcomeLine2 {
+    font-size: 230px;
+    font-weight: 700;
+    padding: 0;
+}
+
+#welcomeScreen.hidden,
+#sectionTitleScreen.hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.3s ease, visibility 0.3s ease;
+}
+
+/* ============================================
+   MÀN CHỜ PHẦN THI (SECTION TITLE SCREEN)
+   ============================================ */
+#sectionTitleScreen {
+    position: absolute;
+    top: 0; left: 0; width: 1920px; height: 1080px;
+    background: transparent;
+    z-index: 9999999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+
+/* Premium metallic typography for section titles and waiting screen */
+#sectionTitleText,
+#waitingRoundName {
+    font-family: 'Segoe UI', 'Roboto', 'Arial', system-ui, sans-serif;
+    font-size: 154px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    text-align: center;
+    /* Extra padding to prevent top accents from being clipped */
+    padding: 20px 0;
+    line-height: 1.3;
+
+    /* Premium metallic silver-gray gradient */
+    background: linear-gradient(
+        180deg,
+        #ffffff 0%,
+        #d4d4d4 30%,
+        #8c8c8c 50%,
+        #e6e6e6 55%,
+        #ffffff 100%
+    );
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+
+    /* Sharp dark outline - use text-stroke with modern font to prevent diacritic overlap */
+    -webkit-text-stroke: 0.2px #969696;
+
+    /* Ensure child spans inherit background-clip */
+    & > span {
+        -webkit-background-clip: text;
+        background-clip: text;
+        line-height: 1.3;
+    }
+}
+
+/* Container for 3D shadow effect - apply drop-shadow to container NOT text */
+#sectionTitleScreen,
+#layoutWaiting {
+    filter: drop-shadow(0px 15px 15px rgba(0, 0, 0, 0.7));
+}
+
+/* Waiting screen specific adjustments */
+#waitingRoundName {
+    font-size: 115px;
+    padding: 20px 0;
+    line-height: 1.3;
+}
+
+.tt-answer-entry.tt-wrong-entry { filter: grayscale(100%) brightness(0.7); opacity: 0.65; border-left-color: #666; }
+.tt-answer-entry.tt-wrong-entry .contestant-name, .tt-answer-entry.tt-wrong-entry .answer-text, .tt-answer-entry.tt-wrong-entry .answer-time { color: #ccc; border-color: #666; }
+
+/* ============================================
+   KHỞI ĐỘNG O22 GLOBAL TIMER
+   ============================================ */
+.ls-global-timer-bar {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 6px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 0 0 12px 12px;
+    z-index: 10;
+}
+.ls-global-timer-bar-fill {
+    height: 100%;
+    width: 100%;
+    transform-origin: left; transform: scaleX(0); transition: transform 0.1s linear; will-change: transform;
+    background: var(--accent);
+    border-radius: 3px;
+}
+.ls-global-timer-circle {
+    position: absolute;
+    top: 50%;
+    left: 0%;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 10px rgba(0,0,0,0.5);
+    z-index: 11;
+    /* No CSS transition — JS rAF handles smooth movement */
+    transform: translate(-50%, -50%);
+}
+
+/* Animated stage aura for Khởi Động (transparent over 3D studio) */
+#layoutScore.kd-active::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 70% 50% at 50% 50%, var(--o3d-accent-soft, rgba(0,212,255,0.12)), transparent 75%);
+    z-index: -1;
+    pointer-events: none;
+}
+#layoutScore.kd-active:not(.kd-titleonly) .ls-question-area {
+    border: 2px solid var(--o3d-accent, var(--accent)) !important;
+    box-shadow: var(--o3d-shadow, 0 0 35px rgba(0, 210, 211, 0.4)) !important;
+}
+
+/* --- OLYMPIA 22 KHOI DONG THEME (respects active 3D theme) --- */
+body.o22-theme::before {
+    opacity: 1;
+}
+.ls-question-area.o22-theme {
+    border: 3px solid var(--o3d-accent, #00d4ff) !important;
+    box-shadow: 0 0 25px var(--o3d-accent-soft, rgba(0, 212, 255, 0.5)), inset 0 0 20px rgba(0, 212, 255, 0.18) !important;
+    background: var(--o3d-panel-bg, rgba(10, 20, 40, 0.92)) !important;
+    border-radius: 15px !important;
+    overflow: visible !important;
+}
+.ls-question-area.o22-theme #lsQText {
+    color: #ffffff !important;
+    text-shadow: none !important;
+    font-weight: bold;
+    letter-spacing: 1px;
+}
+.o22-theme .ls-global-timer-bar {
+    box-shadow: 0 0 15px rgba(255, 50, 50, 0.7);
+    border: 2px solid rgba(255, 255, 255, 0.5);
+    background: rgba(0, 0, 0, 0.7);
+}
+.o22-theme .ls-global-timer-bar-fill {
+    background: linear-gradient(90deg, #ff3b30, #ff9500);
+    box-shadow: 0 0 15px #ff3b30;
+}
+.o22-theme .ls-global-timer-circle {
+    background: radial-gradient(circle, #ffffff 30%, #ff3b30 70%);
+    box-shadow: 0 0 20px #ff3b30;
+    border: 3px solid #fff;
+}
+
+.gs-cards.mode-all { flex-direction: row; gap: 20px; flex-wrap: wrap; max-width: 1760px; margin: 0 auto; justify-content: center; }
+.gs-cards.mode-all .gs-card { flex: 1 1 380px; max-width: 420px; min-width: 0; padding: 28px 24px; }
+.gs-cards.mode-all .gs-name { font-size: 48px; }
+.gs-cards.mode-all .gs-score { font-size: 100px; }
+.gs-cards.mode-all .gs-school { font-size: 24px; }
+

@@ -1,0 +1,96 @@
+/**
+ * Host loader in screen.html / overlay.html for the 2 authentic 3D Broadcast themes:
+ *   - o27_sapphire ("Khối 3D Titan Xanh")
+ *   - o27_crimson  ("Khối 3D Thép Đỏ")
+ * Mounted in an isolated fullscreen iframe for 100% CSS/DOM isolation from Classic, Ascend, and V3.
+ */
+(function () {
+    'use strict';
+
+    const isOverlay = document.body.classList.contains('overlay-mode') || window.location.pathname.includes('overlay');
+    const mode = isOverlay ? 'overlay' : 'display';
+    let frame = null;
+    let frameReady = false;
+    let latestState = null;
+
+    function isO27Theme(theme) {
+        return theme === 'o27_sapphire' || theme === 'o27_crimson' || theme === 'v4_crystal';
+    }
+
+    function ensureFrame() {
+        if (frame) return frame;
+        frame = document.createElement('iframe');
+        frame.id = 'o27StageFrame';
+        frame.src = `/o27/stage.html?mode=${mode}`;
+        frame.setAttribute('allow', 'autoplay');
+        frame.setAttribute('allowtransparency', 'true');
+        document.body.appendChild(frame);
+        return frame;
+    }
+
+    function postToFrame(msg) {
+        if (frame && frame.contentWindow && frameReady) {
+            frame.contentWindow.postMessage(msg, '*');
+        }
+    }
+
+    window.addEventListener('message', (ev) => {
+        if (ev && ev.data && ev.data.type === 'o27:ready') {
+            frameReady = true;
+            if (latestState) {
+                postToFrame({ type: 'o27:state', state: latestState });
+            }
+        }
+    });
+
+    window.EconovaO27 = {
+        handleState(state) {
+            if (!state) return;
+            latestState = state;
+            const rawTheme = state.settings && state.settings.theme;
+            const active = isO27Theme(rawTheme);
+
+            if (!active) {
+                if (frame) frame.classList.remove('active');
+                return;
+            }
+
+            const normalizedTheme = rawTheme === 'v4_crystal' ? 'o27_sapphire' : rawTheme;
+            if (normalizedTheme !== rawTheme && state.settings) {
+                state.settings.theme = normalizedTheme;
+            }
+
+            if (isOverlay) {
+                document.body.classList.add('overlay-mode');
+            }
+            const shouldHideForOther = Boolean(
+                state.showOverallScoreboard ||
+                state.showQRCode ||
+                state.isVideoPlaying ||
+                state.activeRound === 1
+            );
+
+            const f = ensureFrame();
+            f.classList.toggle('active', !shouldHideForOther);
+            postToFrame({ type: 'o27:state', state });
+        },
+
+        onStartCountdown(seconds) {
+            if (!latestState || !isO27Theme(latestState.settings?.theme)) return;
+            postToFrame({ type: 'o27:countdown', seconds });
+        },
+
+        onStopCountdown() {
+            if (!latestState || !isO27Theme(latestState.settings?.theme)) return;
+            postToFrame({ type: 'o27:stopCountdown' });
+        },
+
+        onPlaySound() {
+            // Sound playback handled natively by parent screen/overlay audio engine
+        }
+    };
+
+    if (window.currentState) {
+        window.EconovaO27.handleState(window.currentState);
+    }
+})();
