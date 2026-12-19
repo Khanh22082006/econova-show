@@ -2,9 +2,17 @@ services:
   - type: web
     name: econova-show
     runtime: node
+    region: singapore
     plan: free
-    buildCommand: npm install
+    buildCommand: npm install --omit=dev
     startCommand: npm start
+    healthCheckPath: /ping
     envVars:
       - key: NODE_ENV
         value: production
+      - key: MASTER_ADMIN_PASSWORD
+        sync: false
+      - key: UPSTASH_REDIS_URL
+        sync: false
+      - key: UPSTASH_REDIS_TOKEN
+        sync: false

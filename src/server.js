@@ -19,6 +19,7 @@ const path = require('path');
 const basePath = process.env.ECONOVA_USER_DATA || __dirname;
 const pptController = require('./pptController');
 const roomManager = require('./roomManager');
+const userManager = require('./userManager');
 const { exec, execSync } = require('child_process');
 const chokidar = require('chokidar');
 const os = require('os');
@@ -35,67 +36,110 @@ const io = new Server(server, {
     pingTimeout: 5000
 });
 
-// --- ANTI-CHEAT: OVERRIDE IO.EMIT TO SCRUB ANSWERS FROM CONTESTANTS ---
-const originalEmit = io.emit;
-io.emit = function(event, data, ...args) {
-    if (event === 'updateState' && data) {
-        // 1. safeState cho Thí sinh (xóa tất cả đáp án + xoá questionBank khổng lồ để tránh nghẽn mạng/giật lag)
-        let safeState = JSON.parse(JSON.stringify(data));
-        delete safeState.questionBank;
-        delete safeState.questions;
-        if (safeState.currentQuestion) { safeState.currentQuestion.answer = ""; safeState.currentQuestion.vid = ""; }
-        if (safeState.lockedPackage && safeState.lockedPackage.questions) {
-            safeState.lockedPackage.questions.forEach(q => {
-                delete q.answer;
-                delete q.vid;
-            });
-        }
-        if (safeState.pendingPackage && safeState.pendingPackage.questions) {
-            safeState.pendingPackage.questions.forEach(q => {
-                delete q.answer;
-                delete q.vid;
-            });
-        }
+// --- ANTI-CHEAT: CENTRALIZED STATE FILTERING BY AUTHENTICATED ROLE ---
+function buildFilteredState(data, role) {
+    if (!data) return data;
+    if (role === 'admin') {
+        return data;
+    }
 
-        // 2. mcPayload cho MC (giữ đáp án câu ACTIVE, trạng thái lưới/gói, nhưng xóa các câu chưa mở)
-        let mcPayload = JSON.parse(JSON.stringify(data));
-        delete mcPayload.questionBank;
-        delete mcPayload.questions;
+    const cloned = JSON.parse(JSON.stringify(data));
+    delete cloned.questionBank;
+    delete cloned.questions;
 
-        if (mcPayload.lockedPackage && mcPayload.lockedPackage.questions) {
-            mcPayload.lockedPackage.questions.forEach((q, idx) => {
-                // Chỉ giữ lại text/answer cho câu đang active
-                if (idx !== mcPayload.lockedPackage.currentIndex) {
+    if (role === 'mc') {
+        // MC chỉ xem được text & đáp án của câu ĐANG ACTIVE, ẩn các câu chưa mở
+        if (cloned.lockedPackage && Array.isArray(cloned.lockedPackage.questions)) {
+            cloned.lockedPackage.questions.forEach((q, idx) => {
+                if (idx !== cloned.lockedPackage.currentIndex) {
                     delete q.text;
                     delete q.answer;
                     delete q.vid;
                 }
             });
         }
-        if (mcPayload.pendingPackage && mcPayload.pendingPackage.questions) {
-            mcPayload.pendingPackage.questions.forEach(q => {
+        if (cloned.pendingPackage && Array.isArray(cloned.pendingPackage.questions)) {
+            cloned.pendingPackage.questions.forEach(q => {
                 delete q.text;
                 delete q.answer;
                 delete q.vid;
             });
         }
-        
-        io.sockets.sockets.forEach(socket => {
-            const referer = socket.handshake.headers.referer || '';
-            const isFullStateClient = socket.isAdmin 
-                || referer.includes('screen')    // Màn hình chính Econova
-                || referer.includes('display')   // Màn hình chính Olympia
-                || referer.includes('overlay') 
-                || referer.includes('scoreboard');
-            const isMcClient = socket.isMC || referer.includes('/mc');
-            
-            if (isFullStateClient) {
-                socket.emit(event, data, ...args);
-            } else if (isMcClient) {
-                socket.emit(event, mcPayload, ...args);
-            } else {
-                socket.emit(event, safeState, ...args);
+        return cloned;
+    }
+
+    if (role === 'display') {
+        // Screen / Overlay / Scoreboard: TUYỆT ĐỐI KHÔNG BAO GIỜ chứa đáp án hay questionBank
+        if (cloned.currentQuestion) {
+            cloned.currentQuestion.answer = "";
+            if (cloned.currentQuestion.isHidden) {
+                cloned.currentQuestion.text = "";
             }
+        }
+        if (cloned.lockedPackage && Array.isArray(cloned.lockedPackage.questions)) {
+            cloned.lockedPackage.questions.forEach((q, idx) => {
+                delete q.answer;
+                if (idx !== cloned.lockedPackage.currentIndex) {
+                    delete q.text;
+                }
+            });
+        }
+        if (cloned.pendingPackage && Array.isArray(cloned.pendingPackage.questions)) {
+            cloned.pendingPackage.questions.forEach(q => {
+                delete q.answer;
+                delete q.text;
+                delete q.vid;
+            });
+        }
+        return cloned;
+    }
+
+    // Default (Thí sinh / public): Xóa hoàn toàn đáp án, ngân hàng đề, và video/text câu chưa mở
+    if (cloned.currentQuestion) {
+        cloned.currentQuestion.answer = "";
+        cloned.currentQuestion.vid = "";
+        if (cloned.currentQuestion.isHidden) {
+            cloned.currentQuestion.text = "";
+        }
+    }
+    if (cloned.lockedPackage && Array.isArray(cloned.lockedPackage.questions)) {
+        cloned.lockedPackage.questions.forEach((q, idx) => {
+            delete q.answer;
+            delete q.vid;
+            if (idx !== cloned.lockedPackage.currentIndex) {
+                delete q.text;
+            }
+        });
+    }
+    if (cloned.pendingPackage && Array.isArray(cloned.pendingPackage.questions)) {
+        cloned.pendingPackage.questions.forEach(q => {
+            delete q.answer;
+            delete q.text;
+            delete q.vid;
+        });
+    }
+    return cloned;
+}
+
+function getSocketStateRole(socket) {
+    if (socket && socket.isAdmin) return 'admin';
+    if (socket && socket.isMC) return 'mc';
+    if (socket && socket.isDisplay) return 'display';
+    const referer = (socket && socket.handshake && socket.handshake.headers && socket.handshake.headers.referer) || '';
+    if (referer.includes('screen') || referer.includes('display') || referer.includes('overlay') || referer.includes('scoreboard')) {
+        return 'display';
+    }
+    return 'contestant';
+}
+
+const originalEmit = io.emit;
+io.emit = function(event, data, ...args) {
+    if (event === 'updateState' && data) {
+        const cache = {};
+        io.sockets.sockets.forEach(socket => {
+            const role = getSocketStateRole(socket);
+            if (!cache[role]) cache[role] = buildFilteredState(data, role);
+            socket.emit(event, cache[role], ...args);
         });
         return true;
     }
@@ -103,15 +147,97 @@ io.emit = function(event, data, ...args) {
 };
 // ----------------------------------------------------------------------
 
-// Middleware
+// Middleware & Multi-Layer Security Headers
+app.set('trust proxy', 1);
 app.use((req, res, next) => {
     res.header('Access-Control-Allow-Origin', '*');
     res.header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, PUT, PATCH, DELETE');
-    res.header('Access-Control-Allow-Headers', 'X-Requested-With,content-type');
+    res.header('Access-Control-Allow-Headers', 'X-Requested-With, Content-Type, X-Admin-Pin, X-Room-Pin, Authorization');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    if (req.method === 'OPTIONS') return res.sendStatus(204);
     next();
 });
 app.use(express.json({ limit: '50mb' }));
-app.post('/log_error', (req, res) => { require('fs').appendFileSync('client_errors.log', JSON.stringify(req.body) + '\n'); res.sendStatus(200); });
+
+function getRequestUser(req) {
+    const authHeader = req.headers['authorization'] || '';
+    if (!authHeader) return null;
+    return userManager.verifyToken(authHeader);
+}
+
+// ============================================================
+// LAYER 1 & 2: USER ACCOUNTS, REGISTRATION & RBAC AUTH APIS
+// ============================================================
+app.post('/api/auth/register', (req, res) => {
+    const ip = req.ip || 'unknown';
+    const rl = userManager.checkRateLimit(`reg:${ip}`, 10, 15 * 60 * 1000);
+    if (!rl.allowed) {
+        return res.status(429).json({ success: false, message: `Thao tác quá nhanh. Vui lòng thử lại sau ${rl.retryAfterSec} giây.` });
+    }
+    const { username, password, displayName } = req.body || {};
+    const result = userManager.register({ username, password, displayName }, ip);
+    if (!result.success) return res.status(result.status || 400).json(result);
+    return res.json(result);
+});
+
+app.post('/api/auth/login', (req, res) => {
+    const ip = req.ip || 'unknown';
+    const rl = userManager.checkRateLimit(`login:${ip}`, 20, 5 * 60 * 1000);
+    if (!rl.allowed) {
+        return res.status(429).json({ success: false, message: `Thử đăng nhập quá nhiều lần. Vui lòng thử lại sau ${rl.retryAfterSec} giây.` });
+    }
+    const { username, password } = req.body || {};
+    const result = userManager.login({ username, password }, ip);
+    if (!result.success) return res.status(result.status || 401).json(result);
+    return res.json(result);
+});
+
+app.get('/api/auth/me', (req, res) => {
+    const user = getRequestUser(req);
+    if (!user) return res.status(401).json({ success: false, message: 'Chưa đăng nhập hoặc phiên đã hết hạn.' });
+    return res.json({ success: true, user, rooms: roomManager.listRoomsForUser(user) });
+});
+
+app.post('/api/auth/change-password', (req, res) => {
+    const user = getRequestUser(req);
+    if (!user) return res.status(401).json({ success: false, message: 'Cần đăng nhập để đổi mật khẩu!' });
+    const { currentPassword, newPassword } = req.body || {};
+    const result = userManager.changePassword(user.username, currentPassword, newPassword, req.ip || 'unknown');
+    if (!result.success) return res.status(result.status || 400).json(result);
+    return res.json(result);
+});
+
+app.post('/api/auth/logout', (req, res) => {
+    const user = getRequestUser(req);
+    if (user) {
+        userManager.revokeAllSessions(user.username, req.ip || 'unknown');
+    }
+    return res.json({ success: true, message: 'Đã đăng xuất khỏi toàn bộ thiết bị.' });
+});
+
+app.get('/api/auth/my-rooms', (req, res) => {
+    const user = getRequestUser(req);
+    if (!user) return res.status(401).json({ success: false, message: 'Cần đăng nhập tài khoản để xem phòng của bạn!' });
+    return res.json({ success: true, user, rooms: roomManager.listRoomsForUser(user) });
+});
+const logErrorRateMap = new Map();
+app.post('/log_error', (req, res) => {
+    const ip = req.ip || 'unknown';
+    const now = Date.now();
+    const last = logErrorRateMap.get(ip) || 0;
+    if (now - last < 1000) return res.status(429).send('Too Many Requests');
+    logErrorRateMap.set(ip, now);
+    const payloadStr = JSON.stringify(req.body || {}).slice(0, 4096);
+    if (process.env.NODE_ENV !== 'production') {
+        try { fs.appendFileSync(path.join(basePath, 'client_errors.log'), payloadStr + '\n'); } catch(e) {}
+    } else {
+        console.warn('[ClientError]', payloadStr);
+    }
+    res.sendStatus(200);
+});
 // NOTE: express.static is moved AFTER all API routes so /api/* is handled first
 
 // --- MULTI-ROOM REST APIS (HỖ TRỢ TẠO PHÒNG & XÁC THỰC MÃ PIN / PASSWORD) ---
@@ -168,6 +294,9 @@ function buildRoomsSnapshot() {
             name: room.name,
             password: room.password,
             mcPassword: room.mcPassword,
+            displayKey: room.displayKey,
+            ownerId: room.ownerId || null,
+            ownerUsername: room.ownerUsername || null,
             theme: room.theme,
             idleTimeoutMs: room.idleTimeoutMs,
             createdAt: room.createdAt,
@@ -193,6 +322,9 @@ function restoreRoomsFromSnapshot(data) {
                 name: r.name,
                 password: r.password,
                 mcPassword: r.mcPassword,
+                displayKey: r.displayKey,
+                ownerId: r.ownerId || null,
+                ownerUsername: r.ownerUsername || null,
                 theme: r.theme,
                 idleTimeoutMinutes: r.idleTimeoutMs ? Math.round(r.idleTimeoutMs / 60000) : 180
             });
@@ -382,10 +514,15 @@ app.post('/api/room/delete', async (req, res) => {
         if (!room) {
             return res.status(404).json({ success: false, message: "Phòng không tồn tại!" });
         }
+        const reqUser = getRequestUser(req);
         const auth = roomManager.verifyAdmin(cleanPin, password);
-        if (!auth.success && password !== process.env.MASTER_ADMIN_PASSWORD && password !== 'superadmin') {
+        const masterPass = process.env.MASTER_ADMIN_PASSWORD;
+        const isMaster = Boolean(masterPass && masterPass.length > 0 && password === masterPass);
+        const isOwnerOrSuper = roomManager.canUserManageRoom(room, reqUser);
+        if (!auth.success && !isMaster && !isOwnerOrSuper) {
             return res.status(403).json({ success: false, message: "Không có quyền gỡ phòng này!" });
         }
+        userManager.audit('ROOM_DELETED', { pin: cleanPin, by: reqUser ? reqUser.username : 'room_admin', ip: req.ip || 'unknown' });
         roomManager.deleteRoom(cleanPin);
         await saveRooms();
         io.to(cleanPin).emit('roomClosed', { message: 'Phòng thi này đã được gỡ bỏ.' });
@@ -397,11 +534,26 @@ app.post('/api/room/delete', async (req, res) => {
 
 app.post('/api/room/create', async (req, res) => {
     try {
+        const ip = req.ip || 'unknown';
+        const rl = userManager.checkRateLimit(`create_room:${ip}`, 15, 10 * 60 * 1000);
+        if (!rl.allowed) {
+            return res.status(429).json({ success: false, message: `Tạo phòng quá nhanh. Vui lòng thử lại sau ${rl.retryAfterSec} giây.` });
+        }
+        const reqUser = getRequestUser(req);
+        if (process.env.REQUIRE_ACCOUNT_FOR_ROOM_CREATE === 'true' && !reqUser) {
+            return res.status(401).json({ success: false, message: 'Vui lòng đăng nhập tài khoản trước khi tạo phòng thi!' });
+        }
         const { name, pin, password, mcPassword, theme, questions, teamCount, teams, idleTimeoutMinutes, questionSelectionMode, questionsPerTeam, turnOrderRule, buzzerDelayMs, antiCheat, language } = req.body || {};
-        const newRoom = roomManager.createRoom({ name, pin, password, mcPassword, theme, questions, teamCount, teams, idleTimeoutMinutes, questionSelectionMode, questionsPerTeam, turnOrderRule, buzzerDelayMs, antiCheat, language });
+        const newRoom = roomManager.createRoom({
+            name, pin, password, mcPassword, theme, questions, teamCount, teams, idleTimeoutMinutes,
+            questionSelectionMode, questionsPerTeam, turnOrderRule, buzzerDelayMs, antiCheat, language,
+            ownerId: reqUser ? reqUser.id : null,
+            ownerUsername: reqUser ? reqUser.username : null
+        });
         if (newRoom.error) {
             return res.status(400).json({ success: false, message: newRoom.message });
         }
+        userManager.audit('ROOM_CREATED', { pin: newRoom.pin, name: newRoom.name, owner: newRoom.ownerUsername || 'guest', ip });
         // Persist immediately: disk + cloud
         await saveRooms();
         res.json({
@@ -411,6 +563,8 @@ app.post('/api/room/create', async (req, res) => {
                 pin: newRoom.pin,
                 name: newRoom.name,
                 theme: newRoom.theme,
+                displayKey: newRoom.displayKey,
+                ownerUsername: newRoom.ownerUsername,
                 createdAt: newRoom.createdAt
             }
         });
@@ -466,18 +620,38 @@ app.all('/api/room/status', async (req, res) => {
 });
 
 app.post('/api/room/verify_admin', async (req, res) => {
+    const ip = req.ip || 'unknown';
+    const rl = userManager.checkRateLimit(`vadm:${ip}`, 25, 5 * 60 * 1000);
+    if (!rl.allowed) return res.status(429).json({ success: false, message: `Thử quá nhiều lần. Vui lòng đợi ${rl.retryAfterSec} giây.` });
     const { pin, password } = req.body || {};
     const cleanPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0');
-    await getOrRestoreRoom(cleanPin);
+    const room = await getOrRestoreRoom(cleanPin);
+    const reqUser = getRequestUser(req);
+    if (room && roomManager.canUserManageRoom(room, reqUser)) {
+        return res.json({ success: true, room: { pin: room.pin, name: room.name, theme: room.theme, displayKey: room.displayKey }, authMethod: 'account' });
+    }
     const result = roomManager.verifyAdmin(cleanPin, password);
+    if (result.success) {
+        return res.json({ success: true, room: { pin: result.room.pin, name: result.room.name, theme: result.room.theme, displayKey: result.room.displayKey }, authMethod: 'room_password' });
+    }
     res.json(result);
 });
 
 app.post('/api/room/verify_mc', async (req, res) => {
+    const ip = req.ip || 'unknown';
+    const rl = userManager.checkRateLimit(`vmc:${ip}`, 25, 5 * 60 * 1000);
+    if (!rl.allowed) return res.status(429).json({ success: false, message: `Thử quá nhiều lần. Vui lòng đợi ${rl.retryAfterSec} giây.` });
     const { pin, password } = req.body || {};
     const cleanPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0');
-    await getOrRestoreRoom(cleanPin);
+    const room = await getOrRestoreRoom(cleanPin);
+    const reqUser = getRequestUser(req);
+    if (room && roomManager.canUserManageRoom(room, reqUser)) {
+        return res.json({ success: true, room: { pin: room.pin, name: room.name, theme: room.theme }, authMethod: 'account' });
+    }
     const result = roomManager.verifyMC(cleanPin, password);
+    if (result.success) {
+        return res.json({ success: true, room: { pin: result.room.pin, name: result.room.name, theme: result.room.theme }, authMethod: 'room_password' });
+    }
     res.json(result);
 });
 
@@ -524,6 +698,15 @@ app.post('/api/room/buzz', async (req, res) => {
         const state = room.gameState;
         const tid = parseInt(teamId);
         if (isNaN(tid)) return res.json({ success: false, message: 'TeamId không hợp lệ' });
+
+        // Xác thực danh tính thiết bị đã nhận đội & kiểm tra chống gian lận
+        if (Array.isArray(state.bannedTeams) && state.bannedTeams.includes(tid)) {
+            return res.status(403).json({ success: false, message: 'Đội này đang bị khóa quyền bấm chuông' });
+        }
+        const claimed = state.claimedTeams && state.claimedTeams[tid];
+        if (claimed && claimed.clientId && (!clientId || claimed.clientId !== clientId)) {
+            return res.status(403).json({ success: false, message: 'Thiết bị không khớp với đội đã đăng ký' });
+        }
 
         if (state.currentQuestion && state.currentQuestion.active && state.currentQuestion.mainTeamId != null && Number(state.currentQuestion.mainTeamId) === Number(tid)) {
             return res.json({ success: false, message: 'Đội chính không thể bấm chuông' });
@@ -597,7 +780,17 @@ const staticOptions = {
     }
 };
 app.use(express.static(path.join(__dirname, 'public'), staticOptions));
-app.use('/public_v2', express.static(path.join(__dirname, 'public_v2'), staticOptions));
+app.get('/api/capabilities', (req, res) => {
+    const isDesktop = process.env.IS_DESKTOP_APP === 'true';
+    const isWindows = process.platform === 'win32';
+    res.json({
+        isDesktopApp: isDesktop,
+        isWindows,
+        pptAvailable: isDesktop && isWindows,
+        cloudMode: !isDesktop,
+        hasCloudPersistence: Boolean(UPSTASH_URL && UPSTASH_TOKEN)
+    });
+});
 
 app.use('/Themes', express.static(path.join(basePath, 'Themes')));
 const thumbsDir = path.join(os.tmpdir(), 'econova_ppt_thumbs');
@@ -606,22 +799,65 @@ if (!fs.existsSync(thumbsDir)) {
 }
 app.use('/temp_thumbs', express.static(thumbsDir));
 app.use('/sounds', express.static(path.join(__dirname, 'sounds')));
-app.use('/questions', express.static(path.join(basePath, 'questions')));
+// NOTE: /questions is intentionally NOT exposed statically — access only via authenticated /api/questions
 app.get('/ping', (req, res) => res.send('ok'));
 
 function verifyAdminHeader(req) {
+    // Layer 1: Authenticated user account token (superadmin or owner of requested room)
+    const reqUser = getRequestUser(req);
+    const roomPinRaw = req.headers['x-room-pin'];
+    if (reqUser) {
+        if (reqUser.role === 'superadmin') return true;
+        if (roomPinRaw) {
+            const cleanRoomPin = roomPinRaw.toString().trim().replace(/\D/g, '').padStart(6, '0');
+            const room = cleanRoomPin ? roomManager.getRoom(cleanRoomPin) : null;
+            if (room && roomManager.canUserManageRoom(room, reqUser)) return true;
+        }
+    }
+
+    // Layer 2: Room admin password or Master/Desktop PIN
     const pin = req.headers['x-admin-pin'];
-    const roomPin = req.headers['x-room-pin'];
-    
-    if (pin === ADMIN_PIN || pin === process.env.MASTER_ADMIN_PASSWORD || pin === 'superadmin') return true;
-    
-    if (roomPin && pin) {
-        if (roomManager.rooms && roomManager.rooms.has(roomPin)) {
-            const verified = roomManager.verifyAdmin(roomPin, pin);
+    if (!pin || typeof pin !== 'string') return false;
+
+    const masterPass = process.env.MASTER_ADMIN_PASSWORD;
+    if (pin === ADMIN_PIN || (masterPass && masterPass.length > 0 && pin === masterPass)) return true;
+
+    if (roomPinRaw) {
+        const cleanRoomPin = roomPinRaw.toString().trim().replace(/\D/g, '').padStart(6, '0');
+        if (cleanRoomPin && roomManager.rooms && roomManager.rooms.has(cleanRoomPin)) {
+            const verified = roomManager.verifyAdmin(cleanRoomPin, pin);
             if (verified && verified.success) return true;
         }
     }
     return false;
+}
+
+function getScopedQuestionsDir(req) {
+    const rawPin = req.headers['x-room-pin'];
+    if (rawPin) {
+        const cleanPin = rawPin.toString().trim().replace(/\D/g, '').padStart(6, '0');
+        if (cleanPin && cleanPin.length === 6 && cleanPin !== '000000') {
+            return path.join(basePath, 'questions', `room_${cleanPin}`);
+        }
+    }
+    return path.join(basePath, 'questions');
+}
+
+function resolveValidSetDirName(setIdStr) {
+    if (!setIdStr || typeof setIdStr !== 'string') return null;
+    if (/^draft_[a-zA-Z0-9_-]{1,40}$/.test(setIdStr)) return setIdStr;
+    if (/^[1-6]$/.test(setIdStr)) return `de${setIdStr}`;
+    return null;
+}
+
+const ALLOWED_VIDEO_EXTS = new Set(['.mp4', '.webm', '.ogg', '.mov', '.m4v']);
+const ALLOWED_FONT_EXTS = new Set(['ttf', 'otf', 'woff', 'woff2']);
+const MAX_VIDEO_UPLOAD_BYTES = 150 * 1024 * 1024; // 150 MB
+
+function isPathInsideDir(filePath, dirPath) {
+    const resolvedFile = path.resolve(filePath);
+    const resolvedDir = path.resolve(dirPath);
+    return resolvedFile === resolvedDir || resolvedFile.startsWith(resolvedDir + path.sep);
 }
 const ADMIN_PIN = Math.floor(100000 + Math.random() * 900000).toString();
 app.get('/api/admin_pin', (req, res) => {
@@ -731,17 +967,30 @@ app.get('/font/:name', (req, res) => {
 });
 
 app.post('/api/font/upload', (req, res) => {
+    if (!verifyAdminHeader(req)) {
+        return res.status(401).json({ success: false, message: 'Unauthorized: Cần đăng nhập Quản Trị Viên!' });
+    }
     try {
         const { fontName, fileData, ext } = req.body || {};
         if (!fontName || !fileData) {
             return res.status(400).json({ success: false, message: 'Thiếu dữ liệu file font!' });
         }
-        const cleanName = fontName.trim().replace(/[\\/:*?"<>|]/g, '');
+        const cleanName = path.basename(fontName.trim()).replace(/[^a-zA-Z0-9 _-]/g, '').trim();
         const cleanExt = (ext || 'ttf').toLowerCase().replace('.', '');
+        if (!cleanName || !ALLOWED_FONT_EXTS.has(cleanExt)) {
+            return res.status(400).json({ success: false, message: 'Định dạng font không hợp lệ (chỉ hỗ trợ ttf, otf, woff, woff2)!' });
+        }
         const targetFile = path.join(fontsDir, `${cleanName}.${cleanExt}`);
-        
+        if (!isPathInsideDir(targetFile, fontsDir)) {
+            return res.status(400).json({ success: false, message: 'Đường dẫn font không hợp lệ!' });
+        }
+
         const base64Data = fileData.replace(/^data:.*?;base64,/, '');
-        fs.writeFileSync(targetFile, Buffer.from(base64Data, 'base64'));
+        const buf = Buffer.from(base64Data, 'base64');
+        if (buf.length > 15 * 1024 * 1024) {
+            return res.status(413).json({ success: false, message: 'File font vượt quá giới hạn 15MB!' });
+        }
+        fs.writeFileSync(targetFile, buf);
         
         fontDictionary[cleanName] = targetFile;
         console.log(`[FontUpload] Đã lưu font mới: ${cleanName} tại ${targetFile}`);
@@ -870,18 +1119,39 @@ app.get('/videos/:filename', (req, res) => {
 });
 
 app.post('/api/video/upload_raw', (req, res) => {
+    if (!verifyAdminHeader(req)) {
+        return res.status(401).json({ success: false, message: 'Unauthorized: Cần đăng nhập Quản Trị Viên!' });
+    }
     try {
-        const rawFilename = decodeURIComponent(req.query.filename || 'video.mp4');
+        const rawFilename = path.basename(decodeURIComponent(req.query.filename || 'video.mp4'));
         const ext = path.extname(rawFilename).toLowerCase() || '.mp4';
-        const baseName = path.basename(rawFilename, ext).replace(/[^a-zA-Z0-9_-]/g, '_');
+        if (!ALLOWED_VIDEO_EXTS.has(ext)) {
+            return res.status(400).json({ success: false, message: 'Định dạng video không được hỗ trợ (chỉ chấp nhận mp4, webm, ogg, mov, m4v)!' });
+        }
+        const baseName = path.basename(rawFilename, ext).replace(/[^a-zA-Z0-9_-]/g, '_') || 'video';
         const exactName = `${baseName}${ext}`;
         const finalName = generateVideoFilename(baseName, ext);
-        
+
         const target1 = path.join(videosDir1, finalName);
+        if (!isPathInsideDir(target1, videosDir1)) {
+            return res.status(400).json({ success: false, message: 'Tên file không hợp lệ!' });
+        }
+        let receivedBytes = 0;
+        let aborted = false;
         const writeStream = fs.createWriteStream(target1);
+        req.on('data', (chunk) => {
+            receivedBytes += chunk.length;
+            if (receivedBytes > MAX_VIDEO_UPLOAD_BYTES && !aborted) {
+                aborted = true;
+                writeStream.destroy();
+                try { fs.unlinkSync(target1); } catch(e) {}
+                if (!res.headersSent) res.status(413).json({ success: false, message: 'Video vượt quá giới hạn 150MB!' });
+            }
+        });
         req.pipe(writeStream);
         
         writeStream.on('finish', () => {
+            if (aborted) return;
             try {
                 fs.copyFileSync(target1, path.join(videosDir1, exactName));
                 if (videosDir1 !== videosDir2) {
@@ -895,8 +1165,9 @@ app.post('/api/video/upload_raw', (req, res) => {
             res.json({ success: true, url: publicUrl, exactUrl: `/videos/${exactName}`, originalName: rawFilename, message: 'Đã tải lên video thành công!' });
         });
         writeStream.on('error', (err) => {
+            if (aborted) return;
             console.error('Lỗi khi ghi file video raw:', err);
-            res.status(500).json({ success: false, message: 'Lỗi ghi file video: ' + err.message });
+            if (!res.headersSent) res.status(500).json({ success: false, message: 'Lỗi ghi file video: ' + err.message });
         });
     } catch(err) {
         console.error('Lỗi upload raw:', err);
@@ -905,18 +1176,28 @@ app.post('/api/video/upload_raw', (req, res) => {
 });
 
 app.post('/api/video/upload', (req, res) => {
+    if (!verifyAdminHeader(req)) {
+        return res.status(401).json({ success: false, message: 'Unauthorized: Cần đăng nhập Quản Trị Viên!' });
+    }
     try {
         const { fileName, fileData } = req.body || {};
         if (!fileName || !fileData) {
             return res.status(400).json({ success: false, message: 'Thiếu dữ liệu file video!' });
         }
-        const ext = path.extname(fileName).toLowerCase() || '.mp4';
-        const baseName = path.basename(fileName, ext).replace(/[^a-zA-Z0-9_-]/g, '_');
+        const safeFileName = path.basename(fileName);
+        const ext = path.extname(safeFileName).toLowerCase() || '.mp4';
+        if (!ALLOWED_VIDEO_EXTS.has(ext)) {
+            return res.status(400).json({ success: false, message: 'Định dạng video không được hỗ trợ!' });
+        }
+        const baseName = path.basename(safeFileName, ext).replace(/[^a-zA-Z0-9_-]/g, '_') || 'video';
         const exactName = `${baseName}${ext}`;
         const finalName = `${baseName}_${Date.now()}${ext}`;
         
         const base64Data = fileData.replace(/^data:.*?;base64,/, '');
         const buf = Buffer.from(base64Data, 'base64');
+        if (buf.length > MAX_VIDEO_UPLOAD_BYTES) {
+            return res.status(413).json({ success: false, message: 'Video vượt quá giới hạn 150MB!' });
+        }
         fs.writeFileSync(path.join(videosDir1, finalName), buf);
         fs.writeFileSync(path.join(videosDir1, exactName), buf);
         if (videosDir1 !== videosDir2) {
@@ -938,18 +1219,27 @@ app.post('/api/video/upload', (req, res) => {
 app.post('/api/admin_login', async (req, res) => {
     const pass = req.body && req.body.pass;
     const pin = req.body && req.body.pin;
+    if (!pass || typeof pass !== 'string') {
+        return res.status(400).json({ success: false, message: 'Vui lòng nhập mật khẩu!' });
+    }
+    const masterPass = process.env.MASTER_ADMIN_PASSWORD;
+    const isMaster = Boolean(masterPass && masterPass.length > 0 && pass === masterPass);
     if (pin) {
         const room = await getOrRestoreRoom(pin);
-        if (room && (room.password === pass || room.mcPassword === pass || pass === process.env.MASTER_ADMIN_PASSWORD || pass === 'superadmin')) {
+        if (room && (room.password === pass || room.mcPassword === pass || isMaster)) {
             return res.json({ success: true, pin: room.pin });
         }
+        return res.status(401).json({ success: false, message: 'Sai mật khẩu hoặc mã phòng!' });
+    }
+    if (pass === ADMIN_PIN || isMaster) {
+        return res.json({ success: true, pin: '000000' });
     }
     for (const [rPin, r] of roomManager.rooms) {
         if (r.password === pass || r.mcPassword === pass) {
             return res.json({ success: true, pin: rPin });
         }
     }
-    res.json({ success: pass === ADMIN_PIN || pass === process.env.MASTER_ADMIN_PASSWORD || pass === 'superadmin', pin: ADMIN_PIN });
+    return res.status(401).json({ success: false, message: 'Mật khẩu không chính xác!' });
 });
 
 app.post('/api/verify_pin', async (req, res) => {
@@ -983,15 +1273,20 @@ dirs.forEach(d => {
 // REST API: Quản lý ngân hàng câu hỏi
 // =============================================
 
-// Liệt kê các bộ đề đã lưu
+// Liệt kê các bộ đề đã lưu (tách riêng theo phòng, fallback đọc đề mẫu)
 app.get('/api/questions', (req, res) => {
     if (!verifyAdminHeader(req)) return res.status(401).json({ error: 'Unauthorized' });
     const sets = [];
-    const questionsDir = path.join(basePath, 'questions');
-    if (!fs.existsSync(questionsDir)) fs.mkdirSync(questionsDir, { recursive: true });
+    const scopedDir = getScopedQuestionsDir(req);
+    const sharedDir = path.join(basePath, 'questions');
+    if (!fs.existsSync(scopedDir)) fs.mkdirSync(scopedDir, { recursive: true });
 
     for (let i = 1; i <= 6; i++) {
-        const jsonPath = path.join(questionsDir, `de${i}`, 'data.json');
+        let jsonPath = path.join(scopedDir, `de${i}`, 'data.json');
+        if (!fs.existsSync(jsonPath) && scopedDir !== sharedDir) {
+            const fallbackPath = path.join(sharedDir, `de${i}`, 'data.json');
+            if (fs.existsSync(fallbackPath)) jsonPath = fallbackPath;
+        }
         if (fs.existsSync(jsonPath)) {
             try {
                 const data = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
@@ -1008,9 +1303,9 @@ app.get('/api/questions', (req, res) => {
     }
 
     try {
-        const draftDirs = fs.readdirSync(questionsDir).filter(d => d.startsWith('draft_'));
+        const draftDirs = fs.readdirSync(scopedDir).filter(d => d.startsWith('draft_'));
         for (const d of draftDirs) {
-            const jsonPath = path.join(questionsDir, d, 'data.json');
+            const jsonPath = path.join(scopedDir, d, 'data.json');
             if (fs.existsSync(jsonPath)) {
                 try {
                     const data = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
@@ -1025,22 +1320,16 @@ app.get('/api/questions', (req, res) => {
     res.json(sets);
 });
 
-// Lưu bộ đề
+// Lưu bộ đề (hỗ trợ cả Web Admin theo phòng & Desktop Admin)
 app.post('/api/questions/:setId', (req, res) => {
     if (!verifyAdminHeader(req)) return res.status(401).json({ error: 'Unauthorized' });
-    if (req.headers['x-admin-pin'] !== ADMIN_PIN) return res.status(403).json({ error: 'Forbidden' });
     const setIdStr = req.params.setId;
-    let dirName = '';
+    const dirName = resolveValidSetDirName(setIdStr);
+    if (!dirName) return res.status(400).json({ error: 'Set ID phải từ 1-6 hoặc bắt đầu bằng draft_' });
 
-    if (setIdStr.startsWith('draft_')) {
-        dirName = setIdStr;
-    } else {
-        const setId = parseInt(setIdStr);
-        if (isNaN(setId) || setId < 1 || setId > 6) return res.status(400).json({ error: 'Set ID phải từ 1-6 hoặc bắt đầu bằng draft_' });
-        dirName = `de${setId}`;
-    }
-
-    const dirPath = path.join(basePath, 'questions', dirName);
+    const scopedDir = getScopedQuestionsDir(req);
+    const dirPath = path.join(scopedDir, dirName);
+    if (!isPathInsideDir(dirPath, scopedDir)) return res.status(400).json({ error: 'Đường dẫn không hợp lệ' });
     if (!fs.existsSync(dirPath)) fs.mkdirSync(dirPath, { recursive: true });
 
     fs.writeFileSync(path.join(dirPath, 'data.json'), JSON.stringify(req.body, null, 2), 'utf8');
@@ -1051,8 +1340,16 @@ app.post('/api/questions/:setId', (req, res) => {
 app.get('/api/questions/:setId', (req, res) => {
     if (!verifyAdminHeader(req)) return res.status(401).json({ error: 'Unauthorized' });
     const setIdStr = req.params.setId;
-    let dirName = setIdStr.startsWith('draft_') ? setIdStr : `de${parseInt(setIdStr)}`;
-    const jsonPath = path.join(basePath, 'questions', dirName, 'data.json');
+    const dirName = resolveValidSetDirName(setIdStr);
+    if (!dirName) return res.status(400).json({ error: 'Set ID không hợp lệ' });
+
+    const scopedDir = getScopedQuestionsDir(req);
+    const sharedDir = path.join(basePath, 'questions');
+    let jsonPath = path.join(scopedDir, dirName, 'data.json');
+    if (!fs.existsSync(jsonPath) && scopedDir !== sharedDir) {
+        const fallbackPath = path.join(sharedDir, dirName, 'data.json');
+        if (fs.existsSync(fallbackPath)) jsonPath = fallbackPath;
+    }
     if (!fs.existsSync(jsonPath)) return res.status(404).json({ error: 'Chưa có dữ liệu' });
 
     try {
@@ -1066,10 +1363,13 @@ app.get('/api/questions/:setId', (req, res) => {
 // Xóa bộ đề (Chính thức & Nháp)
 app.delete('/api/questions/:setId', (req, res) => {
     if (!verifyAdminHeader(req)) return res.status(401).json({ error: 'Unauthorized' });
-    if (req.headers['x-admin-pin'] !== ADMIN_PIN) return res.status(403).json({ error: 'Forbidden' });
     const setIdStr = req.params.setId;
-    let dirName = setIdStr.startsWith('draft_') ? setIdStr : `de${parseInt(setIdStr)}`;
-    const dirPath = path.join(basePath, 'questions', dirName);
+    const dirName = resolveValidSetDirName(setIdStr);
+    if (!dirName) return res.status(400).json({ error: 'Set ID không hợp lệ' });
+
+    const scopedDir = getScopedQuestionsDir(req);
+    const dirPath = path.join(scopedDir, dirName);
+    if (!isPathInsideDir(dirPath, scopedDir)) return res.status(400).json({ error: 'Đường dẫn không hợp lệ' });
     
     if (fs.existsSync(dirPath)) {
         fs.rmSync(dirPath, { recursive: true, force: true });
@@ -1079,27 +1379,35 @@ app.delete('/api/questions/:setId', (req, res) => {
 
 let authorizedVideoPath = null;
 
-// Stream video cục bộ từ đường dẫn tuyệt đối hoặc public với hỗ trợ HTTP Range (Partial Content)
+// Stream video an toàn (chặn Path Traversal & chỉ cho phép file video trong thư mục hợp lệ)
 app.get('/api/video', (req, res) => {
     const videoPath = req.query.path;
-    if (!videoPath) {
+    if (!videoPath || typeof videoPath !== 'string') {
         return res.status(404).send('Video not found');
     }
-    let resolved = path.resolve(videoPath);
-    if (fs.existsSync(resolved)) {
-        return streamVideoFile(resolved, req, res);
+    const safeName = path.basename(videoPath);
+    const ext = path.extname(safeName).toLowerCase();
+    if (!ALLOWED_VIDEO_EXTS.has(ext)) {
+        return res.status(403).send('Forbidden: Only video files are allowed');
     }
-    const cleanPath = videoPath.replace(/^[\/\\]+/, '');
-    const candidates = [
-        path.join(videosDir1, path.basename(videoPath)),
-        path.join(videosDir2, path.basename(videoPath)),
-        path.join(__dirname, 'public', cleanPath),
-        path.join(basePath, 'public', cleanPath),
-        path.join(basePath, cleanPath),
-        path.join(basePath, 'Themes', cleanPath)
+
+    // Chỉ cho phép đường dẫn cục bộ ngoài thư mục app khi đang chạy Desktop Offline App
+    if (process.env.IS_DESKTOP_APP === 'true') {
+        const resolvedDesktop = path.resolve(videoPath);
+        if (fs.existsSync(resolvedDesktop)) {
+            return streamVideoFile(resolvedDesktop, req, res);
+        }
+    }
+
+    const allowedDirs = [
+        videosDir1,
+        videosDir2,
+        path.join(basePath, 'videos'),
+        path.join(basePath, 'Themes')
     ];
-    for (const cand of candidates) {
-        if (fs.existsSync(cand)) {
+    for (const dir of allowedDirs) {
+        const cand = path.join(dir, safeName);
+        if (isPathInsideDir(cand, dir) && fs.existsSync(cand)) {
             return streamVideoFile(cand, req, res);
         }
     }
@@ -1280,7 +1588,6 @@ function closeCurrentQuestion(pin = null) {
     resetBuzzerState(gameState, pin);
     clearBuzzerTimeout(gameState, pin);
 }
-        gameState.currentQuestion = null;
 
 function updateTeamScore(teamId, points, reason = "Chỉnh sửa thủ công", targetState = null) {
     let state = targetState || gameState;
@@ -1459,47 +1766,8 @@ function getActiveState(socket) {
 
 function emitToSocketFiltered(targetSocket, event, data) {
     if (event === 'updateState' && data) {
-        const referer = targetSocket.handshake.headers.referer || '';
-        const isFullStateClient = targetSocket.isAdmin 
-            || referer.includes('screen') 
-            || referer.includes('display') 
-            || referer.includes('overlay') 
-            || referer.includes('scoreboard');
-        const isMcClient = targetSocket.isMC || referer.includes('/mc');
-
-        if (isFullStateClient) {
-            targetSocket.emit(event, data);
-        } else if (isMcClient) {
-            let mcPayload = JSON.parse(JSON.stringify(data));
-            delete mcPayload.questionBank;
-            delete mcPayload.questions;
-            if (mcPayload.lockedPackage && mcPayload.lockedPackage.questions) {
-                mcPayload.lockedPackage.questions.forEach((q, idx) => {
-                    if (idx !== mcPayload.lockedPackage.currentIndex) {
-                        delete q.text; delete q.answer; delete q.vid;
-                    }
-                });
-            }
-            if (mcPayload.pendingPackage && mcPayload.pendingPackage.questions) {
-                mcPayload.pendingPackage.questions.forEach(q => {
-                    delete q.text; delete q.answer; delete q.vid;
-                });
-            }
-            targetSocket.emit(event, mcPayload);
-        } else {
-            // Thí sinh: Scrub questionBank và đáp án để bảo mật và giảm dung lượng
-            let safeState = JSON.parse(JSON.stringify(data));
-            delete safeState.questionBank;
-            delete safeState.questions;
-            if (safeState.currentQuestion) safeState.currentQuestion.answer = "";
-            if (safeState.lockedPackage && safeState.lockedPackage.questions) {
-                safeState.lockedPackage.questions.forEach(q => { delete q.answer; delete q.vid; });
-            }
-            if (safeState.pendingPackage && safeState.pendingPackage.questions) {
-                safeState.pendingPackage.questions.forEach(q => { delete q.answer; delete q.vid; });
-            }
-            targetSocket.emit(event, safeState);
-        }
+        const role = getSocketStateRole(targetSocket);
+        targetSocket.emit(event, buildFilteredState(data, role));
         return;
     }
     targetSocket.emit(event, data);
@@ -1549,27 +1817,21 @@ function playSoundInRoom(socket, sound, explicitPin = null) {
 io.on('connection', (socket) => {
 
     // --- MULTI-ROOM SOCKET JOIN & AUTH HANDLERS ---
-    socket.on('joinRoom', async (pin, callback) => {
-        const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0');
+    socket.on('joinRoom', async (pinOrOpts, callback) => {
+        const rawPin = (typeof pinOrOpts === 'object' && pinOrOpts !== null) ? pinOrOpts.pin : pinOrOpts;
+        const displayKey = (typeof pinOrOpts === 'object' && pinOrOpts !== null) ? pinOrOpts.displayKey : null;
+        const roomPin = (rawPin || '').toString().trim().replace(/\D/g, '').padStart(6, '0');
         let room = await getOrRestoreRoom(roomPin);
         if (room) {
             socket.join(roomPin);
             socket.currentRoomPin = roomPin;
+            if (displayKey && roomManager.verifyDisplayKey(roomPin, displayKey)) {
+                socket.isDisplay = true;
+            }
             room.connectedClients.add(socket.id);
-            
-            // Always build safe state (strip questionBank for web clients)
-            let safeState = JSON.parse(JSON.stringify(room.gameState));
-            delete safeState.questionBank;
-            delete safeState.questions;
-            if (safeState.currentQuestion) safeState.currentQuestion.answer = "";
-            if (safeState.lockedPackage && safeState.lockedPackage.questions) {
-                safeState.lockedPackage.questions.forEach(q => { delete q.answer; delete q.vid; });
-            }
-            if (safeState.pendingPackage && safeState.pendingPackage.questions) {
-                safeState.pendingPackage.questions.forEach(q => { delete q.answer; delete q.vid; });
-            }
-            
-            let stateToSend = (socket.isAdmin || socket.isMC) ? room.gameState : safeState;
+
+            const role = getSocketStateRole(socket);
+            const stateToSend = buildFilteredState(room.gameState, role);
             
             if (typeof callback === 'function') {
                 callback({ success: true, room: { pin: room.pin, name: room.name, theme: room.theme }, gameState: stateToSend });
@@ -1616,9 +1878,12 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
     socket.on('adminLogin', async (data, callback) => {
         let pin = '';
         let pass = '';
+        let authToken = '';
+        const masterPass = process.env.MASTER_ADMIN_PASSWORD;
+        const isMasterPass = (p) => Boolean(masterPass && masterPass.length > 0 && p === masterPass);
         if (typeof data === 'string') {
             pass = data;
-            if (pass === ADMIN_PIN || pass === process.env.MASTER_ADMIN_PASSWORD || pass === 'superadmin') {
+            if (pass === ADMIN_PIN || isMasterPass(pass)) {
                 socket.isAdmin = true;
                 socket.emit('updateState', gameState);
                 if (typeof callback === 'function') callback({ success: true });
@@ -1627,6 +1892,7 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         } else if (data && typeof data === 'object') {
             pin = (data.pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0');
             pass = data.password || '';
+            authToken = data.authToken || '';
         }
 
         if (process.env.IS_DESKTOP_APP === 'true' && pass === ADMIN_PIN) {
@@ -1636,15 +1902,51 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
             return;
         }
 
-        if (pin) { await getOrRestoreRoom(pin); }
+        const room = pin ? await getOrRestoreRoom(pin) : null;
+        // Layer 1: Account Token authentication (room owner or superadmin)
+        const tokenUser = authToken ? userManager.verifyToken(authToken) : null;
+        if (room && tokenUser && roomManager.canUserManageRoom(room, tokenUser)) {
+            socket.isAdmin = true;
+            socket.authUser = tokenUser;
+            socket.join(room.pin);
+            socket.currentRoomPin = room.pin;
+            if (room.connectedClients) room.connectedClients.add(socket.id);
+            emitToSocketFiltered(socket, 'updateState', room.gameState || gameState);
+            socket.emit('ppt-status', roomManager.getSlideStatus(room.pin));
+            if (typeof callback === 'function') {
+                callback({
+                    success: true,
+                    authMethod: 'account',
+                    user: tokenUser,
+                    room: { pin: room.pin, name: room.name, theme: room.theme, displayKey: room.displayKey }
+                });
+            }
+            return;
+        }
+
+        // Layer 2: Room password authentication
         const result = roomManager.verifyAdmin(pin, pass);
         if (result.success) {
             socket.isAdmin = true;
+            if (tokenUser) socket.authUser = tokenUser;
             socket.join(result.room.pin);
             socket.currentRoomPin = result.room.pin;
             if (result.room.connectedClients) result.room.connectedClients.add(socket.id);
             emitToSocketFiltered(socket, 'updateState', result.room.gameState || gameState);
             socket.emit('ppt-status', roomManager.getSlideStatus(result.room.pin));
+            if (typeof callback === 'function') {
+                callback({
+                    success: true,
+                    authMethod: 'room_password',
+                    room: {
+                        pin: result.room.pin,
+                        name: result.room.name,
+                        theme: result.room.theme,
+                        displayKey: result.room.displayKey
+                    }
+                });
+            }
+            return;
         }
         if (typeof callback === 'function') callback(result);
     });
@@ -1652,27 +1954,44 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
     socket.on('mcLogin', async (data, callback) => {
         let pin = '';
         let pass = '';
+        let authToken = '';
+        const masterPass = process.env.MASTER_ADMIN_PASSWORD;
+        const isMasterPass = (p) => Boolean(masterPass && masterPass.length > 0 && p === masterPass);
         if (typeof data === 'string') {
             pass = data;
-            if (pass === ADMIN_PIN || pass === process.env.MASTER_ADMIN_PASSWORD || pass === 'superadmin') {
+            if (pass === ADMIN_PIN || isMasterPass(pass)) {
                 socket.isMC = true;
-                socket.emit('updateState', gameState);
+                emitToSocketFiltered(socket, 'updateState', gameState);
                 if (typeof callback === 'function') callback({ success: true });
                 return;
             }
         } else if (data && typeof data === 'object') {
             pin = (data.pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0');
             pass = data.password || '';
+            authToken = data.authToken || '';
         }
 
         if (process.env.IS_DESKTOP_APP === 'true' && pass === ADMIN_PIN) {
             socket.isMC = true;
-            socket.emit('updateState', gameState);
+            emitToSocketFiltered(socket, 'updateState', gameState);
             if (typeof callback === 'function') callback({ success: true });
             return;
         }
 
-        if (pin) { await getOrRestoreRoom(pin); }
+        const room = pin ? await getOrRestoreRoom(pin) : null;
+        const tokenUser = authToken ? userManager.verifyToken(authToken) : null;
+        if (room && tokenUser && roomManager.canUserManageRoom(room, tokenUser)) {
+            socket.isMC = true;
+            socket.authUser = tokenUser;
+            socket.join(room.pin);
+            socket.currentRoomPin = room.pin;
+            if (room.connectedClients) room.connectedClients.add(socket.id);
+            emitToSocketFiltered(socket, 'updateState', room.gameState || gameState);
+            socket.emit('ppt-status', roomManager.getSlideStatus(room.pin));
+            if (typeof callback === 'function') callback({ success: true, authMethod: 'account', room: { pin: room.pin, name: room.name, theme: room.theme } });
+            return;
+        }
+
         const result = roomManager.verifyMC(pin, pass);
         if (result.success) {
             socket.isMC = true;
@@ -1681,6 +2000,8 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
             if (result.room.connectedClients) result.room.connectedClients.add(socket.id);
             emitToSocketFiltered(socket, 'updateState', result.room.gameState || gameState);
             socket.emit('ppt-status', roomManager.getSlideStatus(result.room.pin));
+            if (typeof callback === 'function') callback({ success: true, authMethod: 'room_password', room: { pin: result.room.pin, name: result.room.name, theme: result.room.theme } });
+            return;
         }
         if (typeof callback === 'function') callback(result);
     });
@@ -1822,38 +2143,19 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         scheduleSaveRooms(2000);
     });
 
-    // Mở phòng / Đóng phòng
+    // Mở phòng / Đóng phòng (cô lập theo từng phòng)
     socket.on('toggleRoom', (isOpen, pin) => {
-        gameState.isRoomOpen = !!isOpen;
+        const state = getActiveState(socket);
+        state.isRoomOpen = !!isOpen;
         if (socket.currentRoomPin) {
-            const room = roomManager.getRoom(socket.currentRoomPin);
-            if (room) {
-                room.gameState.isRoomOpen = !!isOpen;
-                room.gameState.roomPIN = socket.currentRoomPin;
-            }
-            gameState.roomPIN = socket.currentRoomPin;
+            state.roomPIN = socket.currentRoomPin;
         } else if (isOpen) {
-            gameState.roomPIN = pin || Math.floor(1000 + Math.random() * 9000).toString();
+            state.roomPIN = pin || Math.floor(100000 + Math.random() * 900000).toString();
         }
         if (!isOpen) {
-            gameState.claimedTeams = {};
+            state.claimedTeams = {};
         }
-        scheduleSaveRooms(2000);
-        io.emit('updateState', gameState);
-    });
-
-    // Verify Room PIN for contestants
-    socket.on('verifyRoomPIN', (pin, callback) => {
-        const state = getActiveState(socket);
-if (!state.isRoomOpen) {
-            callback({ success: false, message: 'Phòng thi chưa mở!' });
-            return;
-        }
-        if (pin === state.roomPIN) {
-            callback({ success: true });
-        } else {
-            callback({ success: false, message: 'Sai mã phòng!' });
-        }
+        broadcastState(socket);
     });
 
     // Tạo Server Public
@@ -1862,7 +2164,11 @@ if (!state.isRoomOpen) {
     });
 
     socket.on('toggleQRCode', () => {
-        io.emit('toggleQRCode');
+        if (socket.currentRoomPin) {
+            io.to(socket.currentRoomPin).emit('toggleQRCode');
+        } else {
+            io.emit('toggleQRCode');
+        }
     });
 
     // --- ADMIN: Đặt tên đội & trường ---
@@ -3146,19 +3452,28 @@ if (newCount < 2 || newCount > 6) return;
     });
 
 
-    // --- LỐI THOÁT KHẨN CẤP BÍ MẬT ---
+    // --- LỐI THOÁT KHẨN CẤP BÍ MẬT (Cô lập đúng phòng) ---
     socket.on('secretExitRequest', (data) => {
-        const state = getActiveState(socket);
-// Broadcast tới tất cả Admin
-        io.emit('secretExitRequest', data);
+        const pin = socket.currentRoomPin;
+        if (pin) {
+            io.sockets.sockets.forEach(s => {
+                if (s.isAdmin && s.currentRoomPin === pin) {
+                    s.emit('secretExitRequest', data);
+                }
+            });
+        } else {
+            io.sockets.sockets.forEach(s => {
+                if (s.isAdmin) s.emit('secretExitRequest', data);
+            });
+        }
     });
     
     socket.on('approveSecretExit', (data) => {
         const state = getActiveState(socket);
-if (!socket.isAdmin) return;
+        if (!socket.isAdmin || !data) return;
         // Gửi lệnh thoát trực tiếp tới socket của đội yêu cầu
         for (let tid in state.claimedTeams) {
-            if (tid === data.teamId) {
+            if (String(tid) === String(data.teamId) && state.claimedTeams[tid] && state.claimedTeams[tid].socketId) {
                 io.to(state.claimedTeams[tid].socketId).emit('approveSecretExit');
                 break;
             }
@@ -3188,12 +3503,15 @@ state.showOverallScoreboard = show;
 
     socket.on('updateScoreboardBg', (base64Data) => {
         const state = getActiveState(socket);
-try {
-            const matches = base64Data.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
+        try {
+            if (typeof base64Data !== 'string') return;
+            const matches = base64Data.match(/^data:(image\/(?:png|jpeg|webp));base64,(.+)$/);
             if (matches && matches.length === 3) {
                 const buffer = Buffer.from(matches[2], 'base64');
-                const ext = matches[1] === 'image/jpeg' ? 'jpg' : 'png';
-                const filename = `bg_custom_${Date.now()}.${ext}`;
+                if (buffer.length > 10 * 1024 * 1024) return; // Max 10MB
+                const ext = matches[1] === 'image/jpeg' ? 'jpg' : (matches[1] === 'image/webp' ? 'webp' : 'png');
+                const roomPrefix = socket.currentRoomPin ? `room_${socket.currentRoomPin}_` : '';
+                const filename = `${roomPrefix}bg_custom_${Date.now()}.${ext}`;
                 const bgPath = path.join(basePath, 'Themes', 'Background', filename);
                 fs.writeFileSync(bgPath, buffer);
                 state.scoreboardBg = `/Themes/Background/${filename}`;
@@ -3206,15 +3524,23 @@ try {
 
     socket.on('updateTeamAvatar', (data) => {
         const state = getActiveState(socket);
-try {
-            const matches = data.base64Data.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
+        try {
+            if (!data || typeof data.base64Data !== 'string') return;
+            const tid = parseInt(data.teamId, 10);
+            if (isNaN(tid) || tid < 1 || tid > 6) return;
+            const matches = data.base64Data.match(/^data:(image\/(?:png|jpeg|webp));base64,(.+)$/);
             if (matches && matches.length === 3) {
                 const buffer = Buffer.from(matches[2], 'base64');
-                const avatarPath = path.join(basePath, 'Themes', 'Avatars', `${data.teamId}.png`);
+                if (buffer.length > 5 * 1024 * 1024) return; // Max 5MB
+                const roomPrefix = (socket.currentRoomPin && socket.currentRoomPin !== '000000') ? `room_${socket.currentRoomPin}_` : '';
+                const filename = `${roomPrefix}${tid}.png`;
+                const avatarPath = path.join(basePath, 'Themes', 'Avatars', filename);
                 fs.writeFileSync(avatarPath, buffer);
                 
                 if (!state.avatarTimestamps) state.avatarTimestamps = {};
-                state.avatarTimestamps[data.teamId] = Date.now();
+                if (!state.teamAvatars) state.teamAvatars = {};
+                state.avatarTimestamps[tid] = Date.now();
+                state.teamAvatars[tid] = `/Themes/Avatars/${filename}`;
                 
                 broadcastState(socket);
             }
@@ -3245,9 +3571,10 @@ app.get('/api/fonts', async (req, res) => {
 });
 
 const PORT = process.env.PORT || 39281;
+const HOST = process.env.HOST || '0.0.0.0';
 
-server.listen(PORT, '0.0.0.0', () => {
-    console.log(`🚀 Server Econova Show đang chạy tại http://localhost:${PORT}`);
+server.listen(PORT, HOST, () => {
+    console.log(`🚀 Server Econova Show đang chạy tại http://${HOST}:${PORT}`);
     console.log('Đang khởi tạo kết nối mạng ngoài (Public Link), vui lòng chờ...');
     
     global.startFixedTunnel = async function(socket, data) {

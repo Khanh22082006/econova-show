@@ -480,9 +480,14 @@
     <script>
         const socket = io();
         function doJoinRoom() {
-            const roomPin = new URLSearchParams(window.location.search).get('pin') || sessionStorage.getItem('currentRoomPin') || '';
+            const params = new URLSearchParams(window.location.search);
+            const roomPin = params.get('pin') || sessionStorage.getItem('currentRoomPin') || '';
+            const displayKey = params.get('key') || sessionStorage.getItem('displayKey_' + roomPin) || '';
+            if (roomPin && displayKey) {
+                try { sessionStorage.setItem('displayKey_' + roomPin, displayKey); } catch(e) {}
+            }
             if (roomPin) {
-                socket.emit('joinRoom', roomPin, (res) => {
+                socket.emit('joinRoom', { pin: roomPin, displayKey: displayKey }, (res) => {
                     if (res && res.gameState) {
                         if (typeof handleUpdateState === 'function') handleUpdateState(res.gameState);
                     }

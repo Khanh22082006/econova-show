@@ -37,6 +37,25 @@ yarn-error.log*
 *.txt
 *.tmp
 
+# Secrets & runtime data (NEVER commit to GitHub!)
+.env
+.env.local
+.auth_secret
+users.json
+security_audit.log
+src/users.json
+src/.auth_secret
+src/security_audit.log
+
+# Duplicate legacy public folder & large local media (>100MB breaks GitHub push without LFS)
+src/public_v2/
+src/public/videos/*.mp4
+src/public/videos/*.mov
+src/public/videos/*.webm
+src/rooms_persist.json
+src/client_errors.log
+client_errors.log
+
 # Temporary test outputs & diagnostic screenshots
 scratch/
 test_outputs/
@@ -54,8 +73,6 @@ terminal_logs/
 *extracted_[0-9]*.js
 temp*.js
 temp*.txt
-app.js
-shared.js
 scr_debug_*.png
 screenshot_*.png
 overlay-screenshot*.png

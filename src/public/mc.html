@@ -21,7 +21,7 @@
             const cleanUrl = pinParam ? (window.location.pathname + '?pin=' + encodeURIComponent(pinParam)) : window.location.pathname;
             window.history.replaceState({}, document.title, cleanUrl);
         }
-        if (!sessionStorage.getItem('mcAuth')) {
+        if (!sessionStorage.getItem('mcAuth') && !localStorage.getItem('econovaAuthToken')) {
             window.location.href = './index.html';
         }
     </script>
@@ -587,13 +587,14 @@
 
         // === AUTH ===
         const mcPin = sessionStorage.getItem('mcAuth');
+        const mcAuthToken = (() => { try { return localStorage.getItem('econovaAuthToken') || ''; } catch(e) { return ''; } })();
         const roomPin = new URLSearchParams(window.location.search).get('pin') || sessionStorage.getItem('currentRoomPin') || '';
         
         let isMcLoggingIn = false;
         function doMcLogin() {
             if (isMcLoggingIn) return;
             isMcLoggingIn = true;
-            const mcPayload = roomPin ? { pin: roomPin, password: mcPin } : mcPin;
+            const mcPayload = roomPin ? { pin: roomPin, password: mcPin || '', authToken: mcAuthToken || '' } : mcPin;
             socket.emit('mcLogin', mcPayload, (res) => {
                 isMcLoggingIn = false;
                 if (!res || !res.success) {
@@ -605,7 +606,7 @@
             });
         }
 
-        if (mcPin) {
+        if (mcPin || mcAuthToken) {
             if (socket.connected) {
                 doMcLogin();
             }

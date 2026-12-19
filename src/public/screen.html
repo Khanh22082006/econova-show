@@ -615,6 +615,10 @@
             window.socket = window.socket || io();
             socket = window.socket;
             const roomPin = new URLSearchParams(window.location.search).get('pin') || sessionStorage.getItem('currentRoomPin') || '';
+            const displayKey = new URLSearchParams(window.location.search).get('key') || sessionStorage.getItem('displayKey_' + roomPin) || '';
+            if (roomPin && displayKey) {
+                try { sessionStorage.setItem('displayKey_' + roomPin, displayKey); } catch(e) {}
+            }
             if (roomPin) {
                 fetch('/api/room/state?pin=' + encodeURIComponent(roomPin))
                     .then(r => r.json())
@@ -629,7 +633,7 @@
 
             function doJoinRoom() {
                 if (roomPin) {
-                    socket.emit('joinRoom', roomPin, (res) => {
+                    socket.emit('joinRoom', { pin: roomPin, displayKey: displayKey }, (res) => {
                         if (res && res.gameState) {
                             if (typeof handleUpdateState === 'function') handleUpdateState(res.gameState);
                             else window.pendingInitialState = res.gameState;
@@ -1413,7 +1417,7 @@
 
                 var teamHtml = '';
                 state.teams.forEach(team => {
-                    var avatarUrl = `/Themes/Avatars/${team.id}.png`;
+                    var avatarUrl = (state.teamAvatars && state.teamAvatars[team.id]) ? state.teamAvatars[team.id] : `/Themes/Avatars/${team.id}.png`;
                     if (state.avatarTimestamps && state.avatarTimestamps[team.id]) {
                         avatarUrl += `?t=${state.avatarTimestamps[team.id]}`;
                     }

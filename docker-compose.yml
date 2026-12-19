@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   econova-show:
     build: .
@@ -10,6 +8,19 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=3000
+      - ECONOVA_ROOMS_FILE=/app/data/rooms_persist.json
+      # Optional: set strong master admin password & Upstash Redis for cloud backup
+      - MASTER_ADMIN_PASSWORD=${MASTER_ADMIN_PASSWORD:-}
+      - UPSTASH_REDIS_URL=${UPSTASH_REDIS_URL:-}
+      - UPSTASH_REDIS_TOKEN=${UPSTASH_REDIS_TOKEN:-}
     volumes:
-      - ./src/gameState.json:/app/src/gameState.json
-      - ./src/questions:/app/src/questions
+      - econova_questions:/app/src/questions
+      - econova_themes:/app/src/Themes
+      - econova_videos:/app/src/public/videos
+      - econova_data:/app/data
+
+volumes:
+  econova_questions:
+  econova_themes:
+  econova_videos:
+  econova_data:

@@ -469,9 +469,154 @@
         font-display: swap;
     }
 
+    /* === LIVE OPS STICKY BAR & 2-COLUMN COCKPIT MODE === */
+    #adminStickyBar {
+        position: sticky;
+        top: 0;
+        z-index: 950;
+        background: rgba(15, 23, 42, 0.94);
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(0, 210, 211, 0.25);
+        border-radius: 10px;
+        padding: 10px 16px;
+        margin-bottom: 14px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        box-shadow: 0 6px 20px rgba(0,0,0,0.45);
+    }
+    .sticky-left, .sticky-right, .sticky-scores {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+    .conn-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: 700;
+        background: rgba(255,255,255,0.06);
+        border: 1px solid rgba(255,255,255,0.12);
+    }
+    .conn-dot { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; }
+    .conn-dot.online { background: #22c55e; box-shadow: 0 0 8px rgba(34,197,94,0.7); }
+    .mini-score-pill {
+        background: rgba(30, 41, 59, 0.9);
+        border: 1px solid rgba(255,255,255,0.12);
+        border-radius: 6px;
+        padding: 3px 9px;
+        font-size: 12px;
+        font-weight: 600;
+        color: #e2e8f0;
+    }
+    .mini-score-pill b { color: #feca57; margin-left: 4px; }
+    .mini-score-pill.active-main { border-color: #00d2d3; background: rgba(0, 210, 211, 0.16); }
+    .sticky-btn {
+        width: auto !important;
+        padding: 6px 12px !important;
+        font-size: 12px !important;
+        border-radius: 6px !important;
+        font-weight: 700 !important;
+        cursor: pointer;
+        border: 1px solid rgba(255,255,255,0.18);
+        background: #1e293b;
+        color: #f8fafc;
+    }
+    .sticky-btn.active-mode {
+        background: linear-gradient(135deg, #00d2d3, #0984e3);
+        color: #04111d;
+        border-color: transparent;
+    }
+    body.live-ops-mode #tab-main {
+        display: grid !important;
+        grid-template-columns: minmax(380px, 1fr) minmax(420px, 1.25fr);
+        gap: 16px;
+        align-items: start;
+    }
+    body.live-ops-mode #tab-main .setup-only-panel {
+        display: none !important;
+    }
+    body.live-ops-mode #tab-main .live-ops-span-2 {
+        grid-column: 1 / -1;
+    }
+    @media (max-width: 1024px) {
+        body.live-ops-mode #tab-main {
+            grid-template-columns: 1fr;
+        }
+    }
+    #hotkeyModalBackdrop {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,0.72);
+        z-index: 9999;
+        align-items: center;
+        justify-content: center;
+        backdrop-filter: blur(4px);
+    }
+    #hotkeyModalCard {
+        background: #1e272e;
+        border: 1px solid rgba(0, 210, 211, 0.4);
+        border-radius: 12px;
+        padding: 22px 26px;
+        max-width: 520px;
+        width: 92%;
+        color: #f1f2f6;
+        box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+    }
+    .kbd-key {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 5px;
+        background: #2f3640;
+        border: 1px solid #576574;
+        font-family: monospace;
+        font-weight: 700;
+        color: #feca57;
+        font-size: 13px;
+    }
     </style>
 </head>
 <body>
+    <div id="adminStickyBar">
+        <div class="sticky-left">
+            <span class="conn-pill"><span id="adminConnDot" class="conn-dot"></span><span id="adminConnText">Đang kết nối...</span></span>
+            <span class="conn-pill" style="color:#feca57;">PIN: <strong id="stickyRoomPin" style="letter-spacing:1.5px;">-</strong></span>
+            <div id="stickyMiniScores" class="sticky-scores"></div>
+        </div>
+        <div class="sticky-right">
+            <button type="button" id="btnToggleLiveOps" class="sticky-btn" onclick="toggleLiveOpsMode()" title="Thu gọn khu vực chuẩn bị để tập trung điều khiển trực tiếp 2 cột">⚡ LIVE OPS (2 CỘT)</button>
+            <button type="button" class="sticky-btn" onclick="copyQuickRoomLinks()" title="Sao chép nhanh link LED, OBS, MC và Thí sinh">🔗 COPY LINKS</button>
+            <button type="button" class="sticky-btn" onclick="toggleHotkeyModal()" title="Xem phím tắt điều khiển nhanh (?)">⌨️ PHÍM TẮT (?)</button>
+        </div>
+    </div>
+
+    <div id="hotkeyModalBackdrop" onclick="if(event.target===this) toggleHotkeyModal()">
+        <div id="hotkeyModalCard">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+                <h3 style="margin:0; color:#00d2d3;">⌨️ Phím tắt Điều khiển Nhanh</h3>
+                <button type="button" class="sticky-btn" onclick="toggleHotkeyModal()">✕ Đóng</button>
+            </div>
+            <div style="font-size:13px; color:#b2bec3; margin-bottom:12px;">Áp dụng khi không gõ vào ô nhập liệu:</div>
+            <div style="display:grid; grid-template-columns: auto 1fr; gap: 10px 14px; font-size:14px; align-items:center;">
+                <span class="kbd-key">1</span><span>Bắt đầu đếm ngược <b>15 giây</b> (Vòng 2)</span>
+                <span class="kbd-key">2</span><span>Bắt đầu đếm ngược <b>10 giây</b> (Vòng 2)</span>
+                <span class="kbd-key">Y</span><span>Chấm <b>ĐÚNG</b> (Đội đang bấm chuông hoặc Đội chính)</span>
+                <span class="kbd-key">N</span><span>Chấm <b>SAI</b> (Mở chuông 5s hoặc trừ đội bấm chuông)</span>
+                <span class="kbd-key">H</span><span>Bật / Tắt <b>Ngôi sao Hy vọng</b></span>
+                <span class="kbd-key">Esc</span><span><b>Đóng câu hỏi</b> hiện tại / Đóng cửa sổ này</span>
+                <span class="kbd-key">← / →</span><span>Chuyển Slide trước / sau (Tab Vòng 1)</span>
+                <span class="kbd-key">?</span><span>Bật / Tắt bảng phím tắt này</span>
+            </div>
+        </div>
+    </div>
+
     <div class="header">
         <h1 data-i18n="adm_header_title">🖥️ Hệ thống điều khiển - Kỹ thuật viên</h1>
     </div>
@@ -501,7 +646,7 @@
                     <span id="round2GraphicsLabel" style="font-size: 13px; font-weight: bold; color: #ff7675;">ẨN ĐỒ HỌA</span>
                     <div style="position: relative; width: 52px; height: 28px; flex-shrink: 0;">
                         <input type="checkbox" id="settingHideRound2Graphics" onchange="toggleRound2Graphics()" style="opacity: 0; width: 0; height: 0; position: absolute;">
-                        <div id="round2Toggle" onclick="document.getElementById('settingHideRound2Graphics').click()" style="position: absolute; inset: 0; background: #d63031; border-radius: 14px; cursor: pointer; transition: background 0.2s; display: flex; align-items: center; padding: 3px;">
+                        <div id="round2Toggle" style="position: absolute; inset: 0; background: #d63031; border-radius: 14px; cursor: pointer; transition: background 0.2s; display: flex; align-items: center; padding: 3px;">
                             <div id="round2ToggleThumb" style="width: 22px; height: 22px; background: white; border-radius: 50%; transition: transform 0.2s; transform: translateX(24px); box-shadow: 0 2px 5px rgba(0,0,0,0.4);"></div>
                         </div>
                     </div>
@@ -580,8 +725,11 @@
 
         <div style="display: flex; gap: 20px; margin-top: 15px; align-items: stretch;">
             <!-- TRÌNH ĐIỀU KHIỂN POWERPOINT -->
-            <div class="panel" style="border-left-color: #ff9f43; margin-top: 0; flex: 1; display: flex; flex-direction: column;">
+            <div class="panel" id="pptControlPanel" style="border-left-color: #ff9f43; margin-top: 0; flex: 1; display: flex; flex-direction: column;">
                 <h2>📊 TRÌNH ĐIỀU KHIỂN POWERPOINT</h2>
+                <div id="pptCloudBanner" style="display:none; background: rgba(10, 189, 227, 0.14); border: 1px solid rgba(10, 189, 227, 0.45); color: #74b9ff; padding: 10px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 12px; line-height: 1.5;">
+                    🌐 <b>Chế độ Web Cloud:</b> Điều khiển PowerPoint COM chỉ hỗ trợ trên bản Desktop Windows. Trên Web, các nút Prev/Next sẽ đồng bộ số Slide ảo sang màn hình MC &amp; các thiết bị trong phòng.
+                </div>
                 <div style="display: flex; flex-direction: column; gap: 10px;">
                     <div style="display: flex; gap: 10px;">
                         <button class="btn-primary" onclick="pptPrev()" style="flex: 1; font-size: 16px;">[◀] PREV SLIDE</button>
@@ -623,7 +771,7 @@
     <div id="tab-main" style="display: none;">
 
         <!-- 1. TÊN ĐỘI -->
-        <div class="panel">
+        <div class="panel setup-only-panel">
             <h2 data-i18n="adm_teams_title">👥 1. Thông tin các đội thi</h2>
             <div class="grid" id="teamInputsContainer">
                 <!-- Dynamically filled by renderTeamInputs -->
@@ -632,7 +780,7 @@
         </div>
 
         <!-- 2. NGÂN HÀNG CÂU HỎI -->
-        <div class="panel">
+        <div class="panel setup-only-panel">
             <h2 data-i18n="adm_bank_title">📁 2. Ngân hàng câu hỏi</h2>
             <div class="control-row">
                 <div style="flex: 2;">
@@ -732,7 +880,7 @@
 
             <div id="actionPanel" style="display: none; border-top: 1px solid #576574; padding-top: 15px;">
                 <div id="adminQA" style="position: relative;">
-                    <strong style="color:#00d2d3; display:block; margin-bottom: 5px;"><span data-i18n="adm_current_q">📝 Câu hỏi đang hiển thị:</span> <span id="adminQMetaInfo" style="color:#ff9f43;"></span></strong> 
+                    <strong style="color:#00d2d3; display:block; margin-bottom: 5px;"><span data-i18n="adm_current_q">📝 Câu hỏi đang hiển thị:</span> <span id="adminQMetaInfoInner" style="color:#ff9f43;"></span></strong> 
                     <div id="adminQText" style="margin-bottom: 15px;"></div>
                     <strong style="color:#10ac84; display:block; margin-bottom: 5px;" data-i18n="adm_ans">💡 Đáp án:</strong> 
                     <div id="adminAText" style="margin-bottom: 15px;"></div>
@@ -893,10 +1041,10 @@
         </div>
 
         <!-- 5. BẢNG ĐIỂM & THỦ CÔNG -->
-        <div class="panel">
+        <div class="panel live-ops-span-2">
             <div style="display: flex; justify-content: space-between; align-items: center;">
                 <h2 data-i18n="adm_sec5">5. Bảng điểm & Chỉnh thủ công</h2>
-                <div style="display: flex; gap: 8px;"><button class="btn-primary" style="width: auto; padding: 10px 16px; background: #00d2d3; color: #000; font-weight: bold;" onclick="exportMatchHistory()">📥 XUẤT LỊCH SỬ TRẬN ĐẤU</button><button class="btn-red" style="width: auto; padding: 10px 20px;" onclick="resetGame()" data-i18n="adm_reset">🔄 RESET GAME</button></div>
+                <div style="display: flex; gap: 16px; align-items: center;"><button class="btn-primary" style="width: auto; padding: 10px 16px; background: #00d2d3; color: #000; font-weight: bold;" onclick="exportMatchHistory()">📥 XUẤT LỊCH SỬ TRẬN ĐẤU</button><button class="btn-red" style="width: auto; padding: 10px 16px; opacity: 0.88;" onclick="resetGame()" data-i18n="adm_reset">⚠️ RESET GAME</button></div>
             </div>
             <div class="grid" id="team-container"></div>
             <div style="margin-top: 20px; border-top: 1px solid #576574; padding-top: 15px;">
@@ -908,7 +1056,7 @@
         </div>
 
         <!-- 6. BẢNG ĐIỂM TỔNG HỢP -->
-        <div class="panel">
+        <div class="panel setup-only-panel">
             <h2 data-i18n="adm_sb_main_title">🏆 6. Bảng Điểm Tổng Hợp (Màn hình chính)</h2>
             
             <!-- Nút bật/tắt + nền -->
@@ -1216,25 +1364,150 @@
 
         const adminPin = sessionStorage.getItem('adminAuth');
         const adminRoomPin = new URLSearchParams(window.location.search).get('pin') || sessionStorage.getItem('currentRoomPin') || '';
+        const accountAuthToken = (() => { try { return localStorage.getItem('econovaAuthToken') || ''; } catch(e) { return ''; } })();
+        let currentDisplayKey = sessionStorage.getItem('displayKey_' + adminRoomPin) || '';
+
+        function getAdminAuthHeaders(extra = {}) {
+            const headers = Object.assign({}, extra);
+            const authPin = sessionStorage.getItem('adminAuth') || adminPin || '';
+            const rPin = new URLSearchParams(window.location.search).get('pin') || sessionStorage.getItem('currentRoomPin') || adminRoomPin || '';
+            const tok = (() => { try { return localStorage.getItem('econovaAuthToken') || ''; } catch(e) { return ''; } })();
+            if (tok) headers['Authorization'] = 'Bearer ' + tok;
+            if (authPin) headers['X-Admin-Pin'] = authPin;
+            if (rPin) headers['X-Room-Pin'] = rPin;
+            return headers;
+        }
+
+        // Route blocking alert() calls to non-blocking toast during live show operation
+        const _nativeBrowserAlert = window.alert.bind(window);
+        window.alert = function(msg) {
+            const text = (msg === undefined || msg === null) ? '' : String(msg);
+            if (typeof showAdminToast === 'function') {
+                const isErr = /lỗi|thất bại|không thể|sai|chưa|cảnh báo|⚠️|❌/i.test(text);
+                const isOk = /thành công|đã lưu|đã xuất|✅/i.test(text);
+                showAdminToast(text, isErr ? 'error' : (isOk ? 'success' : 'info'), 4500);
+            } else {
+                _nativeBrowserAlert(text);
+            }
+        };
+
+        function updateAdminConnectionUI(isOnline, customText) {
+            const dot = document.getElementById('adminConnDot');
+            const lbl = document.getElementById('adminConnText');
+            if (dot) dot.className = isOnline ? 'conn-dot online' : 'conn-dot';
+            if (lbl) lbl.textContent = customText || (isOnline ? 'Đã kết nối Live' : 'Mất kết nối — Đang thử lại...');
+        }
+
+        function toggleLiveOpsMode() {
+            const active = document.body.classList.toggle('live-ops-mode');
+            const btn = document.getElementById('btnToggleLiveOps');
+            if (btn) {
+                btn.classList.toggle('active-mode', active);
+                btn.textContent = active ? '📋 HIỆN ĐẦY ĐỦ (SETUP)' : '⚡ LIVE OPS (2 CỘT)';
+            }
+            if (active && typeof switchTab === 'function') {
+                const tabMain = document.getElementById('tab-main');
+                if (tabMain && tabMain.style.display === 'none') switchTab('main');
+            }
+            try { sessionStorage.setItem('adminLiveOpsMode', active ? '1' : '0'); } catch(e) {}
+            if (typeof showAdminToast === 'function') {
+                showAdminToast(active ? '⚡ Đã bật Chế độ Live Ops (2 cột gọn gàng)' : '📋 Đã bật Chế độ Đầy đủ (Chuẩn bị + Điều khiển)', 'info', 2500);
+            }
+        }
+
+        function toggleHotkeyModal() {
+            const modal = document.getElementById('hotkeyModalBackdrop');
+            if (!modal) return;
+            modal.style.display = modal.style.display === 'flex' ? 'none' : 'flex';
+        }
+
+        async function copyQuickRoomLinks() {
+            const pin = (currentState && currentState.roomPIN) || adminRoomPin || '';
+            const origin = window.location.origin;
+            const pinQs = pin ? `?pin=${encodeURIComponent(pin)}` : '';
+            const keyQs = (pin && currentDisplayKey) ? `?pin=${encodeURIComponent(pin)}&key=${encodeURIComponent(currentDisplayKey)}` : pinQs;
+            const text = [
+                `=== ECONOVA SHOW - PHÒNG PIN: ${pin || 'LOCAL'} ===`,
+                `📱 Thí sinh: ${origin}/${pinQs}`,
+                `🎙️ MC Dashboard: ${origin}/mc.html${pinQs}`,
+                `📺 Màn hình LED: ${origin}/screen.html${keyQs}`,
+                `🎬 OBS Overlay: ${origin}/overlay.html${keyQs}`,
+                `🏆 Bảng điểm riêng: ${origin}/scoreboard.html${keyQs}`
+            ].join('\n');
+            try {
+                await navigator.clipboard.writeText(text);
+                if (typeof showAdminToast === 'function') showAdminToast('🔗 Đã sao chép toàn bộ đường dẫn phòng thi vào Clipboard!', 'success', 3500);
+            } catch (e) {
+                _nativeBrowserAlert(text);
+            }
+        }
+
+        function updateStickyMiniScores(state) {
+            if (!state) return;
+            const pinEl = document.getElementById('stickyRoomPin');
+            if (pinEl) pinEl.textContent = state.roomPIN || adminRoomPin || 'LOCAL';
+            const wrap = document.getElementById('stickyMiniScores');
+            if (!wrap || !Array.isArray(state.teams)) return;
+            const mainId = state.currentQuestion && state.currentQuestion.active ? state.currentQuestion.mainTeamId : (state.turnOrder && state.turnOrder[0]);
+            wrap.innerHTML = state.teams.map(t => {
+                const isMain = Number(t.id) === Number(mainId);
+                return `<span class="mini-score-pill ${isMain ? 'active-main' : ''}">${t.name}:<b>${t.score}</b></span>`;
+            }).join('');
+        }
+
         document.addEventListener('DOMContentLoaded', () => {
             const el = document.getElementById('lblRoomPIN');
             if (el && adminRoomPin) el.innerText = adminRoomPin;
+            const stickyPin = document.getElementById('stickyRoomPin');
+            if (stickyPin && adminRoomPin) stickyPin.innerText = adminRoomPin;
+
+            // Detect Cloud vs Desktop capabilities for adaptive UI
+            fetch('/api/capabilities')
+                .then(r => r.json())
+                .then(cap => {
+                    window.serverCapabilities = cap;
+                    if (cap && !cap.pptAvailable) {
+                        const banner = document.getElementById('pptCloudBanner');
+                        if (banner) banner.style.display = 'block';
+                    }
+                })
+                .catch(() => {});
+
+            try {
+                if (sessionStorage.getItem('adminLiveOpsMode') === '1') {
+                    toggleLiveOpsMode();
+                }
+            } catch(e) {}
         });
-        if (!adminPin) {
+
+        socket.on('disconnect', () => updateAdminConnectionUI(false, 'Mất kết nối — Đang thử lại...'));
+        socket.on('connect_error', () => updateAdminConnectionUI(false, 'Lỗi kết nối Server'));
+        socket.on('connect', () => updateAdminConnectionUI(true, 'Đã kết nối Live'));
+
+        if (!adminPin && !accountAuthToken) {
             window.location.href = './index.html';
         } else {
             let isLoggingIn = false;
             function doAdminLogin() {
                 if (isLoggingIn) return;
                 isLoggingIn = true;
-                const loginPayload = adminRoomPin ? { pin: adminRoomPin, password: adminPin } : adminPin;
+                const loginPayload = adminRoomPin
+                    ? { pin: adminRoomPin, password: adminPin || '', authToken: accountAuthToken || '' }
+                    : (adminPin || '');
                 socket.emit('adminLogin', loginPayload, (res) => {
                     isLoggingIn = false;
                     if (!res || !res.success) {
                         const msg = (res && res.message) ? res.message : 'Xác thực thất bại. Vui lòng đăng nhập lại.';
-                        alert(msg);
+                        _nativeBrowserAlert(msg);
                         sessionStorage.removeItem('adminAuth');
                         window.location.href = './index.html';
+                    } else {
+                        const authTag = res.user ? `Đã kết nối (${res.user.username})` : 'Đã kết nối Live';
+                        updateAdminConnectionUI(true, authTag);
+                        if (res.room && res.room.displayKey) {
+                            currentDisplayKey = res.room.displayKey;
+                            try { sessionStorage.setItem('displayKey_' + res.room.pin, currentDisplayKey); } catch(e) {}
+                        }
                     }
                 });
             }
@@ -1367,11 +1640,7 @@
                     if (activeSlot && activeSlot !== 'excel') {
                         fetch('/api/questions/' + activeSlot, {
                             method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'X-Admin-Pin': sessionStorage.getItem('adminAuth') || '',
-                                'x-room-pin': sessionStorage.getItem('currentRoomPin') || new URLSearchParams(window.location.search).get('pin') || ''
-                            },
+                            headers: getAdminAuthHeaders({ 'Content-Type': 'application/json' }),
                             body: JSON.stringify({ name: localStorage.getItem('econova_questionBankName') || ('Đề ' + activeSlot), questions: questionBank })
                         }).catch(e => console.warn(e));
                     }
@@ -1510,7 +1779,7 @@
                     if (statusEl) statusEl.innerHTML = `<span>⏳ Đang tải lên ${i+1}/${matchedFiles.length}: ${file.name}...</span>`;
                     const res = await fetch('/api/video/upload_raw?filename=' + encodeURIComponent(file.name), {
                         method: 'POST',
-                        headers: { 'Content-Type': file.type || 'video/mp4' },
+                        headers: getAdminAuthHeaders({ 'Content-Type': file.type || 'video/mp4' }),
                         body: file
                     });
                     const data = await res.json();
@@ -1661,12 +1930,9 @@
             const total = questionBank[10].length + questionBank[20].length + questionBank[40].length;
             if (total === 0) { alert(t("adm_save_empty", currentGlobalLang)); return; }
 
-            fetch(`/api/questions/${slotId}`, { headers: { 'x-admin-pin': sessionStorage.getItem('adminAuth') || '', 'x-room-pin': sessionStorage.getItem('currentRoomPin') || new URLSearchParams(window.location.search).get('pin') || '' },
+            fetch(`/api/questions/${slotId}`, {
                 method: 'POST',
-                headers: { 
-                    'Content-Type': 'application/json',
-                    'X-Admin-Pin': sessionStorage.getItem('adminAuth')
-                },
+                headers: getAdminAuthHeaders({ 'Content-Type': 'application/json' }),
                 body: JSON.stringify({ name, questions: questionBank })
             })
             .then(r => r.json())
@@ -1679,7 +1945,7 @@
         }
 
         function loadFromSlot(slotId) {
-            fetch(`/api/questions/${slotId}`, { headers: { 'x-admin-pin': sessionStorage.getItem('adminAuth') || '', 'x-room-pin': sessionStorage.getItem('currentRoomPin') || new URLSearchParams(window.location.search).get('pin') || '' } })
+            fetch(`/api/questions/${slotId}`, { headers: getAdminAuthHeaders() })
             .then(r => { if (!r.ok) throw new Error(t("adm_load_empty", currentGlobalLang)); return r.json(); })
             .then(data => {
                 questionBank = data.questions || { 10: [], 20: [], 40: [] };
@@ -1702,7 +1968,7 @@
         }
 
         function loadSlots() {
-            fetch('/api/questions', { headers: { 'x-admin-pin': sessionStorage.getItem('adminAuth') || '', 'x-room-pin': sessionStorage.getItem('currentRoomPin') || new URLSearchParams(window.location.search).get('pin') || '' } })
+            fetch('/api/questions', { headers: getAdminAuthHeaders() })
             .then(r => r.json())
             .then(sets => {
                 const grid = document.getElementById('slotGrid');
@@ -2508,7 +2774,7 @@
                         await saveVideoToCache(file.name, file);
                         const res = await fetch('/api/video/upload_raw?filename=' + encodeURIComponent(file.name), {
                             method: 'POST',
-                            headers: { 'Content-Type': file.type || 'video/mp4' },
+                            headers: getAdminAuthHeaders({ 'Content-Type': file.type || 'video/mp4' }),
                             body: file
                         });
                         const resData = await res.json();
@@ -2626,7 +2892,7 @@
                             if (vInput) vInput.value = `⏳ Đang tự động ${isLocalUrl ? 'tải lên' : 'khôi phục'} video ${baseName}...`;
                             const res = await fetch('/api/video/upload_raw?filename=' + encodeURIComponent(baseName), {
                                 method: 'POST',
-                                headers: { 'Content-Type': videoBlob.type || 'video/mp4' },
+                                headers: getAdminAuthHeaders({ 'Content-Type': videoBlob.type || 'video/mp4' }),
                                 body: videoBlob
                             });
                             const data = await res.json();
@@ -2676,6 +2942,10 @@
             const xhr = new XMLHttpRequest();
             xhr.open('POST', '/api/video/upload_raw?filename=' + encodeURIComponent(file.name), true);
             xhr.setRequestHeader('Content-Type', file.type || 'video/mp4');
+            const authHeaders = getAdminAuthHeaders();
+            if (authHeaders['Authorization']) xhr.setRequestHeader('Authorization', authHeaders['Authorization']);
+            if (authHeaders['X-Admin-Pin']) xhr.setRequestHeader('X-Admin-Pin', authHeaders['X-Admin-Pin']);
+            if (authHeaders['X-Room-Pin']) xhr.setRequestHeader('X-Room-Pin', authHeaders['X-Room-Pin']);
             
             xhr.upload.onprogress = function(e) {
                 if (e.lengthComputable) {
@@ -2730,7 +3000,7 @@
                     if (statusEl) statusEl.innerHTML = `<span style="color:#feca57">⏳ Đang tải lên ${i+1}/${total}: ${file.name}...</span>`;
                     const res = await fetch('/api/video/upload_raw?filename=' + encodeURIComponent(file.name), {
                         method: 'POST',
-                        headers: { 'Content-Type': file.type || 'video/mp4' },
+                        headers: getAdminAuthHeaders({ 'Content-Type': file.type || 'video/mp4' }),
                         body: file
                     });
                     const data = await res.json();
@@ -2935,7 +3205,7 @@
                 try {
                     const res = await fetch('/api/font/upload', {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
+                        headers: getAdminAuthHeaders({ 'Content-Type': 'application/json' }),
                         body: JSON.stringify({ fontName, fileData: base64Data, ext })
                     });
                     const data = await res.json();
@@ -3103,16 +3373,69 @@
         });
 
         document.addEventListener('keydown', (e) => {
-            if (document.getElementById('tab-round1').style.display !== 'block') return;
             const tag = e.target.tagName.toLowerCase();
-            if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+            if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable) return;
+            if (e.ctrlKey || e.metaKey || e.altKey) return;
 
-            if (e.key === 'ArrowLeft') {
+            if (e.key === '?') {
                 e.preventDefault();
-                pptPrev();
-            } else if (e.key === 'ArrowRight') {
-                e.preventDefault();
-                pptNext();
+                toggleHotkeyModal();
+                return;
+            }
+            if (e.key === 'Escape') {
+                const hkModal = document.getElementById('hotkeyModalBackdrop');
+                if (hkModal && hkModal.style.display === 'flex') {
+                    toggleHotkeyModal();
+                    return;
+                }
+            }
+
+            // Tab Vòng 1: PowerPoint slide shortcuts
+            const tabR1 = document.getElementById('tab-round1');
+            if (tabR1 && tabR1.style.display !== 'none') {
+                if (e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    pptPrev();
+                } else if (e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    pptNext();
+                }
+                return;
+            }
+
+            // Tab Vòng 2: Live Ops fast hotkeys
+            const tabMain = document.getElementById('tab-main');
+            if (tabMain && tabMain.style.display !== 'none') {
+                const k = e.key.toLowerCase();
+                if (k === '1') {
+                    e.preventDefault();
+                    startCountdown(15);
+                    showAdminToast('⏱ Đếm ngược 15 giây (Phím 1)', 'info', 1800);
+                } else if (k === '2') {
+                    e.preventDefault();
+                    startCountdown(10);
+                    showAdminToast('⏱ Đếm ngược 10 giây (Phím 2)', 'info', 1800);
+                } else if (k === 'h') {
+                    e.preventDefault();
+                    toggleHopeStar();
+                } else if (e.key === 'Escape') {
+                    if (currentState && currentState.currentQuestion && currentState.currentQuestion.active) {
+                        e.preventDefault();
+                        closeQuestion();
+                    }
+                } else if (k === 'y') {
+                    if (currentState && currentState.currentQuestion && currentState.currentQuestion.active && !currentState.currentQuestion.resolved) {
+                        e.preventDefault();
+                        if (currentState.buzzedTeam) correctBuzzedTeam();
+                        else correctMainTeam();
+                    }
+                } else if (k === 'n') {
+                    if (currentState && currentState.currentQuestion && currentState.currentQuestion.active && !currentState.currentQuestion.resolved) {
+                        e.preventDefault();
+                        if (currentState.buzzedTeam) wrongBuzzedTeam();
+                        else startBuzzer();
+                    }
+                }
             }
         });
 
@@ -3831,6 +4154,9 @@
             }
             let metaEl = document.getElementById('adminQMetaInfo');
             if (metaEl) metaEl.innerText = qMetaText;
+            let metaElInner = document.getElementById('adminQMetaInfoInner');
+            if (metaElInner) metaElInner.innerText = qMetaText;
+            updateStickyMiniScores(state);
 
             
             // Restore Video UI
@@ -4197,7 +4523,7 @@
                 : '';
 
             let teamHtml = state.teams.map(team => {
-                let avatarUrl = `/Themes/Avatars/${team.id}.png`;
+                let avatarUrl = (state.teamAvatars && state.teamAvatars[team.id]) ? state.teamAvatars[team.id] : `/Themes/Avatars/${team.id}.png`;
                 if (state.avatarTimestamps && state.avatarTimestamps[team.id]) avatarUrl += `?t=${state.avatarTimestamps[team.id]}`;
                 
                 let tSize = team.avatarSize !== undefined ? team.avatarSize : 100;

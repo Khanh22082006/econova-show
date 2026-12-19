@@ -153,32 +153,26 @@ Dịch vụ sẽ chạy tại cổng `3000` của VPS (bạn có thể trỏ Ngi
 Sau khi đã có đường link web (Ví dụ: `https://econova-show.onrender.com`):
 
 ### 1. Khu vực Quản trị (Dành cho MC / Ban Giám Khảo)
-- Mở trình duyệt (Chrome/Edge/Safari), truy cập:  
-  👉 **`https://<domain-cua-ban>/admin.html`**
-- Nhập mật khẩu quản trị (Mặc định: `econo2` hoặc mã PIN ngẫu nhiên).
-- Tại đây, MC có thể:
-  - Mở/Đóng phòng thi, hiển thị mã PIN phòng.
-  - Chọn gói điểm (10, 20, 40 điểm), mở câu hỏi, bấm giờ, chấm điểm Đúng/Sai.
-  - Kích hoạt hiệu ứng đồ họa, chuông báo, ngôi sao hy vọng.
+- Mở trình duyệt (Chrome/Edge/Safari), truy cập trang chủ `https://<domain-cua-ban>/` để **Tạo Phòng Mới** (tự đặt Mật khẩu Admin & Mật khẩu MC) hoặc vào thẳng:  
+  👉 **`https://<domain-cua-ban>/admin.html?pin=<6-so-PIN>`**
+- Tại đây, Kỹ thuật viên có thể:
+  - Bật chế độ **⚡ LIVE OPS (2 CỘT)** trên thanh trạng thái cố định để gọn gàng tối đa khi thi trực tiếp.
+  - Dùng phím tắt nhanh Vòng 2 (`1` = 15s, `2` = 10s, `Y` = Đúng, `N` = Sai/Mở chuông, `H` = Ngôi sao Hy vọng, `Esc` = Đóng câu hỏi, `?` = Xem bảng phím tắt).
+  - Bấm **🔗 COPY LINKS** để sao chép ngay đầy đủ link cho Thí sinh, MC, Màn hình LED và OBS Overlay (kèm mã xác thực Display Key).
 
 ### 2. Màn hình Máy chiếu Sân khấu (Stage Screen)
-- Trên máy tính nối với máy chiếu hoặc màn hình LED lớn:
-  👉 **`https://<domain-cua-ban>/screen.html?pass=obs_screen`**
+- Trên máy tính nối với máy chiếu hoặc màn hình LED lớn, mở đường dẫn lấy từ nút **🔗 COPY LINKS** trong Admin:  
+  👉 **`https://<domain-cua-ban>/screen.html?pin=<6-so-PIN>&key=<displayKey>`**
 - Nhấn phím **`F11`** để mở chế độ Toàn màn hình (Fullscreen).
-- Màn hình sẽ tự động hiển thị:
-  - Mã QR để thí sinh quét tham gia ngay đầu giờ.
-  - Đồ họa câu hỏi, thời gian đếm ngược, điểm số các đội thi.
-  - Video minh họa và hiệu ứng chúc mừng sinh động.
 
 ### 3. Đồ họa Livestream (Dành cho phần mềm OBS Studio / vMix)
 - Trong OBS Studio, bấm vào dấu **`+`** ở bảng Sources ➔ Chọn **`Browser`**.
 - Cấu hình:
-  - **URL:** `https://<domain-cua-ban>/overlay.html?pass=obs_overlay`
+  - **URL:** `https://<domain-cua-ban>/overlay.html?pin=<6-so-PIN>&key=<displayKey>`
   - **Width:** `1920`
   - **Height:** `1080`
   - **FPS:** `60`
   - Tích chọn: *Shutdown source when not visible* và *Refresh browser when scene becomes active*.
-- Bạn sẽ có đồ họa Overlay trong suốt tuyệt đẹp đè lên luồng quay camera trực tiếp!
 
 ### 4. Giao diện Thí sinh (Điện thoại / Tablet / Laptop)
 - Thí sinh dùng camera điện thoại quét mã QR trên màn hình sân khấu hoặc truy cập:  
@@ -198,9 +192,13 @@ Các trình duyệt di động hiện đại (iOS Safari, Android Chrome) cấm 
 - **Hệ thống đã có sẵn:** Khi thí sinh vừa vào phòng, màn hình sẽ hiển thị nút chạm để kích hoạt âm thanh. MC hãy nhắc thí sinh chạm 1 lần vào màn hình để nghe rõ tiếng chuông, tiếng đếm ngược và âm báo kết quả.
 
 ### 🛡️ 2. Bảo mật Tuyệt đối Đề thi & Chống Gian lận (Anti-cheat)
-Hệ thống Econova Show đã được trang bị bộ lọc bảo mật ở tầng Server (`server.js`):
-- **Phân quyền dữ liệu thông minh:** Dữ liệu gửi đến thí sinh (`contestant.html`) được lọc bỏ 100% đáp án (`answer = ""`). Thí sinh dù có mở F12 hoặc soi gói tin mạng cũng không thể thấy trước đáp án.
-- **Bảo vệ OBS & Màn hình:** Các đường dẫn overlay và screen có cơ chế xác thực query param (`?pass=...`) để tránh người ngoài can thiệp.
+Hệ thống Econova Show đã được tăng cường bảo mật nghiêm ngặt ở tầng Server (`src/server.js`):
+- **Phân quyền dữ liệu theo vai trò đã xác thực:** Chỉ Admin đã đăng nhập mới nhận được `questionBank`; MC chỉ nhận đáp án của **duy nhất câu đang active**; Thí sinh, Màn hình LED và OBS Overlay **không bao giờ nhận được đáp án hay ngân hàng đề** (ngăn chặn 100% gian lận qua F12/Referer).
+- **Bảo vệ API Upload & Media:** Toàn bộ endpoint tải đề, tải video, tải font đều yêu cầu xác thực Admin + kiểm tra đuôi file hợp lệ; `/api/video` chặn hoàn toàn Path Traversal; thư mục `/questions` không bị mở công khai tĩnh.
+- **Biến môi trường khuyến nghị trên Render / Railway / Docker:**
+  - `MASTER_ADMIN_PASSWORD`: Mật khẩu quản trị cấp cao (nếu cần).
+  - `UPSTASH_REDIS_URL` & `UPSTASH_REDIS_TOKEN`: Lưu bền vững trạng thái đa phòng khi server khởi động lại trên PaaS miễn phí.
+  - *(Lưu ý: Không dùng Vercel Serverless cho backend này vì Socket.IO cần kết nối WebSocket liên tục).*
 
 ### 💾 3. Sao lưu Trạng thái Trận đấu Tức thì (State Persistence)
 - Server tự động lưu lại toàn bộ trạng thái phòng thi (Điểm số, câu hỏi đã thi, gói điểm đã chọn, lịch sử bấm chuông) vào `gameState.json` mỗi 2 giây.

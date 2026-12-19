@@ -5,6 +5,9 @@
 
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
+
+const MAX_ACTIVE_ROOMS = parseInt(process.env.MAX_ACTIVE_ROOMS, 10) || 500;
 
 class RoomManager {
     constructor() {
@@ -65,7 +68,10 @@ class RoomManager {
         return pin;
     }
 
-    createRoom({ pin, name, password, mcPassword, theme, questions, teamCount, teams, idleTimeoutMinutes, questionSelectionMode, questionsPerTeam, turnOrderRule, buzzerDelayMs, antiCheat, language }) {
+    createRoom({ pin, name, password, mcPassword, theme, questions, teamCount, teams, idleTimeoutMinutes, questionSelectionMode, questionsPerTeam, turnOrderRule, buzzerDelayMs, antiCheat, language, displayKey, ownerId, ownerUsername }) {
+        if (this.rooms.size >= MAX_ACTIVE_ROOMS) {
+            return { error: true, message: `Hệ thống đã đạt giới hạn tối đa ${MAX_ACTIVE_ROOMS} phòng hoạt động cùng lúc. Vui lòng thử lại sau!` };
+        }
         let cleanPin = (pin || "").toString().trim().replace(/\D/g, '');
         if (cleanPin.length > 0 && cleanPin.length <= 6) {
             cleanPin = cleanPin.padStart(6, '0');
@@ -131,6 +137,9 @@ class RoomManager {
             name: name || `Phòng Thi ${cleanPin}`,
             password: password || "123456",
             mcPassword: mcPassword || "mc123",
+            displayKey: displayKey || crypto.randomBytes(8).toString('hex'),
+            ownerId: ownerId || null,
+            ownerUsername: ownerUsername || null,
             theme: theme || "v3",
             idleTimeoutMs: (parseInt(idleTimeoutMinutes, 10) || 180) * 60 * 1000,
             createdAt: Date.now(),
@@ -179,7 +188,11 @@ class RoomManager {
             this.deleteRoom(pin);
             return { success: false, message: "❌ Phòng này bị lỗi dữ liệu và đã được tự động gỡ bỏ!" };
         }
-        if (room.password === password || password === process.env.MASTER_ADMIN_PASSWORD || password === "superadmin") {
+        if (!password || typeof password !== 'string') {
+            return { success: false, message: "Vui lòng nhập mật khẩu Quản Trị Viên!" };
+        }
+        const masterPass = process.env.MASTER_ADMIN_PASSWORD;
+        if (room.password === password || (masterPass && masterPass.length > 0 && password === masterPass)) {
             return { success: true, room };
         }
         return { success: false, message: "Mật khẩu Quản Trị Viên không chính xác!" };
@@ -188,10 +201,46 @@ class RoomManager {
     verifyMC(pin, password) {
         const room = this.getRoom(pin);
         if (!room) return { success: false, message: "❌ Mã PIN phòng này không tồn tại hoặc phòng đã đóng!" };
+        if (!password || typeof password !== 'string') {
+            return { success: false, message: "Vui lòng nhập mật khẩu MC!" };
+        }
         if (room.mcPassword === password || room.password === password) {
             return { success: true, room };
         }
         return { success: false, message: "Mật khẩu MC không chính xác!" };
+    }
+
+    canUserManageRoom(room, user) {
+        if (!room || !user) return false;
+        if (user.role === 'superadmin') return true;
+        return Boolean(room.ownerId && room.ownerId === user.id);
+    }
+
+    listRoomsForUser(user) {
+        if (!user) return [];
+        const list = [];
+        this.rooms.forEach((r) => {
+            if (user.role === 'superadmin' || (r.ownerId && r.ownerId === user.id)) {
+                list.push({
+                    pin: r.pin,
+                    name: r.name,
+                    theme: r.theme,
+                    displayKey: r.displayKey,
+                    ownerUsername: r.ownerUsername || null,
+                    createdAt: r.createdAt,
+                    lastActive: r.lastActive || r.createdAt,
+                    clientCount: r.connectedClients ? r.connectedClients.size : 0
+                });
+            }
+        });
+        return list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    }
+
+    verifyDisplayKey(pin, key) {
+        const room = this.getRoom(pin);
+        if (!room) return false;
+        if (!room.displayKey) return true;
+        return Boolean(key && key === room.displayKey);
     }
 
     verifyContestant(pin) {

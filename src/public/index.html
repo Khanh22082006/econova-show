@@ -414,9 +414,108 @@
         }
         .error-toast { color: #ff4757; font-size: 13px; font-weight: 700; margin-top: 8px; display: none; }
 
+        /* === MULTI-LAYER ACCOUNT BAR & MODALS === */
+        .account-topbar {
+            width: 100%;
+            max-width: 1120px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+        }
+        .acc-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 14px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid rgba(255, 215, 0, 0.3);
+            color: #f8fafc;
+            font-size: 13px;
+            font-weight: 600;
+            backdrop-filter: blur(8px);
+        }
+        .acc-badge-role {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            padding: 2px 7px;
+            border-radius: 999px;
+            background: linear-gradient(135deg, #ffd700, #f39c12);
+            color: #05020c;
+            font-weight: 800;
+        }
+        .acc-btn {
+            padding: 7px 14px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(30, 41, 59, 0.85);
+            color: #fff;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .acc-btn:hover { border-color: #ffd700; transform: translateY(-1px); }
+        .acc-btn.primary { background: linear-gradient(135deg, #ffd700, #f39c12); color: #05020c; border: none; }
+        .acc-input {
+            width: 100%;
+            padding: 11px 14px;
+            border-radius: 10px;
+            border: 1px solid rgba(255,255,255,0.18);
+            background: rgba(15, 23, 42, 0.9);
+            color: #fff;
+            font-size: 14px;
+            margin-bottom: 10px;
+            outline: none;
+            box-sizing: border-box;
+        }
+        .acc-input:focus { border-color: #ffd700; }
+        .acc-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+        .acc-tab-btn {
+            flex: 1;
+            padding: 9px;
+            border-radius: 10px;
+            border: 1px solid rgba(255,255,255,0.15);
+            background: rgba(255,255,255,0.05);
+            color: #cbd5e1;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .acc-tab-btn.active {
+            background: linear-gradient(135deg, #ffd700, #f39c12);
+            color: #05020c;
+            border-color: transparent;
+        }
+        .my-room-item {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.12);
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 10px;
+            text-align: left;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
     </style>
 </head>
 <body>
+
+    <div class="account-topbar" id="accountTopbar">
+        <span class="acc-pill" id="accGuestHint">🛡️ Bảo mật đa lớp: Tài khoản Host + PIN &amp; Mật khẩu phòng</span>
+        <button type="button" class="acc-btn primary" id="btnOpenAuthModal" onclick="openAccountModal('login')">👤 Đăng nhập / Lập tài khoản</button>
+    </div>
 
     <div class="portal-header">
         <h1 class="portal-title">✨ ECONOVA 2026: ASCEND</h1>
@@ -1045,15 +1144,21 @@
 
             const endpoint = currentTargetRole === 'admin' ? '/api/room/verify_admin' : '/api/room/verify_mc';
             try {
+                const headers = { 'Content-Type': 'application/json' };
+                const tok = localStorage.getItem('econovaAuthToken');
+                if (tok) headers['Authorization'] = 'Bearer ' + tok;
                 const res = await fetch(endpoint, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers,
                     body: JSON.stringify({ pin, password: pass })
                 });
                 const data = await res.json();
                 if (data.success) {
                     sessionStorage.setItem(currentTargetRole + 'Auth', pass);
                     sessionStorage.setItem('currentRoomPin', pin);
+                    if (data.room && data.room.displayKey) {
+                        try { sessionStorage.setItem('displayKey_' + pin, data.room.displayKey); } catch(e) {}
+                    }
                     window.location.href = `./${currentTargetRole}.html?pin=${encodeURIComponent(pin)}`;
                 } else {
                     errEl.innerText = data.message || 'Mật khẩu không chính xác!';
@@ -1105,9 +1210,12 @@
             const language = document.getElementById('createLangInput')?.value || 'vi';
 
             try {
+                const createHeaders = { 'Content-Type': 'application/json' };
+                const tok = localStorage.getItem('econovaAuthToken');
+                if (tok) createHeaders['Authorization'] = 'Bearer ' + tok;
                 const res = await fetch('/api/room/create', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: createHeaders,
                     body: JSON.stringify({ 
                         name, 
                         pin: finalPin, 
@@ -1131,9 +1239,13 @@
                     lastCreatedRoom = {
                         name: data.room.name,
                         pin: data.room.pin,
+                        displayKey: data.room.displayKey || '',
                         password: password,
                         mcPassword: mcPassword
                     };
+                    if (lastCreatedRoom.displayKey) {
+                        try { sessionStorage.setItem('displayKey_' + lastCreatedRoom.pin, lastCreatedRoom.displayKey); } catch(e) {}
+                    }
 
                     document.getElementById('succRoomName').innerText = lastCreatedRoom.name;
                     document.getElementById('succRoomPin').innerText = lastCreatedRoom.pin;
@@ -1154,7 +1266,9 @@
 
         function copyRoomDetails() {
             if (!lastCreatedRoom) return;
-            const text = `🏆 ECONOVA 2026: ASCEND - THÔNG TIN PHÒNG THI\n\n🏷️ Tên phòng: ${lastCreatedRoom.name}\n🔑 Mã PIN 6 số: ${lastCreatedRoom.pin}\n⚙️ Mật khẩu Admin: ${lastCreatedRoom.password}\n🎙️ Mật khẩu MC: ${lastCreatedRoom.mcPassword}\n\n👉 Link tham gia: ${window.location.origin}`;
+            const origin = window.location.origin;
+            const keySuffix = lastCreatedRoom.displayKey ? `&key=${encodeURIComponent(lastCreatedRoom.displayKey)}` : '';
+            const text = `🏆 ECONOVA 2026: ASCEND - THÔNG TIN PHÒNG THI\n\n🏷️ Tên phòng: ${lastCreatedRoom.name}\n🔑 Mã PIN 6 số: ${lastCreatedRoom.pin}\n⚙️ Mật khẩu Admin: ${lastCreatedRoom.password}\n🎙️ Mật khẩu MC: ${lastCreatedRoom.mcPassword}\n\n📱 Thí sinh: ${origin}/?pin=${lastCreatedRoom.pin}\n🎙️ MC: ${origin}/mc.html?pin=${lastCreatedRoom.pin}\n📺 Màn hình LED: ${origin}/screen.html?pin=${lastCreatedRoom.pin}${keySuffix}\n🎬 OBS Overlay: ${origin}/overlay.html?pin=${lastCreatedRoom.pin}${keySuffix}`;
             navigator.clipboard.writeText(text).then(() => {
                 alert('📋 Đã sao chép toàn bộ thông tin phòng vào bộ nhớ tạm!');
             }).catch(() => {
@@ -1168,7 +1282,246 @@
             sessionStorage.setItem('currentRoomPin', lastCreatedRoom.pin);
             window.location.href = `./admin.html?pin=${encodeURIComponent(lastCreatedRoom.pin)}`;
         }
+
+        // ============================================================
+        // MULTI-LAYER USER ACCOUNT SYSTEM (REGISTER / LOGIN / MY ROOMS)
+        // ============================================================
+        let currentAccountUser = null;
+        let currentAccountMode = 'login';
+
+        function getAuthToken() {
+            try { return localStorage.getItem('econovaAuthToken') || ''; } catch(e) { return ''; }
+        }
+        function setAuthToken(tok) {
+            try {
+                if (tok) localStorage.setItem('econovaAuthToken', tok);
+                else localStorage.removeItem('econovaAuthToken');
+            } catch(e) {}
+        }
+
+        function renderAccountTopbar() {
+            const bar = document.getElementById('accountTopbar');
+            if (!bar) return;
+            if (currentAccountUser) {
+                const roleLabel = currentAccountUser.role === 'superadmin' ? 'SUPERADMIN' : 'HOST';
+                bar.innerHTML = `
+                    <span class="acc-pill">👤 <b>${currentAccountUser.displayName}</b> (@${currentAccountUser.username}) <span class="acc-badge-role">${roleLabel}</span></span>
+                    <button type="button" class="acc-btn primary" onclick="openMyRoomsModal()">📂 Phòng của tôi</button>
+                    <button type="button" class="acc-btn" onclick="openAccountModal('password')">🔐 Đổi MK</button>
+                    <button type="button" class="acc-btn" onclick="handleAccountLogout()">🚪 Đăng xuất</button>
+                `;
+            } else {
+                bar.innerHTML = `
+                    <span class="acc-pill">🛡️ Bảo mật đa lớp: Tài khoản Host + PIN &amp; Mật khẩu phòng</span>
+                    <button type="button" class="acc-btn primary" onclick="openAccountModal('login')">👤 Đăng nhập / Lập tài khoản</button>
+                `;
+            }
+        }
+
+        async function refreshAccountSession() {
+            const tok = getAuthToken();
+            if (!tok) {
+                currentAccountUser = null;
+                renderAccountTopbar();
+                return;
+            }
+            try {
+                const res = await fetch('/api/auth/me', { headers: { 'Authorization': 'Bearer ' + tok } });
+                const data = await res.json();
+                if (res.ok && data.success && data.user) {
+                    currentAccountUser = data.user;
+                } else {
+                    setAuthToken('');
+                    currentAccountUser = null;
+                }
+            } catch (e) {
+                currentAccountUser = null;
+            }
+            renderAccountTopbar();
+        }
+
+        function openAccountModal(mode = 'login') {
+            currentAccountMode = mode;
+            const modal = document.getElementById('accountAuthModal');
+            const err = document.getElementById('accModalError');
+            const ok = document.getElementById('accModalSuccess');
+            if (err) { err.style.display = 'none'; err.innerText = ''; }
+            if (ok) { ok.style.display = 'none'; ok.innerText = ''; }
+            const tabs = document.getElementById('accAuthTabs');
+            const fieldsAuth = document.getElementById('accFieldsAuth');
+            const fieldsPass = document.getElementById('accFieldsChangePass');
+            const dispWrap = document.getElementById('accDisplayNameWrap');
+            const submitBtn = document.getElementById('accSubmitBtn');
+
+            if (mode === 'password') {
+                if (tabs) tabs.style.display = 'none';
+                if (fieldsAuth) fieldsAuth.style.display = 'none';
+                if (fieldsPass) fieldsPass.style.display = 'block';
+                if (submitBtn) submitBtn.innerText = '🔐 CẬP NHẬT MẬT KHẨU';
+            } else {
+                if (tabs) tabs.style.display = 'flex';
+                if (fieldsAuth) fieldsAuth.style.display = 'block';
+                if (fieldsPass) fieldsPass.style.display = 'none';
+                document.getElementById('accTabLogin').classList.toggle('active', mode === 'login');
+                document.getElementById('accTabRegister').classList.toggle('active', mode === 'register');
+                if (dispWrap) dispWrap.style.display = mode === 'register' ? 'block' : 'none';
+                if (submitBtn) submitBtn.innerText = mode === 'register' ? '✨ TẠO TÀI KHOẢN MỚI' : '🔑 ĐĂNG NHẬP';
+            }
+            if (modal) modal.classList.add('active');
+        }
+
+        function closeAccountModal() {
+            const modal = document.getElementById('accountAuthModal');
+            if (modal) modal.classList.remove('active');
+        }
+
+        async function submitAccountModal() {
+            const err = document.getElementById('accModalError');
+            const ok = document.getElementById('accModalSuccess');
+            err.style.display = 'none';
+            ok.style.display = 'none';
+
+            try {
+                if (currentAccountMode === 'password') {
+                    const currentPassword = document.getElementById('accCurPass').value;
+                    const newPassword = document.getElementById('accNewPass').value;
+                    const res = await fetch('/api/auth/change-password', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getAuthToken() },
+                        body: JSON.stringify({ currentPassword, newPassword })
+                    });
+                    const data = await res.json();
+                    if (!res.ok || !data.success) {
+                        err.innerText = data.message || 'Không thể đổi mật khẩu!';
+                        err.style.display = 'block';
+                        return;
+                    }
+                    if (data.token) setAuthToken(data.token);
+                    ok.innerText = data.message || 'Đổi mật khẩu thành công!';
+                    ok.style.display = 'block';
+                    document.getElementById('accCurPass').value = '';
+                    document.getElementById('accNewPass').value = '';
+                    return;
+                }
+
+                const username = document.getElementById('accUsername').value.trim();
+                const password = document.getElementById('accPassword').value;
+                const displayName = document.getElementById('accDisplayName').value.trim();
+                const endpoint = currentAccountMode === 'register' ? '/api/auth/register' : '/api/auth/login';
+                const payload = currentAccountMode === 'register' ? { username, password, displayName } : { username, password };
+
+                const res = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) {
+                    err.innerText = data.message || 'Thao tác thất bại!';
+                    err.style.display = 'block';
+                    return;
+                }
+                setAuthToken(data.token);
+                currentAccountUser = data.user;
+                renderAccountTopbar();
+                closeAccountModal();
+            } catch (e) {
+                err.innerText = 'Lỗi kết nối máy chủ!';
+                err.style.display = 'block';
+            }
+        }
+
+        async function handleAccountLogout() {
+            const tok = getAuthToken();
+            if (tok) {
+                await fetch('/api/auth/logout', { method: 'POST', headers: { 'Authorization': 'Bearer ' + tok } }).catch(() => {});
+            }
+            setAuthToken('');
+            currentAccountUser = null;
+            renderAccountTopbar();
+        }
+
+        async function openMyRoomsModal() {
+            const modal = document.getElementById('myRoomsModal');
+            const listEl = document.getElementById('myRoomsList');
+            if (modal) modal.classList.add('active');
+            listEl.innerHTML = '<div style="color:#a4b0be;">⏳ Đang tải danh sách phòng của bạn...</div>';
+            try {
+                const res = await fetch('/api/auth/my-rooms', { headers: { 'Authorization': 'Bearer ' + getAuthToken() } });
+                const data = await res.json();
+                if (!res.ok || !data.success) {
+                    listEl.innerHTML = `<div style="color:#ff4757;">${data.message || 'Phiên đăng nhập đã hết hạn.'}</div>`;
+                    return;
+                }
+                if (!data.rooms || data.rooms.length === 0) {
+                    listEl.innerHTML = '<div style="color:#a4b0be; padding:12px;">Bạn chưa có phòng thi nào đang hoạt động. Hãy bấm <b>Tạo Phòng Thi Mới</b>!</div>';
+                    return;
+                }
+                listEl.innerHTML = data.rooms.map(r => `
+                    <div class="my-room-item">
+                        <div>
+                            <div style="font-weight:800; color:#fff;">${r.name}</div>
+                            <div style="font-size:12px; color:#ffd700; font-family:monospace;">PIN: ${r.pin} · Online: ${r.clientCount || 0}</div>
+                        </div>
+                        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                            <button type="button" class="acc-btn primary" onclick="enterOwnedRoom('${r.pin}','admin','${r.displayKey || ''}')">⚙️ Admin</button>
+                            <button type="button" class="acc-btn" onclick="enterOwnedRoom('${r.pin}','mc','${r.displayKey || ''}')">🎙️ MC</button>
+                            <button type="button" class="acc-btn" onclick="window.open('./screen.html?pin=${r.pin}&key=${encodeURIComponent(r.displayKey || '')}','_blank')">📺 LED</button>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (e) {
+                listEl.innerHTML = '<div style="color:#ff4757;">Lỗi kết nối máy chủ!</div>';
+            }
+        }
+
+        function enterOwnedRoom(pin, role, displayKey) {
+            sessionStorage.setItem('currentRoomPin', pin);
+            if (displayKey) {
+                try { sessionStorage.setItem('displayKey_' + pin, displayKey); } catch(e) {}
+            }
+            window.location.href = `./${role}.html?pin=${encodeURIComponent(pin)}`;
+        }
+
+        document.addEventListener('DOMContentLoaded', refreshAccountSession);
     </script>
+
+    <!-- MODAL TÀI KHOẢN (ĐĂNG NHẬP / ĐĂNG KÝ / ĐỔI MẬT KHẨU) -->
+    <div class="modal-overlay" id="accountAuthModal" onclick="if(event.target===this) closeAccountModal()">
+        <div class="modal-box">
+            <div class="modal-title">🛡️ Tài Khoản Quản Trị Đa Lớp</div>
+            <div class="modal-desc">Tài khoản đầu tiên tự động là <b>SuperAdmin</b>. Đăng nhập để quản lý phòng thi riêng và vào thẳng Admin/MC an toàn.</div>
+            <div class="acc-tabs" id="accAuthTabs">
+                <button type="button" class="acc-tab-btn active" id="accTabLogin" onclick="openAccountModal('login')">Đăng Nhập</button>
+                <button type="button" class="acc-tab-btn" id="accTabRegister" onclick="openAccountModal('register')">Lập Tài Khoản</button>
+            </div>
+            <div id="accFieldsAuth">
+                <input type="text" id="accUsername" class="acc-input" placeholder="Tên đăng nhập (vd: khanh_admin)" autocomplete="username">
+                <div id="accDisplayNameWrap" style="display:none;">
+                    <input type="text" id="accDisplayName" class="acc-input" placeholder="Tên hiển thị (vd: Ban Tổ Chức Econova)">
+                </div>
+                <input type="password" id="accPassword" class="acc-input" placeholder="Mật khẩu (tối thiểu 8 ký tự)" autocomplete="current-password" onkeydown="if(event.key==='Enter') submitAccountModal()">
+            </div>
+            <div id="accFieldsChangePass" style="display:none;">
+                <input type="password" id="accCurPass" class="acc-input" placeholder="Mật khẩu hiện tại">
+                <input type="password" id="accNewPass" class="acc-input" placeholder="Mật khẩu mới (tối thiểu 8 ký tự)" onkeydown="if(event.key==='Enter') submitAccountModal()">
+            </div>
+            <div id="accModalError" class="error-toast"></div>
+            <div id="accModalSuccess" style="color:#2ecc71; font-size:13px; font-weight:700; margin-top:8px; display:none;"></div>
+            <button type="button" id="accSubmitBtn" class="btn-modal" style="background: var(--gold-gradient); color: #05020c;" onclick="submitAccountModal()">🔑 ĐĂNG NHẬP</button>
+            <button type="button" class="btn-modal" style="background: rgba(255,255,255,0.08); color: #fff;" onclick="closeAccountModal()">Đóng</button>
+        </div>
+    </div>
+
+    <!-- MODAL DANH SÁCH PHÒNG CỦA TÔI -->
+    <div class="modal-overlay" id="myRoomsModal" onclick="if(event.target===this) this.classList.remove('active')">
+        <div class="modal-box" style="max-width: 560px;">
+            <div class="modal-title">📂 Phòng Thi Của Tôi</div>
+            <div class="modal-desc">Các phòng bạn đã tạo (hoặc toàn bộ phòng nếu là SuperAdmin)</div>
+            <div id="myRoomsList" style="max-height: 360px; overflow-y: auto; margin-bottom: 12px;"></div>
+            <button type="button" class="btn-modal" style="background: rgba(255,255,255,0.08); color: #fff;" onclick="document.getElementById('myRoomsModal').classList.remove('active')">Đóng</button>
+        </div>
+    </div>
 
     <script>
         // Ping server every 30 seconds to prevent Render cold start
