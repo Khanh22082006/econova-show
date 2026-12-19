@@ -1283,8 +1283,8 @@ html.o3d-hud-on .ov-shutter-door {
             const p = Math.max(0, Math.min(1, progress));
             const isCrimson = this.theme === 'crimson3d';
             const segCount = Math.max(1, Math.min(36, Math.round(timerSegments || 10)));
-            const showBeam = p > 0.002;
-            const showFlare = Boolean(timerActive && p > 0.002 && p < 0.996);
+            const showBeam = p > 0.001;
+            const showFlare = Boolean(timerActive && p > 0.001);
 
             // Detect tick crossing on Crimson3D -> trigger crisp 260ms starburst flash ONCE per tick (immune to 50ms broadcast jitter!)
             if (isCrimson) {

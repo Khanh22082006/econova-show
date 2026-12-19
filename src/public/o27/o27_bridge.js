@@ -80,6 +80,7 @@
     let timerIsBuzzer = false;
     let timerRunning = false;
     let timerProgress = 0;
+    let timerRunId = 0;
     let lastQuestionSig = '';
 
     // Rolling score memory { [teamId]: displayedValue }
@@ -325,7 +326,7 @@
 
     function buildPackageStageHtml(state) {
         const mode = parseInt(state.settings?.questionSelectionMode, 10) || 1;
-        const qPerTeam = Math.max(1, Math.min(9, parseInt(state.settings?.questionsPerTeam, 10) || 3));
+        const qPerTeam = Math.max(1, Math.min(12, parseInt(state.settings?.questionsPerTeam, 10) || 3));
         const pkgSource = state.lockedPackage || state.pendingPackage;
         const levels = [10, 20, 40];
 
@@ -370,12 +371,13 @@
                 }
                 return `<div class="vd-pkg-dot${filled ? ' filled' : ''}" data-dot-idx="${i}">${label}</div>`;
             }).join('');
+            const dotDensity = qPerTeam >= 7 ? ' pkg-wrap-2' : (qPerTeam >= 5 ? ' pkg-dense-1' : '');
             return `<div class="vd-pkg-col${hasAnyAtPt ? ' selected' : ''}" data-pkg-pt="${pt}">
                 <div class="vd-pkg-card${hasAnyAtPt ? ' active' : ''}">
                     <div class="vd-pkg-num">${pt}</div>
                     <div class="vd-pkg-unit">ĐIỂM</div>
                 </div>
-                <div class="vd-pkg-dots">${dots}</div>
+                <div class="vd-pkg-dots${dotDensity}">${dots}</div>
             </div>`;
         }).join('');
         return `<div class="vd-pkg-row" data-pkg-mode="dots">${colsHtml}</div>`;
@@ -548,11 +550,30 @@
             }
         }
 
+        function applyCapDensity(el, count) {
+            if (!el) return;
+            el.classList.remove('pkg-dense-1', 'pkg-dense-2', 'pkg-wrap-2');
+            if (count >= 8) {
+                el.classList.add('pkg-wrap-2');
+                el.style.setProperty('--pkg-cols', String(Math.ceil(count / 2)));
+            } else if (count >= 6) {
+                el.classList.add('pkg-dense-2');
+            } else if (count >= 4) {
+                el.classList.add('pkg-dense-1');
+            }
+        }
+
         const capPillsHtml = pkgs.map((p, i) => `<span class="o3d-cap-pkg${pkgClassSuffix(pkg, p, i, isRevealed)}">${p.points}</span>`).join('');
         const lfCenterCap = document.getElementById('lfCenterCap');
-        if (lfCenterCap) lfCenterCap.innerHTML = capPillsHtml;
+        if (lfCenterCap) {
+            lfCenterCap.innerHTML = capPillsHtml;
+            applyCapDensity(lfCenterCap, pkgs.length);
+        }
         const lfScoreCap = document.getElementById('lfScoreCap');
-        if (lfScoreCap) lfScoreCap.innerHTML = capPillsHtml;
+        if (lfScoreCap) {
+            lfScoreCap.innerHTML = capPillsHtml;
+            applyCapDensity(lfScoreCap, pkgs.length);
+        }
 
         const lfBottomBar = document.getElementById('lfBottomBar');
         const lfTopbar = document.getElementById('lfTopbar');
@@ -690,20 +711,31 @@
             });
         }
 
-        for (let i = 0; i < 5; i++) {
-            const p = pkgs[i];
-            const el = document.getElementById('ovVdPkg' + i);
-            if (el) {
-                el.style.display = p ? '' : 'none';
-                if (p) {
-                    el.textContent = p.points;
-                    el.className = 'ov-vd-pkg' + pkgClassSuffix(pkg, p, i, isRevealed);
-                }
+        const ovPkgRow = document.getElementById('ovVdPkgRow') || document.querySelector('#ovVD .ov-vd-pkg-row');
+        if (ovPkgRow) {
+            ovPkgRow.innerHTML = pkgs.map((p, i) => `<div class="ov-vd-pkg${pkgClassSuffix(pkg, p, i, isRevealed)}">${p.points}</div>`).join('');
+            ovPkgRow.classList.remove('pkg-dense-1', 'pkg-dense-2', 'pkg-wrap-2');
+            if (pkgs.length >= 8) {
+                ovPkgRow.classList.add('pkg-wrap-2');
+                ovPkgRow.style.setProperty('--pkg-cols', String(Math.ceil(pkgs.length / 2)));
+            } else if (pkgs.length >= 6) {
+                ovPkgRow.classList.add('pkg-dense-2');
+            } else if (pkgs.length >= 4) {
+                ovPkgRow.classList.add('pkg-dense-1');
             }
         }
         const ovVdCap = document.getElementById('ovVdScoreCap');
         if (ovVdCap) {
             ovVdCap.innerHTML = pkgs.map((p, i) => `<span class="o3d-cap-pkg${pkgClassSuffix(pkg, p, i, isRevealed)}">${p.points}</span>`).join('');
+            ovVdCap.classList.remove('pkg-dense-1', 'pkg-dense-2', 'pkg-wrap-2');
+            if (pkgs.length >= 8) {
+                ovVdCap.classList.add('pkg-wrap-2');
+                ovVdCap.style.setProperty('--pkg-cols', String(Math.ceil(pkgs.length / 2)));
+            } else if (pkgs.length >= 6) {
+                ovVdCap.classList.add('pkg-dense-2');
+            } else if (pkgs.length >= 4) {
+                ovVdCap.classList.add('pkg-dense-1');
+            }
         }
 
         const ovVal = document.getElementById('ovVdMainScoreVal');
@@ -897,7 +929,7 @@
                 const pct = (clamped * 100).toFixed(3) + '%';
                 timerBeamFill.style.width = pct;
                 timerBeamFlare.style.left = pct;
-                timerBeamFlare.style.opacity = (running && clamped > 0.004 && clamped < 0.996) ? '1' : '0';
+                timerBeamFlare.style.opacity = (running && clamped > 0.001) ? '1' : '0';
             } else {
                 timerBeamWrap.style.display = 'none';
                 timerBeamWrap.classList.remove('buzzer-mode');
@@ -917,24 +949,31 @@
         timerIsBuzzer = Boolean(isBuzzer);
         timerRunning = true;
         timerProgress = 0;
+        const myRunId = ++timerRunId;
         if (timerRaf) cancelAnimationFrame(timerRaf);
 
         const tick = (now) => {
-            if (!timerRunning) return;
+            if (!timerRunning || myRunId !== timerRunId) return;
             const elapsed = Math.max(0, now - timerStartMs);
             const p = Math.min(1, elapsed / timerDurationMs);
             if (p < 1) {
                 renderTimerProgress(p, true);
                 timerRaf = requestAnimationFrame(tick);
             } else {
-                // Hold FULL at 100% (standing still, flare off) until 5s buzzer restarts it or next question clears it!
-                pauseCountdown(1);
+                // Keep flare lit right up to the exact 100% end wall, then settle cleanly at 100%!
+                renderTimerProgress(1, true);
+                setTimeout(() => {
+                    if (timerRunning && myRunId === timerRunId) {
+                        pauseCountdown(1);
+                    }
+                }, 90);
             }
         };
         timerRaf = requestAnimationFrame(tick);
     }
 
     function pauseCountdown(overrideProgress) {
+        timerRunId++;
         if (timerRunning && overrideProgress === undefined && timerDurationMs > 0) {
             const elapsed = Math.max(0, performance.now() - timerStartMs);
             timerProgress = Math.min(1, elapsed / timerDurationMs);
@@ -950,6 +989,7 @@
     }
 
     function stopCountdown() {
+        timerRunId++;
         timerRunning = false;
         timerIsBuzzer = false;
         timerProgress = 0;

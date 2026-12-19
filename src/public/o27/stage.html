@@ -230,6 +230,103 @@
             opacity: 0.92 !important;
             text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7) !important;
         }
+        /* Width-first responsive package pills: shrink width & gap while keeping full height, wrap to 2 rows only when 8+ */
+        [data-theme="sapphire3d"] body.mode-display .o3d-center-cap {
+            width: 248px !important;
+            max-width: 248px !important;
+            min-width: 240px !important;
+            box-sizing: border-box !important;
+            overflow: hidden !important;
+        }
+        [data-theme="crimson3d"] body.mode-display .o3d-score-cap,
+        [data-theme="crimson3d"] body.mode-overlay .o3d-score-cap {
+            box-sizing: border-box !important;
+            overflow: hidden !important;
+        }
+        .o3d-center-cap.pkg-dense-1,
+        .o3d-score-cap.pkg-dense-1,
+        .ov-vd-pkg-row.pkg-dense-1 {
+            gap: 5px !important;
+            padding-left: 10px !important;
+            padding-right: 10px !important;
+        }
+        .o3d-center-cap.pkg-dense-1 .o3d-cap-pkg,
+        .o3d-score-cap.pkg-dense-1 .o3d-cap-pkg,
+        .ov-vd-pkg-row.pkg-dense-1 .ov-vd-pkg {
+            flex: 1 1 0 !important;
+            min-width: 0 !important;
+            max-width: 44px !important;
+            padding: 0 3px !important;
+            font-size: 16.5px !important;
+        }
+        .o3d-center-cap.pkg-dense-2,
+        .o3d-score-cap.pkg-dense-2,
+        .ov-vd-pkg-row.pkg-dense-2 {
+            gap: 3px !important;
+            padding-left: 8px !important;
+            padding-right: 8px !important;
+        }
+        .o3d-center-cap.pkg-dense-2 .o3d-cap-pkg,
+        .o3d-score-cap.pkg-dense-2 .o3d-cap-pkg,
+        .ov-vd-pkg-row.pkg-dense-2 .ov-vd-pkg {
+            flex: 1 1 0 !important;
+            min-width: 0 !important;
+            max-width: 38px !important;
+            padding: 0 2px !important;
+            font-size: 14.5px !important;
+            letter-spacing: -0.04em !important;
+        }
+        body.mode-overlay .o3d-score-cap.pkg-dense-2 .o3d-cap-pkg,
+        body.mode-overlay .ov-vd-pkg-row.pkg-dense-2 .ov-vd-pkg {
+            font-size: 13px !important;
+        }
+        .o3d-center-cap.pkg-wrap-2,
+        .o3d-score-cap.pkg-wrap-2,
+        .ov-vd-pkg-row.pkg-wrap-2 {
+            flex-wrap: wrap !important;
+            align-content: center !important;
+            column-gap: 3px !important;
+            row-gap: 2px !important;
+            padding: 2px 8px !important;
+        }
+        .o3d-center-cap.pkg-wrap-2 .o3d-cap-pkg,
+        .o3d-score-cap.pkg-wrap-2 .o3d-cap-pkg,
+        .ov-vd-pkg-row.pkg-wrap-2 .ov-vd-pkg {
+            flex: 0 0 calc((100% - (var(--pkg-cols, 5) - 1) * 3px) / var(--pkg-cols, 5)) !important;
+            min-width: 0 !important;
+            height: 17px !important;
+            padding: 0 2px !important;
+            font-size: 12px !important;
+            border-radius: 4px !important;
+            border-width: 1px !important;
+            letter-spacing: -0.04em !important;
+        }
+        body.mode-display .o3d-center-cap.pkg-wrap-2 .o3d-cap-pkg {
+            height: 15px !important;
+            font-size: 11px !important;
+        }
+        /* Package selection dots: shrink width first (5-6), wrap cleanly only at 7+ */
+        .vd-pkg-dots.pkg-dense-1 {
+            gap: 6px !important;
+        }
+        .vd-pkg-dots.pkg-dense-1 .vd-pkg-dot {
+            width: 36px !important;
+            height: 44px !important;
+            font-size: 18px !important;
+            border-radius: 9px !important;
+        }
+        .vd-pkg-dots.pkg-wrap-2 {
+            flex-wrap: wrap !important;
+            max-width: 268px !important;
+            gap: 6px !important;
+            row-gap: 6px !important;
+        }
+        .vd-pkg-dots.pkg-wrap-2 .vd-pkg-dot {
+            width: 34px !important;
+            height: 34px !important;
+            font-size: 16px !important;
+            border-radius: 8px !important;
+        }
         /* Clean spacious 3D Package Selection Grid (never touches, dead-center typography, crisp dots!) */
         #vdPackageOverlay {
             position: fixed !important;
