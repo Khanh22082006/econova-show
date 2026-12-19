@@ -136,11 +136,143 @@
         /* === TAB LAYOUTS (ADAPTIVE DESKTOP GRIDS) === */
         #tab-main {
             display: grid;
-            grid-template-columns: minmax(340px, 0.92fr) minmax(420px, 1.18fr);
+            grid-template-columns: minmax(340px, 0.94fr) minmax(420px, 1.16fr);
             gap: 9px;
             align-items: start;
         }
+        .live-left-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+            min-width: 0;
+        }
         .live-span-2 { grid-column: 1 / -1; }
+
+        /* Ultra-compact Section 5 (under Section 3) */
+        .compact-score-panel {
+            padding: 8px 10px;
+        }
+        .compact-score-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 7px;
+            padding-bottom: 5px;
+            border-bottom: 1px solid var(--eco-border);
+        }
+        .compact-score-header h2 {
+            margin: 0;
+            border: none;
+            padding: 0;
+            font-size: 12.5px;
+        }
+        .compact-score-actions {
+            display: flex;
+            gap: 5px;
+            align-items: center;
+        }
+        .compact-score-actions button {
+            padding: 3px 8px;
+            font-size: 11px;
+            border-radius: 7px;
+        }
+        .compact-score-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 6px;
+            margin-bottom: 5px;
+        }
+        .compact-team-card {
+            position: relative;
+            background: var(--eco-sub);
+            padding: 6px 8px;
+            border-radius: 8px;
+            text-align: left;
+            border: 1px solid var(--eco-border);
+            box-shadow: var(--eco-rim);
+            min-width: 0;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+        .compact-team-card.is-main {
+            border-color: #6366f1;
+            box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.55), 0 0 12px rgba(99, 102, 241, 0.22);
+        }
+        .compact-team-card.is-buzzed {
+            border-color: #f43f5e;
+            box-shadow: 0 0 0 1px rgba(244, 63, 94, 0.7), 0 0 14px rgba(244, 63, 94, 0.42);
+        }
+        .compact-team-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            margin-bottom: 4px;
+        }
+        .compact-team-meta {
+            min-width: 0;
+            flex: 1;
+        }
+        .compact-team-name {
+            margin: 0;
+            padding: 0;
+            border: none;
+            font-size: 12px;
+            font-weight: 800;
+            color: #f8fafc;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            line-height: 1.25;
+        }
+        .compact-team-sub {
+            font-size: 10px;
+            color: #94a3b8;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            line-height: 1.2;
+        }
+        .compact-score-val {
+            font-size: 19px;
+            line-height: 1;
+            margin: 0;
+            flex-shrink: 0;
+        }
+        .compact-score-controls {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .compact-score-controls input {
+            flex: 1;
+            min-width: 0;
+            margin-bottom: 0;
+            padding: 3px 6px;
+            font-size: 11px;
+            text-align: center;
+            height: 25px;
+            user-select: text;
+            -moz-appearance: textfield;
+        }
+        .compact-score-controls input::-webkit-outer-spin-button,
+        .compact-score-controls input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        .compact-score-controls button {
+            padding: 3px 7px;
+            font-size: 10.5px;
+            border-radius: 6px;
+            white-space: nowrap;
+            flex-shrink: 0;
+            height: 25px;
+            line-height: 1;
+        }
+        @media (max-width: 520px) {
+            .compact-score-grid { grid-template-columns: 1fr; }
+        }
 
         .r1-grid {
             display: grid;
@@ -445,6 +577,9 @@
         @media (max-height: 760px) and (min-width: 1100px) {
             .admin-workspace { padding: 6px 12px 12px; }
             .panel { padding: 8px 10px; }
+            .compact-score-panel { padding: 6px 8px; }
+            .compact-team-card { padding: 5px 7px; }
+            .compact-score-val { font-size: 17px; }
             .graphics-bar { padding: 4px 10px; margin-bottom: 6px; }
             h2, h3 { margin-bottom: 5px; padding-bottom: 4px; }
             input, select, textarea { padding: 4px 7px; margin-bottom: 4px; }
@@ -527,8 +662,8 @@
                 <button type="button" class="sticky-btn" onclick="toggleHotkeyModal()">✕</button>
             </div>
             <div style="display:grid; grid-template-columns: auto 1fr; gap: 9px 14px; font-size:13px; align-items:center;">
-                <span class="kbd-key">1</span><span>Đếm ngược <b>15 giây</b> (Vòng 2)</span>
-                <span class="kbd-key">2</span><span>Đếm ngược <b>10 giây</b> (Vòng 2)</span>
+                <span class="kbd-key">1</span><span>Đếm ngược <b>10 giây</b> (Vòng 2)</span>
+                <span class="kbd-key">2</span><span>Đếm ngược <b>15 giây</b> (Vòng 2)</span>
                 <span class="kbd-key">3</span><span>Đếm ngược <b>20 giây</b> (Vòng 2)</span>
                 <span class="kbd-key">4</span><span>Đếm ngược <b>30 giây</b> (Vòng 2)</span>
                 <span class="kbd-key">Y</span><span>Chấm <b>ĐÚNG</b> (Đội bấm chuông hoặc Đội chính)</span>
@@ -770,7 +905,9 @@
             </div>
         </div>
 
-        <!-- 3. CÀI ĐẶT CÂU HỎI TIẾP THEO (CỘT TRÁI LIVE COCKPIT) -->
+        <!-- CỘT TRÁI LIVE COCKPIT: MỤC 3 (CÀI ĐẶT CÂU HỎI) + MỤC 5 (BẢNG ĐIỂM GỌN) -->
+        <div class="live-left-stack">
+        <!-- 3. CÀI ĐẶT CÂU HỎI TIẾP THEO -->
         <div class="panel">
             <h2 data-i18n="adm_qset_title">🎯 3. Cài đặt câu hỏi tiếp theo</h2>
             
@@ -792,6 +929,26 @@
                 <button class="btn-green" id="btnShowOverlayGrid" style="flex: 1;" onclick="socket.emit('showOverlayGrid')" data-i18n="adm_grid_show">🟢 MỞ GÓI ĐIỂM</button>
                 <button class="btn-secondary" id="btnHideOverlayGrid" style="flex: 1; display: none;" onclick="socket.emit('hideOverlayGrid')" data-i18n="adm_grid_hide">🔴 ĐÓNG GÓI ĐIỂM</button>
             </div>
+        </div>
+
+        <!-- 5. BẢNG ĐIỂM & CHỈNH THỦ CÔNG (SIÊU GỌN NGAY DƯỚI MỤC 3) -->
+        <div class="panel compact-score-panel">
+            <div class="compact-score-header">
+                <h2 data-i18n="adm_sec5">📊 5. Bảng điểm &amp; Chỉnh thủ công</h2>
+                <div class="compact-score-actions">
+                    <button class="btn-secondary" onclick="openAdminDrawer('prep')" title="Mở Bộ đề & Đội">📁 Bộ đề</button>
+                    <button class="btn-secondary" onclick="exportMatchHistory()" title="Xuất lịch sử trận đấu JSON">📥 JSON</button>
+                    <button class="btn-danger-ghost" onclick="resetGame()" data-i18n="adm_reset">⚠️ Reset</button>
+                </div>
+            </div>
+            <div class="compact-score-grid" id="team-container"></div>
+            <details class="eco-acc" style="margin-top: 4px; padding: 4px 8px;">
+                <summary>📜 Lịch sử cộng / trừ điểm (Undo) <span>▾</span></summary>
+                <div id="scoreLogContainer" style="max-height: 120px; overflow-y: auto; background: rgba(4,7,14,0.6); padding: 6px 8px; border-radius: 6px; font-size: 12px;">
+                    <div style="color: #94a3b8; font-style: italic;">Chưa có lịch sử điểm số.</div>
+                </div>
+            </details>
+        </div>
         </div>
 
         <!-- 4. ĐIỀU KHIỂN LUỒNG & LƯỢT CHƠI -->
@@ -928,8 +1085,8 @@
                         <strong style="color:#0abde3; white-space: nowrap;" data-i18n="adm_timer">⏱ Đếm ngược:</strong>
                         <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
                             <div id="adminQuestionTimerOverlay" style="font-size: 18px; font-weight: bold; color: #ff4757; display: none; background: rgba(0,0,0,0.5); padding: 5px 15px; border-radius: 8px;">00:00</div>
-                            <button class="btn-blue" onclick="startCountdown(15)" data-i18n="adm_cd_15" title="Đếm ngược 15 giây (Phím 1)">⏱ 15S</button>
-                            <button class="btn-orange" onclick="startCountdown(10)" data-i18n="adm_cd_10" title="Đếm ngược 10 giây (Phím 2)">⏱ 10S</button>
+                            <button class="btn-orange" onclick="startCountdown(10)" data-i18n="adm_cd_10" title="Đếm ngược 10 giây (Phím 1)">⏱ 10S</button>
+                            <button class="btn-blue" onclick="startCountdown(15)" data-i18n="adm_cd_15" title="Đếm ngược 15 giây (Phím 2)">⏱ 15S</button>
                             <button class="btn-purple" onclick="startCountdown(20)" data-i18n="adm_cd_20" title="Đếm ngược 20 giây (Phím 3)">⏱ 20S</button>
                             <button class="btn-green" onclick="startCountdown(30)" data-i18n="adm_cd_30" title="Đếm ngược 30 giây (Phím 4)">⏱ 30S</button>
                         </div>
@@ -971,25 +1128,6 @@
             </div>
             
             <div id="statusIndicator" class="status-box" style="background:#576574;" data-i18n="adm_waiting">ĐANG CHỜ...</div>
-        </div>
-
-        <!-- 5. BẢNG ĐIỂM & THỦ CÔNG (1 HÀNG NGANG GỌN + UNDO THU GỌN) -->
-        <div class="panel live-span-2">
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
-                <h2 style="margin:0; border:none; padding:0;" data-i18n="adm_sec5">📊 Bảng điểm nhanh &amp; Chỉnh thủ công</h2>
-                <div style="display: flex; gap: 8px; align-items: center;">
-                    <button class="btn-secondary" onclick="openAdminDrawer('prep')">📁 Bộ đề &amp; Đội</button>
-                    <button class="btn-secondary" onclick="exportMatchHistory()">📥 Xuất JSON</button>
-                    <button class="btn-danger-ghost" onclick="resetGame()" data-i18n="adm_reset">⚠️ Reset Game</button>
-                </div>
-            </div>
-            <div class="grid" id="team-container"></div>
-            <details class="eco-acc">
-                <summary>📜 Lịch sử cộng / trừ điểm (Undo) <span>▾</span></summary>
-                <div id="scoreLogContainer" style="max-height: 160px; overflow-y: auto; background: rgba(4,7,14,0.6); padding: 8px; border-radius: 6px; font-size: 12.5px;">
-                    <div style="color: #94a3b8; font-style: italic;">Chưa có lịch sử điểm số.</div>
-                </div>
-            </details>
         </div>
 
         <!-- NGĂN KÉO TRƯỢT 2: BẢNG ĐIỂM TỔNG HỢP & PREVIEW ĐỒ HOẠ -->
@@ -3424,12 +3562,12 @@
                 const k = e.key.toLowerCase();
                 if (k === '1') {
                     e.preventDefault();
-                    startCountdown(15);
-                    showAdminToast('⏱ Đếm ngược 15 giây (Phím 1)', 'info', 1800);
+                    startCountdown(10);
+                    showAdminToast('⏱ Đếm ngược 10 giây (Phím 1)', 'info', 1800);
                 } else if (k === '2') {
                     e.preventDefault();
-                    startCountdown(10);
-                    showAdminToast('⏱ Đếm ngược 10 giây (Phím 2)', 'info', 1800);
+                    startCountdown(15);
+                    showAdminToast('⏱ Đếm ngược 15 giây (Phím 2)', 'info', 1800);
                 } else if (k === '3') {
                     e.preventDefault();
                     startCountdown(20);
@@ -4307,16 +4445,18 @@
                 container.innerHTML = '';
                 state.teams.forEach(team => {
                     container.innerHTML += `
-                        <div class="card" id="team-card-${team.id}" style="position: relative;">
-                            <h3 style="margin:0" id="team-name-${team.id}">${team.name}</h3>
-                            <div style="font-size: 12px; color: #a4b0be; margin-top: 5px;" id="team-buzz-time-${team.id}">${team.school || '-'}</div>
-                            <div class="score" id="team-val-${team.id}">${team.score}</div>
-                            <div style="display:flex; flex-direction:column; gap:5px; margin-top:5px;">
-                                <input type="number" id="customPts${team.id}" data-i18n="adm_pt_ph" placeholder="${t('adm_pt_ph', currentGlobalLang)}" style="margin-bottom:0; text-align:center; padding: 8px; user-select: text;" onkeypress="if(event.key==='Enter') manualChangeInput(${team.id}, 1)">
-                                <div style="display:flex; gap:5px;">
-                                    <button class="btn-green" style="padding: 8px;" onclick="manualChangeInput(${team.id}, 1)" data-i18n="adm_pt_add">${window.t('adm_pt_add', currentGlobalLang)}</button>
-                                    <button class="btn-red" style="padding: 8px;" onclick="manualChangeInput(${team.id}, -1)" data-i18n="adm_pt_sub">${window.t('adm_pt_sub', currentGlobalLang)}</button>
+                        <div class="compact-team-card" id="team-card-${team.id}">
+                            <div class="compact-team-top">
+                                <div class="compact-team-meta">
+                                    <h3 class="compact-team-name" id="team-name-${team.id}" title="${team.name}">${team.name}</h3>
+                                    <div class="compact-team-sub" id="team-buzz-time-${team.id}">${team.school || '-'}</div>
                                 </div>
+                                <div class="score compact-score-val" id="team-val-${team.id}">${team.score}</div>
+                            </div>
+                            <div class="compact-score-controls">
+                                <input type="number" id="customPts${team.id}" data-i18n="adm_pt_ph" placeholder="${t('adm_pt_ph', currentGlobalLang)}" onkeypress="if(event.key==='Enter') manualChangeInput(${team.id}, 1)">
+                                <button class="btn-green" onclick="manualChangeInput(${team.id}, 1)" data-i18n="adm_pt_add">${window.t('adm_pt_add', currentGlobalLang)}</button>
+                                <button class="btn-red" onclick="manualChangeInput(${team.id}, -1)" data-i18n="adm_pt_sub">${window.t('adm_pt_sub', currentGlobalLang)}</button>
                             </div>
                         </div>
                     `;
@@ -4342,11 +4482,11 @@
                 let isMain = state.currentQuestion && state.currentQuestion.active && state.currentQuestion.mainTeamId === team.id;
                 let isBuzzed = state.buzzedTeam === team.id;
                 
-                let border = isBuzzed ? 'border: 3px solid #ff4757; box-shadow: 0 0 10px #ff4757;' :
-                             isMain ? 'border: 3px solid #3742fa;' : '';
-                             
                 let card = document.getElementById(`team-card-${team.id}`);
-                if (card) card.style.cssText = border;
+                if (card) {
+                    card.classList.toggle('is-buzzed', Boolean(isBuzzed));
+                    card.classList.toggle('is-main', Boolean(isMain && !isBuzzed));
+                }
                 
                 let nameEl = document.getElementById(`team-name-${team.id}`);
                 if (nameEl) nameEl.innerHTML = team.name;
