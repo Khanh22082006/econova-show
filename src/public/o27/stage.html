@@ -266,18 +266,20 @@
             box-sizing: border-box !important;
             overflow: visible !important;
         }
-        [data-theme="sapphire3d"] body.mode-overlay #ovKD #ovKdCenterCap {
+        [data-theme="sapphire3d"] body.mode-overlay #ovKD #ovKdCenterCap,
+        [data-theme="sapphire3d"] body.mode-overlay #ovVD #ovVdCenterCap {
             display: inline-flex !important;
             align-items: center !important;
             justify-content: center !important;
+            gap: 8px !important;
             position: absolute !important;
-            top: -19px !important;
+            top: -21px !important;
             left: 36% !important;
             transform: translateX(-50%) !important;
-            height: 34px !important;
+            height: 38px !important;
             min-width: 244px !important;
             max-width: 360px !important;
-            padding: 0 24px !important;
+            padding: 0 22px !important;
             z-index: 25 !important;
             font-size: 16px !important;
             font-weight: 800 !important;
@@ -291,8 +293,28 @@
             text-shadow: 0 2px 8px rgba(0, 0, 0, 0.72);
             box-sizing: border-box !important;
         }
-        [data-theme="sapphire3d"] body.mode-overlay #ovKD #ovKdRailWrap.ov-multi-team #ovKdCenterCap {
+        [data-theme="sapphire3d"] body.mode-overlay #ovKD #ovKdRailWrap.ov-multi-team #ovKdCenterCap,
+        [data-theme="sapphire3d"] body.mode-overlay #ovVD #ovVdRailWrap.ov-multi-team #ovVdCenterCap {
             left: 32% !important;
+        }
+        [data-theme="sapphire3d"] body.mode-overlay #ovVD .ov-scores-row > .ov-vd-pkgs {
+            display: none !important;
+        }
+        [data-theme="sapphire3d"] body.mode-overlay #ovVD .ov-rail-wrap > .ov-stage-main > .ov-scores-row {
+            padding: 6px 8px 6px 18px !important;
+            gap: 4px !important;
+        }
+        [data-theme="sapphire3d"] body.mode-overlay #ovVD .ov-rail-wrap > .ov-stage-main > .ov-scores-row > .ov-chips-grid {
+            grid-auto-rows: minmax(42px, 1fr) !important;
+            gap: 4px !important;
+        }
+        [data-theme="sapphire3d"] body.mode-overlay #ovVD .ov-rail-wrap > .ov-stage-main > .ov-scores-row .ov-chip-name {
+            font-size: 20px !important;
+        }
+        [data-theme="sapphire3d"] body.mode-overlay #ovVD .ov-rail-wrap > .ov-stage-main > .ov-scores-row .ov-chip-score {
+            font-size: 23px !important;
+            padding: 1px 10px !important;
+            min-width: 50px !important;
         }
         [data-theme="crimson3d"] body.mode-display .o3d-score-cap,
         [data-theme="crimson3d"] body.mode-overlay .o3d-score-cap {
@@ -591,12 +613,14 @@
         body.theme-crimson3d #o27IdleLogo img.idle-wordmark {
             filter: drop-shadow(0 0 28px rgba(251, 146, 60, 0.45));
         }
-        /* Ensure Hope Star video renders cleanly inside the official .o3d-hope-star-badge */
-        .o3d-hope-star-badge video {
+        /* Ensure Hope Star canvas renders cleanly inside the official .o3d-hope-star-badge */
+        .o3d-hope-star-badge video,
+        .o3d-hope-star-badge canvas {
             width: 100%;
             height: 100%;
             object-fit: contain;
             pointer-events: none;
+            display: block;
         }
         /* Make Display #vdPackageOverlay background transparent when WebM or 3D studio already draws bg */
         html.o3d-active #vdPackageOverlay {
@@ -771,7 +795,6 @@
                     <div class="lf-q-area" id="lfQArea" style="display:none;">
                         <div class="lf-q-text" id="lfQText"></div>
                         <img id="lfMedia" class="q-media" style="display:none;">
-                        <video id="lfVideo" class="q-media" style="display:none;" preload="auto"></video>
                         <div class="lf-timers" id="lfTimers" style="display:none;">
                             <div class="lf-timer think" id="lfThinkTimer">
                                 <span class="lf-timer-label">⏱ Thời gian</span>
@@ -794,7 +817,7 @@
                 </div>
 
                 <div class="o3d-hope-star-badge" id="lfHopeStar" style="display:none;" aria-label="Ngôi sao hy vọng">
-                    <video src="/o27/shared/assets/hope_star.webm" autoplay loop muted playsinline></video>
+                    <canvas class="o3d-hope-star-canvas" width="300" height="300"></canvas>
                 </div>
             </div>
         </div>
@@ -836,6 +859,7 @@
         <!-- OBS OVERLAY MODE DOM (EXACT OLYMPIA 27 #ovVD + #ovVdPackage INSIDE #mainContainer) -->
         <div id="ovVD" class="ov-layout" style="display:none;">
             <div class="ov-rail-wrap" id="ovVdRailWrap">
+                <div class="o3d-center-cap" id="ovVdCenterCap"></div>
                 <div class="ov-stage-main">
                     <div class="ov-scores-row" id="ovVdScores">
                         <div class="ov-chips-grid" id="ovVdChipsGrid"></div>
@@ -871,7 +895,7 @@
                     </div>
                 </div>
                 <div class="o3d-hope-star-badge" id="ovVdHopeStar" style="display:none;" aria-label="Ngôi sao hy vọng">
-                    <video src="/o27/shared/assets/hope_star.webm" autoplay loop muted playsinline></video>
+                    <canvas class="o3d-hope-star-canvas" width="300" height="300"></canvas>
                 </div>
             </div>
         </div>

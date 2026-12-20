@@ -142,6 +142,41 @@
         return hasHardwareWebGL() ? 'realtime3d' : 'webm_alpha';
     }
 
+    // Anti-IDM Detached Hope Star Video -> Canvas Blitter (zero <video> tag in DOM!)
+    const _hopeStarVideo = document.createElement('video');
+    _hopeStarVideo.src = '/o27/shared/assets/hope_star.webm';
+    _hopeStarVideo.loop = true;
+    _hopeStarVideo.muted = true;
+    _hopeStarVideo.playsInline = true;
+    _hopeStarVideo.preload = 'auto';
+    let _hopeStarRaf = null;
+    let _hopeStarActiveCanvas = null;
+    function syncHopeStarCanvas(containerEl, active) {
+        const cvs = containerEl && containerEl.querySelector('canvas.o3d-hope-star-canvas');
+        if (!active || !cvs) {
+            if (_hopeStarActiveCanvas === cvs) {
+                _hopeStarActiveCanvas = null;
+                if (_hopeStarRaf) { cancelAnimationFrame(_hopeStarRaf); _hopeStarRaf = null; }
+                try { _hopeStarVideo.pause(); } catch (_) {}
+            }
+            return;
+        }
+        _hopeStarActiveCanvas = cvs;
+        if (_hopeStarVideo.paused) _hopeStarVideo.play().catch(() => {});
+        if (!_hopeStarRaf) {
+            const ctx = cvs.getContext('2d');
+            const tick = () => {
+                if (!_hopeStarActiveCanvas) { _hopeStarRaf = null; return; }
+                if (ctx && _hopeStarVideo.readyState >= 2 && _hopeStarVideo.videoWidth > 0) {
+                    ctx.clearRect(0, 0, cvs.width, cvs.height);
+                    ctx.drawImage(_hopeStarVideo, 0, 0, cvs.width, cvs.height);
+                }
+                _hopeStarRaf = requestAnimationFrame(tick);
+            };
+            _hopeStarRaf = requestAnimationFrame(tick);
+        }
+    }
+
     function applyThemeClasses(o27Theme) {
         activeO27Theme = o27Theme;
         document.documentElement.setAttribute('data-theme', o27Theme);
@@ -807,11 +842,7 @@
         const lfStar = document.getElementById('lfHopeStar');
         if (lfStar) {
             lfStar.style.display = hopeActive ? 'flex' : 'none';
-            const vid = lfStar.querySelector('video');
-            if (vid) {
-                if (hopeActive) { if (vid.paused) vid.play().catch(() => {}); }
-                else if (!vid.paused) vid.pause();
-            }
+            syncHopeStarCanvas(lfStar, hopeActive);
         }
 
         const qArea = document.getElementById('lfQArea');
@@ -990,43 +1021,41 @@
         }
 
         const isSingleOvPkg = pkgs.length === 1;
+        const ovCapHtml = (q && q.isTieBreak)
+            ? `<span class="o3d-cap-tiebreak">CÂU HỎI PHỤ #${q.tieBreakNumber || 1}</span>`
+            : pkgs.map((p, i) => `<span class="o3d-cap-pkg${isSingleOvPkg ? ' single-pts' : ''}${pkgClassSuffix(pkg, p, i, isRevealed)}">${isSingleOvPkg ? `${p.points} ĐIỂM` : p.points}</span>`).join('');
+        function applyOvCapDensity(el) {
+            if (!el) return;
+            el.classList.remove('pkg-dense-1', 'pkg-dense-2', 'pkg-wrap-2', 'pkg-single');
+            if (!(q && q.isTieBreak)) {
+                if (pkgs.length === 1) {
+                    el.classList.add('pkg-single');
+                } else if (pkgs.length >= 8) {
+                    el.classList.add('pkg-wrap-2');
+                    el.style.setProperty('--pkg-cols', String(Math.ceil(pkgs.length / 2)));
+                } else if (pkgs.length >= 6) {
+                    el.classList.add('pkg-dense-2');
+                } else if (pkgs.length >= 4) {
+                    el.classList.add('pkg-dense-1');
+                }
+            }
+        }
         const ovPkgRow = document.getElementById('ovVdPkgs') || document.getElementById('ovVdPkgRow') || document.querySelector('#ovVD .ov-vd-pkgs, #ovVD .ov-vd-pkg-row');
         if (ovPkgRow) {
             ovPkgRow.innerHTML = (q && q.isTieBreak)
                 ? `<div class="ov-vd-tiebreak">CÂU HỎI PHỤ #${q.tieBreakNumber || 1}</div>`
                 : pkgs.map((p, i) => `<div class="ov-vd-pkg${isSingleOvPkg ? ' single-pts' : ''}${pkgClassSuffix(pkg, p, i, isRevealed)}">${isSingleOvPkg ? `${p.points} ĐIỂM` : p.points}</div>`).join('');
-            ovPkgRow.classList.remove('pkg-dense-1', 'pkg-dense-2', 'pkg-wrap-2', 'pkg-single');
-            if (!(q && q.isTieBreak)) {
-                if (pkgs.length === 1) {
-                    ovPkgRow.classList.add('pkg-single');
-                } else if (pkgs.length >= 8) {
-                    ovPkgRow.classList.add('pkg-wrap-2');
-                    ovPkgRow.style.setProperty('--pkg-cols', String(Math.ceil(pkgs.length / 2)));
-                } else if (pkgs.length >= 6) {
-                    ovPkgRow.classList.add('pkg-dense-2');
-                } else if (pkgs.length >= 4) {
-                    ovPkgRow.classList.add('pkg-dense-1');
-                }
-            }
+            applyOvCapDensity(ovPkgRow);
+        }
+        const ovVdCenterCap = document.getElementById('ovVdCenterCap');
+        if (ovVdCenterCap) {
+            ovVdCenterCap.innerHTML = ovCapHtml;
+            applyOvCapDensity(ovVdCenterCap);
         }
         const ovVdCap = document.getElementById('ovVdScoreCap');
         if (ovVdCap) {
-            ovVdCap.innerHTML = (q && q.isTieBreak)
-                ? `<span class="o3d-cap-tiebreak">CÂU HỎI PHỤ #${q.tieBreakNumber || 1}</span>`
-                : pkgs.map((p, i) => `<span class="o3d-cap-pkg${isSingleOvPkg ? ' single-pts' : ''}${pkgClassSuffix(pkg, p, i, isRevealed)}">${isSingleOvPkg ? `${p.points} ĐIỂM` : p.points}</span>`).join('');
-            ovVdCap.classList.remove('pkg-dense-1', 'pkg-dense-2', 'pkg-wrap-2', 'pkg-single');
-            if (!(q && q.isTieBreak)) {
-                if (pkgs.length === 1) {
-                    ovVdCap.classList.add('pkg-single');
-                } else if (pkgs.length >= 8) {
-                    ovVdCap.classList.add('pkg-wrap-2');
-                    ovVdCap.style.setProperty('--pkg-cols', String(Math.ceil(pkgs.length / 2)));
-                } else if (pkgs.length >= 6) {
-                    ovVdCap.classList.add('pkg-dense-2');
-                } else if (pkgs.length >= 4) {
-                    ovVdCap.classList.add('pkg-dense-1');
-                }
-            }
+            ovVdCap.innerHTML = ovCapHtml;
+            applyOvCapDensity(ovVdCap);
         }
 
         const ovVal = document.getElementById('ovVdMainScoreVal');
@@ -1036,11 +1065,7 @@
         const ovStar = document.getElementById('ovVdHopeStar');
         if (ovStar) {
             ovStar.style.display = hopeActive ? 'flex' : 'none';
-            const vid = ovStar.querySelector('video');
-            if (vid) {
-                if (hopeActive) { if (vid.paused) vid.play().catch(() => {}); }
-                else if (!vid.paused) vid.pause();
-            }
+            syncHopeStarCanvas(ovStar, hopeActive);
         }
 
         const ovQText = document.getElementById('ovVdQText');

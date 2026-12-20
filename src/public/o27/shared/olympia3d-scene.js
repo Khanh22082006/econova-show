@@ -764,7 +764,10 @@
                 this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
                 this.renderer.toneMappingExposure = 1.08;
                 this.renderer.outputEncoding = THREE.sRGBEncoding;
+                this.renderer.localClippingEnabled = true;
                 this.renderer.setClearColor(0x000000, 0);
+                this._shutterPlateClip = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 99999);
+                this._shutterClippedMatCache = new WeakMap();
 
                 this.gl = this.renderer.getContext();
                 this.scene = new THREE.Scene();
@@ -1000,9 +1003,28 @@
                         color: p.accentHex, emissive: p.accentHex, emissiveIntensity: 0.80,
                         specular: 0xffffff, shininess: 120, envMap: env, reflectivity: 0.35, combine: THREE.MixOperation
                     }),
-                    shutter: mkGlass(this._texGlass[name], p.accentHex, 0.14)
+                    shutter: new THREE.MeshPhongMaterial({
+                        color: isCrimson ? 0x9f1239 : 0x2a57a8,
+                        map: this._texGlass[name],
+                        emissive: isCrimson ? 0x1a0308 : 0x030c24,
+                        emissiveIntensity: 0.25,
+                        specular: isCrimson ? 0x3b0712 : 0x0e2554,
+                        shininess: 26
+                    })
                 };
             }
+        }
+
+        _getShutterClippedMat(baseMat) {
+            if (!baseMat || !this._shutterPlateClip) return baseMat;
+            let cached = this._shutterClippedMatCache.get(baseMat);
+            if (!cached) {
+                cached = baseMat.clone();
+                cached.clippingPlanes = [this._shutterPlateClip];
+                cached.clipShadows = false;
+                this._shutterClippedMatCache.set(baseMat, cached);
+            }
+            return cached;
         }
 
         _applyThemeMaterials(themeName) {
@@ -1739,6 +1761,24 @@ html.o3d-hud-on .ov-shutter-door {
                 stackLayout = { listBox, wallOff, pillarZ, isStaggeredH, railY, leftX, rightX };
             }
 
+            // Compute Sapphire3D Overlay sliding shutter state BEFORE building plates/chips so 3D plates clip cleanly behind the shutter edge!
+            let ovShutterActive = false;
+            let ovShutterOpenFrac = 1;
+            let ovShutterRowBox = null;
+            if (isSapphireOverlay && !isHidden && elapsed < 1380) {
+                const shutterRowEl = document.querySelector('.ov-rail-wrap.visible .ov-scores-row');
+                if (shutterRowEl && shutterRowEl.offsetWidth > 20 && shutterRowEl.offsetHeight > 20) {
+                    ovShutterRowBox = toWorld(shutterRowEl.getBoundingClientRect());
+                    ovShutterOpenFrac = elapsed < 760 ? 0 : easeOutCubic((elapsed - 760) / 580);
+                    if (ovShutterOpenFrac < 0.996) {
+                        ovShutterActive = true;
+                        if (this._shutterPlateClip) {
+                            this._shutterPlateClip.constant = ovShutterRowBox.left + ovShutterRowBox.w * ovShutterOpenFrac;
+                        }
+                    }
+                }
+            }
+
             let plateOrderIdx = 0;
             for (const { el, kind, st, b, eliminated, hasActive, plinthWinner } of visibleEntries) {
                 boxMap.set(el, b);
@@ -2009,13 +2049,24 @@ html.o3d-hud-on .ov-shutter-door {
                             group.position.z -= 280 * (1 - tGlide) * scale;
                             group.rotation.x = (Math.PI * 0.47) * (1 - tCh);
                         } else if (kind === 'plate') {
-                            // Sapphire3D: Contestant name/score bars flip cleanly around X-axis from bottom UP (no awkward Y-spin!)
-                            const startMs = 520 + myPlateIdx * 65;
-                            if (elapsed < startMs) {
-                                group.visible = false;
+                            if (isSapphireOverlay && el.closest('.ov-scores-row')) {
+                                // Sapphire3D Overlay: keep plates flat & hidden behind closed shutter, then cleanly revealed left-to-right by clipping plane!
+                                if (ovShutterActive && ovShutterOpenFrac <= 0.008) {
+                                    group.visible = false;
+                                }
                             } else {
-                                const tFlipUp = easeOutBack((elapsed - startMs) / 520, 0.72);
-                                group.rotation.x = (Math.PI * 0.5) * (1 - tFlipUp);
+                                // Sapphire3D Display: Contestant name/score bars flip cleanly around X-axis from bottom UP
+                                const startMs = 520 + myPlateIdx * 65;
+                                if (elapsed < startMs) {
+                                    group.visible = false;
+                                } else {
+                                    const tFlipUp = easeOutBack((elapsed - startMs) / 520, 0.72);
+                                    group.rotation.x = (Math.PI * 0.5) * (1 - tFlipUp);
+                                }
+                            }
+                        } else if (kind === 'chip' && isSapphireOverlay && ovShutterActive && el.closest('.ov-scores-row')) {
+                            if (ovShutterOpenFrac <= 0.008) {
+                                group.visible = false;
                             }
                         } else if (kind === 'cap') {
                             const tCap = easeOutBack((elapsed - 600) / 560, 0.78);
@@ -2184,8 +2235,11 @@ html.o3d-hud-on .ov-shutter-door {
                     const rimMat = plinthWinner
                         ? mats.goldMetal
                         : ((st === 'active' || st === 'winner') ? mats.trim : mats.outerMetal);
+                    const clipBehindShutter = Boolean(ovShutterActive && ovShutterOpenFrac > 0.008 && (kind === 'plate' || kind === 'chip') && el.closest('.ov-scores-row'));
+                    const finalFaceMat = clipBehindShutter ? this._getShutterClippedMat(faceMat) : faceMat;
+                    const finalRimMat = clipBehindShutter ? this._getShutterClippedMat(rimMat) : rimMat;
                     const geo = this._getExtrudeGeo(style, mw, mh, depth, bev, bev * 0.85, cut);
-                    const mesh = new THREE.Mesh(geo, [faceMat, rimMat]);
+                    const mesh = new THREE.Mesh(geo, [finalFaceMat, finalRimMat]);
                     if (isCnvBuzzer) mesh.renderOrder = 30;
 
                     // Hàn chặt nền kính bên trong (.gs-plinth-header / .gs-plinth-body) vào chung group của khung kim loại .gs-card để chuyển động 1 khối tuyệt đối không cà giựt!
@@ -3238,30 +3292,33 @@ html.o3d-hud-on .ov-shutter-door {
                 }
             }
 
-            // 5) Sapphire3D Overlay 3D Metallic Shutter Door — WELDED INSIDE .ov-stage-main group so it unfolds WITH the frame (NEVER floats alone at t=0!)
-            if (isSapphireOverlay && !isHidden && elapsed < 1400) {
+            // 5) Sapphire3D Overlay 3D Deep-Sapphire Metallic Shutter Door — WELDED INSIDE .ov-stage-main group IN FRONT of all plates & chips!
+            if (ovShutterActive && ovShutterRowBox) {
                 const stageMainEl = document.querySelector('.ov-rail-wrap.visible .ov-stage-main');
                 const stageGroup = stageMainEl && elGroupMap.get(stageMainEl);
                 const stageBox = stageMainEl && boxMap.get(stageMainEl);
-                const row = document.querySelector('.ov-rail-wrap.visible .ov-scores-row');
-                if (stageGroup && stageBox && row && row.offsetWidth > 20 && row.offsetHeight > 20) {
-                    const rb = toWorld(row.getBoundingClientRect());
-                    // Stay closed while master frame unfolds (0–760ms), then smoothly slide open (760–1360ms)
-                    const openFrac = elapsed < 760 ? 0 : easeOutCubic((elapsed - 760) / 580);
-                    const doorScaleX = Math.max(0.001, 1 - openFrac);
-                    if (doorScaleX > 0.02) {
-                        const dw = rb.w * doorScaleX;
-                        const localRight = rb.right - stageBox.cx;
+                if (stageGroup && stageBox) {
+                    const rb = ovShutterRowBox;
+                    const doorScaleX = Math.max(0.001, 1 - ovShutterOpenFrac);
+                    if (doorScaleX > 0.015) {
+                        const padH = 4 * scale;
+                        const padW = 4 * scale;
+                        const fullW = rb.w + padW;
+                        const fullH = rb.h + padH;
+                        const dw = fullW * doorScaleX;
+                        const localRight = (rb.right + padW * 0.5) - stageBox.cx;
                         const localCy = rb.cy - stageBox.cy;
-                        const doorGeo = this._getExtrudeGeo('chamfer', rb.w, rb.h, 10 * scale, 2 * scale, 2 * scale, 6 * scale);
-                        const doorMesh = new THREE.Mesh(doorGeo, mats.shutter);
+                        const doorGeo = this._getExtrudeGeo('chamfer', fullW, fullH, 6 * scale, 1.8 * scale, 1.8 * scale, 5 * scale);
+                        const doorMesh = new THREE.Mesh(doorGeo, [mats.shutter, mats.outerMetal]);
                         doorMesh.scale.x = doorScaleX;
-                        doorMesh.position.set(localRight - dw * 0.5, localCy, 14 * scale);
+                        doorMesh.position.set(localRight - dw * 0.5, localCy, 22 * scale);
+                        doorMesh.renderOrder = 22;
                         stageGroup.add(doorMesh);
 
                         const edgeBar = new THREE.Mesh(this._unitCylGeo, mats.timelineGlow);
-                        edgeBar.scale.set(3 * scale, rb.h * 0.92, 3 * scale);
-                        edgeBar.position.set(localRight - dw, localCy, 20 * scale);
+                        edgeBar.scale.set(2.8 * scale, fullH * 0.94, 2.8 * scale);
+                        edgeBar.position.set(localRight - dw, localCy, 26 * scale);
+                        edgeBar.renderOrder = 24;
                         stageGroup.add(edgeBar);
                     }
                 }
@@ -3306,8 +3363,22 @@ html.o3d-hud-on .ov-shutter-door {
                 '.ls-card .name-slot, .ls-card .card-score, .lf-bb-card .name-slot, .lf-bb-card .lf-bb-score, ' +
                 '.ov-score-chip .name-slot, .ov-score-chip .ov-chip-score, .rc-name-tab .name-slot, .tt-name-tab .name-slot'
             );
+            const ovShutterWipeFrac = (isSapphireOverlay && !settled && elapsed < 1380)
+                ? (elapsed < 760 ? 0 : easeOutCubic((elapsed - 760) / 580))
+                : 1;
+            const ovChipGrids = document.querySelectorAll('.ov-rail-wrap.visible .ov-scores-row .ov-chips-grid');
+            for (const cg of ovChipGrids) {
+                const targetClip = (isSapphireOverlay && ovShutterWipeFrac < 0.996)
+                    ? `inset(0 ${((1 - ovShutterWipeFrac) * 100).toFixed(2)}% 0 0)`
+                    : '';
+                if (cg.style.clipPath !== targetClip) cg.style.clipPath = targetClip;
+            }
             for (const el of tabNodes) {
-                if (el.style.opacity !== tabOp) el.style.opacity = tabOp;
+                const isOvChip = isSapphireOverlay && el.closest('.ov-scores-row');
+                const effTabOp = isOvChip
+                    ? (ovShutterWipeFrac <= 0.008 ? '0' : '')
+                    : tabOp;
+                if (el.style.opacity !== effTabOp) el.style.opacity = effTabOp;
             }
 
             // Đồng bộ opacity cho các thành phần VCNV theo đúng thứ tự mở từng hàng (0: Top CNV -> 1..5: Hàng ngang 1..5)
