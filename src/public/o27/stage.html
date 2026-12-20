@@ -460,6 +460,37 @@
         html.o27-bake-canvas-only .o27-mode1-cells {
             display: none !important;
         }
+        /* Clean transparent Tie-Break label directly on 3D cap — ZERO flat 2D fill box behind text! */
+        .o3d-cap-tiebreak,
+        .ov-vd-tiebreak {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+            padding: 0 8px;
+            font-size: 16px;
+            font-weight: 800;
+            letter-spacing: 0.9px;
+            line-height: 1;
+            color: #ffffff !important;
+            text-transform: uppercase;
+            white-space: nowrap;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.72);
+        }
+        [data-theme="crimson3d"] .o3d-cap-tiebreak {
+            font-size: 15px;
+            letter-spacing: 0.6px;
+        }
+        body.mode-overlay .ov-vd-tiebreak,
+        body.mode-overlay .o3d-cap-tiebreak {
+            font-size: 14px;
+            letter-spacing: 0.6px;
+        }
+        [data-theme="sapphire3d"] body.mode-overlay .ov-vd-tiebreak {
+            transform: translateY(-4px);
+        }
         /* Subtle centered Econova brand emblem during Idle on LED (never shown on OBS overlay) */
         #o27IdleLogo {
             position: fixed;

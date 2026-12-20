@@ -208,6 +208,12 @@
                 olympia3D = null;
             }
             document.documentElement.classList.add('o27-webm-on');
+            // Clear any inline opacity left behind by realtime3d entrance animations!
+            if (mainContainer) {
+                mainContainer.querySelectorAll('.ls-q-text, .lf-q-text, .ov-q-text, .o3d-main-score-val, .lf-bb-card .name-slot, .lf-bb-card .lf-bb-score, .ov-score-chip .name-slot, .ov-score-chip .ov-chip-score').forEach(el => {
+                    if (el.style.opacity) el.style.opacity = '';
+                });
+            }
             canvas3D.style.display = 'none';
             if (mediaStage) mediaStage.style.display = 'block';
             if (webmCanvas) webmCanvas.style.display = 'block';
@@ -597,7 +603,7 @@
         }
 
         const capPillsHtml = (q && q.isTieBreak)
-            ? `<span class="o3d-cap-pkg current" style="width:auto;padding:0 16px;letter-spacing:0.6px;white-space:nowrap;">CÂU HỎI PHỤ #${q.tieBreakNumber || 1}</span>`
+            ? `<span class="o3d-cap-tiebreak">CÂU HỎI PHỤ #${q.tieBreakNumber || 1}</span>`
             : pkgs.map((p, i) => `<span class="o3d-cap-pkg${pkgClassSuffix(pkg, p, i, isRevealed)}">${p.points}</span>`).join('');
         const lfCenterCap = document.getElementById('lfCenterCap');
         if (lfCenterCap) {
@@ -758,34 +764,38 @@
             });
         }
 
-        const ovPkgRow = document.getElementById('ovVdPkgRow') || document.querySelector('#ovVD .ov-vd-pkg-row');
+        const ovPkgRow = document.getElementById('ovVdPkgs') || document.getElementById('ovVdPkgRow') || document.querySelector('#ovVD .ov-vd-pkgs, #ovVD .ov-vd-pkg-row');
         if (ovPkgRow) {
             ovPkgRow.innerHTML = (q && q.isTieBreak)
-                ? `<div class="ov-vd-pkg current" style="width:auto;padding:0 14px;white-space:nowrap;">CÂU HỎI PHỤ #${q.tieBreakNumber || 1}</div>`
+                ? `<div class="ov-vd-tiebreak">CÂU HỎI PHỤ #${q.tieBreakNumber || 1}</div>`
                 : pkgs.map((p, i) => `<div class="ov-vd-pkg${pkgClassSuffix(pkg, p, i, isRevealed)}">${p.points}</div>`).join('');
             ovPkgRow.classList.remove('pkg-dense-1', 'pkg-dense-2', 'pkg-wrap-2');
-            if (pkgs.length >= 8) {
-                ovPkgRow.classList.add('pkg-wrap-2');
-                ovPkgRow.style.setProperty('--pkg-cols', String(Math.ceil(pkgs.length / 2)));
-            } else if (pkgs.length >= 6) {
-                ovPkgRow.classList.add('pkg-dense-2');
-            } else if (pkgs.length >= 4) {
-                ovPkgRow.classList.add('pkg-dense-1');
+            if (!(q && q.isTieBreak)) {
+                if (pkgs.length >= 8) {
+                    ovPkgRow.classList.add('pkg-wrap-2');
+                    ovPkgRow.style.setProperty('--pkg-cols', String(Math.ceil(pkgs.length / 2)));
+                } else if (pkgs.length >= 6) {
+                    ovPkgRow.classList.add('pkg-dense-2');
+                } else if (pkgs.length >= 4) {
+                    ovPkgRow.classList.add('pkg-dense-1');
+                }
             }
         }
         const ovVdCap = document.getElementById('ovVdScoreCap');
         if (ovVdCap) {
             ovVdCap.innerHTML = (q && q.isTieBreak)
-                ? `<span class="o3d-cap-pkg current" style="width:auto;padding:0 14px;white-space:nowrap;">CÂU HỎI PHỤ #${q.tieBreakNumber || 1}</span>`
+                ? `<span class="o3d-cap-tiebreak">CÂU HỎI PHỤ #${q.tieBreakNumber || 1}</span>`
                 : pkgs.map((p, i) => `<span class="o3d-cap-pkg${pkgClassSuffix(pkg, p, i, isRevealed)}">${p.points}</span>`).join('');
             ovVdCap.classList.remove('pkg-dense-1', 'pkg-dense-2', 'pkg-wrap-2');
-            if (pkgs.length >= 8) {
-                ovVdCap.classList.add('pkg-wrap-2');
-                ovVdCap.style.setProperty('--pkg-cols', String(Math.ceil(pkgs.length / 2)));
-            } else if (pkgs.length >= 6) {
-                ovVdCap.classList.add('pkg-dense-2');
-            } else if (pkgs.length >= 4) {
-                ovVdCap.classList.add('pkg-dense-1');
+            if (!(q && q.isTieBreak)) {
+                if (pkgs.length >= 8) {
+                    ovVdCap.classList.add('pkg-wrap-2');
+                    ovVdCap.style.setProperty('--pkg-cols', String(Math.ceil(pkgs.length / 2)));
+                } else if (pkgs.length >= 6) {
+                    ovVdCap.classList.add('pkg-dense-2');
+                } else if (pkgs.length >= 4) {
+                    ovVdCap.classList.add('pkg-dense-1');
+                }
             }
         }
 
@@ -839,6 +849,9 @@
             const tc = Math.max(2, Math.min(6, effTeams.length || 4));
             setWebmClip(o27Theme, stageKind, state.settings?.v4CustomMedia, tc, stageChanged);
             updatePlateSprites(o27Theme, stageKind, state);
+            if (stageKind === 'question' && (timerRunning || timerProgress > 0)) {
+                positionWebmTimerBeam();
+            }
         }
     }
 

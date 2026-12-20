@@ -1584,9 +1584,10 @@ body.o22-theme::before {
 .gs-cards.mode-all .gs-school { font-size: 24px; }
 
 
-/* Tie-Break eliminated team dimming (5A) */
-.lf-bb-card.tb-eliminated {
-    opacity: 0.36 !important;
-    filter: grayscale(0.8) brightness(0.72);
-    transition: opacity 0.25s ease, filter 0.25s ease;
+/* Tie-Break eliminated team dimming (5A) — dim text cleanly without muddy opaque fill washout */
+.lf-bb-card.tb-eliminated .lf-bb-name,
+.lf-bb-card.tb-eliminated .lf-bb-score {
+    opacity: 0.40 !important;
+    color: rgba(203, 213, 225, 0.85) !important;
+    transition: opacity 0.25s ease;
 }
