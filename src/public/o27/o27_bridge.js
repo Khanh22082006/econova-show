@@ -567,7 +567,9 @@
             }
         }
 
-        const capPillsHtml = pkgs.map((p, i) => `<span class="o3d-cap-pkg${pkgClassSuffix(pkg, p, i, isRevealed)}">${p.points}</span>`).join('');
+        const capPillsHtml = (q && q.isTieBreak)
+            ? `<span class="o3d-cap-pkg current" style="width:auto;padding:0 16px;letter-spacing:0.6px;white-space:nowrap;">⚡ CÂU HỎI PHỤ #${q.tieBreakNumber || 1}</span>`
+            : pkgs.map((p, i) => `<span class="o3d-cap-pkg${pkgClassSuffix(pkg, p, i, isRevealed)}">${p.points}</span>`).join('');
         const lfCenterCap = document.getElementById('lfCenterCap');
         if (lfCenterCap) {
             lfCenterCap.innerHTML = capPillsHtml;
@@ -721,7 +723,9 @@
 
         const ovPkgRow = document.getElementById('ovVdPkgRow') || document.querySelector('#ovVD .ov-vd-pkg-row');
         if (ovPkgRow) {
-            ovPkgRow.innerHTML = pkgs.map((p, i) => `<div class="ov-vd-pkg${pkgClassSuffix(pkg, p, i, isRevealed)}">${p.points}</div>`).join('');
+            ovPkgRow.innerHTML = (q && q.isTieBreak)
+                ? `<div class="ov-vd-pkg current" style="width:auto;padding:0 14px;white-space:nowrap;">⚡ CÂU HỎI PHỤ #${q.tieBreakNumber || 1}</div>`
+                : pkgs.map((p, i) => `<div class="ov-vd-pkg${pkgClassSuffix(pkg, p, i, isRevealed)}">${p.points}</div>`).join('');
             ovPkgRow.classList.remove('pkg-dense-1', 'pkg-dense-2', 'pkg-wrap-2');
             if (pkgs.length >= 8) {
                 ovPkgRow.classList.add('pkg-wrap-2');
@@ -734,7 +738,9 @@
         }
         const ovVdCap = document.getElementById('ovVdScoreCap');
         if (ovVdCap) {
-            ovVdCap.innerHTML = pkgs.map((p, i) => `<span class="o3d-cap-pkg${pkgClassSuffix(pkg, p, i, isRevealed)}">${p.points}</span>`).join('');
+            ovVdCap.innerHTML = (q && q.isTieBreak)
+                ? `<span class="o3d-cap-pkg current" style="width:auto;padding:0 14px;white-space:nowrap;">⚡ CÂU HỎI PHỤ #${q.tieBreakNumber || 1}</span>`
+                : pkgs.map((p, i) => `<span class="o3d-cap-pkg${pkgClassSuffix(pkg, p, i, isRevealed)}">${p.points}</span>`).join('');
             ovVdCap.classList.remove('pkg-dense-1', 'pkg-dense-2', 'pkg-wrap-2');
             if (pkgs.length >= 8) {
                 ovVdCap.classList.add('pkg-wrap-2');
@@ -949,15 +955,18 @@
         }
     }
 
-    function startCountdown(seconds, isBuzzer = false) {
-        const secs = Math.max(1, parseInt(seconds, 10) || 15);
-        timerStartMs = performance.now();
+    function startCountdown(seconds, isBuzzer = false, startProgress = 0) {
+        const secs = Math.max(0.2, parseFloat(seconds) || 15);
+        const initP = Math.max(0, Math.min(0.99, Number(startProgress) || 0));
         timerDurationMs = secs * 1000;
+        const totalVirtualMs = initP > 0 ? (timerDurationMs / (1 - initP)) : timerDurationMs;
+        timerStartMs = performance.now() - (totalVirtualMs * initP);
+        timerDurationMs = totalVirtualMs;
         // Authentic Crimson3D bar always has 5 equal segments (4 inner dividing ticks: 2s/10s, 3s/15s, 4s/20s, 6s/30s, 1s/5s)
         timerSegments = 5;
         timerIsBuzzer = Boolean(isBuzzer);
         timerRunning = true;
-        timerProgress = 0;
+        timerProgress = initP;
         const myRunId = ++timerRunId;
         if (timerRaf) cancelAnimationFrame(timerRaf);
 
@@ -1044,7 +1053,7 @@
         const d = ev && ev.data;
         if (!d || typeof d !== 'object') return;
         if (d.type === 'o27:state') applyEconovaState(d.state);
-        else if (d.type === 'o27:countdown') startCountdown(d.seconds, Boolean(d.isBuzzer));
+        else if (d.type === 'o27:countdown') startCountdown(d.seconds, Boolean(d.isBuzzer), Number(d.startProgress) || 0);
         else if (d.type === 'o27:pauseCountdown') pauseCountdown();
         else if (d.type === 'o27:stopCountdown') stopCountdown();
         else if (d.type === 'o27:resumeVisible') recoverOnVisible();

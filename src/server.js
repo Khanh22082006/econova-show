@@ -46,6 +46,10 @@ function buildFilteredState(data, role) {
     const cloned = JSON.parse(JSON.stringify(data));
     delete cloned.questionBank;
     delete cloned.questions;
+    if (cloned.tieBreak && typeof cloned.tieBreak === 'object') {
+        // Không bao giờ gửi ngân hàng đáp án Câu hỏi phụ xuống MC / Display / Contestant
+        delete cloned.tieBreak.questions;
+    }
 
     if (role === 'mc') {
         // MC chỉ xem được text & đáp án của câu ĐANG ACTIVE, ẩn các câu chưa mở
@@ -710,14 +714,27 @@ app.post('/api/room/buzz', async (req, res) => {
             return res.status(403).json({ success: false, message: 'Thiết bị không khớp với đội đã đăng ký' });
         }
 
-        if (state.currentQuestion && state.currentQuestion.active && state.currentQuestion.mainTeamId != null && Number(state.currentQuestion.mainTeamId) === Number(tid)) {
+        // Kiểm tra điều kiện Câu Hỏi Phụ (Tie-Breaker): chỉ các đội được chọn và chưa bị loại ở câu phụ hiện tại mới được bấm chuông!
+        if (state.tieBreak && state.tieBreak.active) {
+            const elig = Array.isArray(state.tieBreak.eligibleTeamIds) ? state.tieBreak.eligibleTeamIds.map(Number) : [];
+            const elim = Array.isArray(state.tieBreak.eliminatedTeamIds) ? state.tieBreak.eliminatedTeamIds.map(Number) : [];
+            if (!elig.includes(Number(tid))) {
+                return res.json({ success: false, message: 'Đội của bạn không tham gia câu hỏi phụ này' });
+            }
+            if (elim.includes(Number(tid))) {
+                return res.json({ success: false, message: 'Đội của bạn đã trả lời sai câu hỏi phụ này' });
+            }
+        } else if (state.currentQuestion && state.currentQuestion.active && state.currentQuestion.mainTeamId != null && Number(state.currentQuestion.mainTeamId) === Number(tid)) {
             return res.json({ success: false, message: 'Đội chính không thể bấm chuông' });
         }
+
+        const isTieBreakBuzz = Boolean(state.tieBreak && state.tieBreak.active);
+        const maxBuzzWindowMs = isTieBreakBuzz ? ((state.tieBreak.durationMs || 15000) + 1500) : 5000;
 
         let isNewBuzz = false;
         if (state.buzzerUnlockTime && state.buzzTimes && typeof state.buzzTimes[tid] !== 'number') {
             let elapsed = Date.now() - state.buzzerUnlockTime;
-            if (elapsed <= 5000) {
+            if (elapsed <= maxBuzzWindowMs) {
                 state.buzzTimes[tid] = elapsed;
                 isNewBuzz = true;
             }
@@ -725,6 +742,28 @@ app.post('/api/room/buzz', async (req, res) => {
 
         if (!state.isBuzzerLocked && state.buzzedTeam === null && !state.pendingBuzzerTeam) {
             playSoundInRoom(null, 'buzzed', normalizedPin);
+            if (isTieBreakBuzz) {
+                pauseTieBreakTimerForRoom(normalizedPin, state);
+                state.isBuzzerLocked = true;
+                state.buzzedTeam = tid;
+                const buzzedPayload = {
+                    buzzedTeam: tid,
+                    buzzTimes: state.buzzTimes,
+                    pin: normalizedPin,
+                    isTieBreak: true,
+                    remainingMs: state.tieBreak.remainingMs
+                };
+                io.to(normalizedPin).emit('buzzed', buzzedPayload);
+                io.to(normalizedPin).emit('pauseCountdown');
+                io.sockets.sockets.forEach(s => {
+                    if (s.currentRoomPin === normalizedPin) {
+                        s.emit('buzzed', buzzedPayload);
+                        s.emit('pauseCountdown');
+                    }
+                });
+                broadcastState(null, 'updateState', state);
+                return res.json({ success: true, buzzedTeam: tid, timeMs: state.buzzTimes[tid], remainingMs: state.tieBreak.remainingMs });
+            }
             
             let delay = state.settings && state.settings.buzzerDelayMs !== undefined ? state.settings.buzzerDelayMs : 500;
             if (delay > 0) {
@@ -767,6 +806,102 @@ app.post('/api/room/buzz', async (req, res) => {
         }
     } catch(err) {
         console.error('Lỗi khi xử lý HTTP buzz:', err);
+        res.status(500).json({ success: false, message: err.message });
+    }
+});
+
+// ============================================================================
+// BROADCAST AUDIO STUDIO — CUSTOM SOUND UPLOAD & LIBRARY API
+// ============================================================================
+const CUSTOM_SOUNDS_DIR = path.join(basePath, 'custom_sounds');
+const CUSTOM_SOUNDS_INDEX = path.join(CUSTOM_SOUNDS_DIR, 'index.json');
+try {
+    if (!fs.existsSync(CUSTOM_SOUNDS_DIR)) fs.mkdirSync(CUSTOM_SOUNDS_DIR, { recursive: true });
+} catch (e) { console.error('[AudioStudio] Init custom_sounds dir error:', e.message); }
+
+function readCustomSoundsIndex() {
+    try {
+        if (!fs.existsSync(CUSTOM_SOUNDS_INDEX)) return [];
+        const parsed = JSON.parse(fs.readFileSync(CUSTOM_SOUNDS_INDEX, 'utf8'));
+        return Array.isArray(parsed) ? parsed.filter(item => item && item.filename && fs.existsSync(path.join(CUSTOM_SOUNDS_DIR, item.filename))) : [];
+    } catch (e) {
+        return [];
+    }
+}
+
+function writeCustomSoundsIndex(list) {
+    try {
+        if (!fs.existsSync(CUSTOM_SOUNDS_DIR)) fs.mkdirSync(CUSTOM_SOUNDS_DIR, { recursive: true });
+        fs.writeFileSync(CUSTOM_SOUNDS_INDEX, JSON.stringify(list, null, 2), 'utf8');
+    } catch (e) {
+        console.error('[AudioStudio] Save index error:', e.message);
+    }
+}
+
+app.use('/custom_sounds', express.static(CUSTOM_SOUNDS_DIR));
+
+app.get('/api/audio/custom', (req, res) => {
+    res.json({ success: true, sounds: readCustomSoundsIndex() });
+});
+
+app.post('/api/audio/custom', express.json({ limit: '35mb' }), (req, res) => {
+    try {
+        const { name, category, filename, dataBase64 } = req.body || {};
+        if (!dataBase64 || typeof dataBase64 !== 'string') {
+            return res.status(400).json({ success: false, message: 'Thiếu dữ liệu file âm thanh!' });
+        }
+        const rawExt = path.extname(String(filename || 'audio.mp3')).toLowerCase();
+        const allowedExts = ['.mp3', '.wav', '.ogg', '.m4a', '.aac', '.webm', '.flac'];
+        if (!allowedExts.includes(rawExt)) {
+            return res.status(400).json({ success: false, message: 'Chỉ hỗ trợ định dạng .mp3, .wav, .ogg, .m4a, .aac, .webm, .flac!' });
+        }
+        const cleanB64 = dataBase64.replace(/^data:[^;]+;base64,/, '');
+        const buf = Buffer.from(cleanB64, 'base64');
+        if (buf.length > 25 * 1024 * 1024) {
+            return res.status(413).json({ success: false, message: 'Dung lượng file tối đa 25 MB!' });
+        }
+        const id = 'cs_' + crypto.randomBytes(6).toString('hex');
+        const safeFilename = id + rawExt;
+        if (!fs.existsSync(CUSTOM_SOUNDS_DIR)) fs.mkdirSync(CUSTOM_SOUNDS_DIR, { recursive: true });
+        fs.writeFileSync(path.join(CUSTOM_SOUNDS_DIR, safeFilename), buf);
+
+        const cleanName = String(name || path.basename(String(filename || 'Audio'), rawExt)).trim().slice(0, 64) || 'Âm thanh tùy chỉnh';
+        const cleanCat = (category === 'bgm') ? 'bgm' : 'sfx';
+        const entry = {
+            id,
+            name: cleanName,
+            category: cleanCat,
+            filename: safeFilename,
+            url: '/custom_sounds/' + safeFilename,
+            sizeBytes: buf.length,
+            createdAt: Date.now()
+        };
+        const list = readCustomSoundsIndex();
+        list.unshift(entry);
+        writeCustomSoundsIndex(list);
+        io.emit('customAudioUpdated', list);
+        res.json({ success: true, sound: entry, sounds: list });
+    } catch (err) {
+        console.error('[AudioStudio] Upload error:', err);
+        res.status(500).json({ success: false, message: 'Lỗi lưu file âm thanh: ' + err.message });
+    }
+});
+
+app.delete('/api/audio/custom/:id', (req, res) => {
+    try {
+        const targetId = String(req.params.id || '').trim();
+        const list = readCustomSoundsIndex();
+        const found = list.find(x => x.id === targetId);
+        if (!found) return res.status(404).json({ success: false, message: 'Không tìm thấy âm thanh!' });
+        const fullPath = path.join(CUSTOM_SOUNDS_DIR, found.filename);
+        if (fs.existsSync(fullPath)) {
+            try { fs.unlinkSync(fullPath); } catch (e) {}
+        }
+        const nextList = list.filter(x => x.id !== targetId);
+        writeCustomSoundsIndex(nextList);
+        io.emit('customAudioUpdated', nextList);
+        res.json({ success: true, sounds: nextList });
+    } catch (err) {
         res.status(500).json({ success: false, message: err.message });
     }
 });
@@ -1698,6 +1833,31 @@ let gameState = {
     turnStats: (savedData && savedData.turnStats) || {}, // { teamId: questionsPlayedCount }
     playedTeams: (savedData && savedData.playedTeams) || [], // Explicit list of teamIds that finished their turn
     hopeStarUsedTeams: (savedData && savedData.hopeStarUsedTeams) || [], // TeamIds that already used Hope Star this round
+    hopeStarPendingNext: false, // True when Hope Star was armed BEFORE opening the upcoming question (Q1, Q2, Q3...)
+    tieBreak: (savedData && savedData.tieBreak) || {
+        active: false,
+        questionNumber: 0,
+        eligibleTeamIds: [],
+        eliminatedTeamIds: [],
+        durationMs: 15000,
+        remainingMs: 15000,
+        timerRunning: false,
+        timerEndTime: null,
+        winnerTeamId: null,
+        awardPoints: 0,
+        questions: []
+    },
+    audioConsole: (savedData && savedData.audioConsole) || {
+        bgmId: null,
+        bgmUrl: null,
+        bgmName: null,
+        bgmPlaying: false,
+        bgmLoop: true,
+        bgmVolume: 0.45,
+        sfxVolume: 1.0,
+        autoDuck: true,
+        muted: false
+    },
     buzzerTimeout: null, // For 5s automatic lock
     settings: (savedData && savedData.settings) || { theme: 'default', brightness: 100, scale: 100, avatarSize: 100, avatarOverlap: 10, teamCount: 4, questionsPerTeam: 3, questionSelectionMode: 1, mode2Rows: 3, mode2StartQ: 1, globalFontEnabled: false, fontGlobal: 'SF Pro Display Bold', fontGeneral: 'SF Pro Display Bold', fontTeamName: 'SF Pro Display Bold', fontScore: 'Orbitron', fontQuestion: 'SF Pro Display Bold', hideRound2Graphics: true },
     lockedTeams: (savedData && savedData.lockedTeams) || [],
@@ -1846,6 +2006,23 @@ function ensureTurnRuleArrays(targetState) {
     if (!Array.isArray(targetState.playedTeams)) targetState.playedTeams = [];
     if (!Array.isArray(targetState.hopeStarUsedTeams)) targetState.hopeStarUsedTeams = [];
     if (!Array.isArray(targetState.turnOrder)) targetState.turnOrder = [];
+    if (typeof targetState.hopeStarPendingNext !== 'boolean') targetState.hopeStarPendingNext = false;
+    if (!targetState.tieBreak || typeof targetState.tieBreak !== 'object') {
+        targetState.tieBreak = {
+            active: false, questionNumber: 0, eligibleTeamIds: [], eliminatedTeamIds: [],
+            durationMs: 15000, remainingMs: 15000, timerRunning: false, timerEndTime: null,
+            winnerTeamId: null, awardPoints: 0, questions: []
+        };
+    }
+    if (!Array.isArray(targetState.tieBreak.eligibleTeamIds)) targetState.tieBreak.eligibleTeamIds = [];
+    if (!Array.isArray(targetState.tieBreak.eliminatedTeamIds)) targetState.tieBreak.eliminatedTeamIds = [];
+    if (!Array.isArray(targetState.tieBreak.questions)) targetState.tieBreak.questions = [];
+    if (!targetState.audioConsole || typeof targetState.audioConsole !== 'object') {
+        targetState.audioConsole = {
+            bgmId: null, bgmUrl: null, bgmName: null, bgmPlaying: false,
+            bgmLoop: true, bgmVolume: 0.45, sfxVolume: 1.0, autoDuck: true, muted: false
+        };
+    }
     const qPerTeam = (targetState.settings && parseInt(targetState.settings.questionsPerTeam, 10)) || 3;
     // Backfill legacy rooms where turnStats reached qPerTeam before playedTeams existed
     (targetState.teams || []).forEach(t => {
@@ -1854,6 +2031,43 @@ function ensureTurnRuleArrays(targetState) {
             targetState.playedTeams.push(t.id);
         }
     });
+}
+
+// Trả về true nếu câu hiện tại CHƯA mở hoặc ĐÃ xong lượt đội chính (bật Ngôi sao lúc này = đặt sẵn cho câu tiếp theo!)
+function isCurrentQuestionFinishedForMainTeam(targetState) {
+    if (!targetState) return true;
+    const q = targetState.currentQuestion;
+    if (!q || !q.active || q.isHidden) return true;
+    if (q.resolved || q.deductedFromMain) return true;
+    if (targetState.lockedPackage && Array.isArray(targetState.lockedPackage.questions)) {
+        const ci = targetState.lockedPackage.currentIndex;
+        if (ci < 0) return true;
+        if (targetState.lockedPackage.questions[ci] && targetState.lockedPackage.questions[ci].result) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Quản lý bộ hẹn giờ đếm ngược cho Câu Hỏi Phụ (hỗ trợ tạm dừng khi có đội bấm chuông & chạy tiếp phần còn lại!)
+const roomTieBreakTimers = new Map();
+function clearTieBreakTimerForRoom(roomPin) {
+    const key = roomPin || '__DEFAULT__';
+    const existing = roomTieBreakTimers.get(key);
+    if (existing) {
+        clearTimeout(existing);
+        roomTieBreakTimers.delete(key);
+    }
+}
+function pauseTieBreakTimerForRoom(roomPin, targetState) {
+    clearTieBreakTimerForRoom(roomPin);
+    if (!targetState || !targetState.tieBreak) return;
+    if (targetState.tieBreak.timerRunning && targetState.tieBreak.timerEndTime) {
+        const rem = Math.max(0, targetState.tieBreak.timerEndTime - Date.now());
+        targetState.tieBreak.remainingMs = rem;
+    }
+    targetState.tieBreak.timerRunning = false;
+    targetState.tieBreak.timerEndTime = null;
 }
 
 function isTeamFinished(targetState, teamId) {
@@ -1889,9 +2103,10 @@ function markTeamTurnFinished(targetState, teamId) {
         if (!targetState.playedTeams.includes(id)) targetState.playedTeams.push(id);
         targetState.turnOrder = targetState.turnOrder.filter(tid => tid !== id);
     }
-    if (targetState.currentQuestion && targetState.currentQuestion.isHopeStar && targetState.currentQuestion.mainTeamId === id && targetState.currentQuestion.active) {
+    if (targetState.currentQuestion && targetState.currentQuestion.isHopeStar && !targetState.hopeStarPendingNext && targetState.currentQuestion.mainTeamId === id && targetState.currentQuestion.active) {
         markHopeStarUsed(targetState, id);
     }
+    targetState.hopeStarPendingNext = false;
     targetState.currentQuestion = {
         active: false,
         resolved: false,
@@ -2353,7 +2568,9 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         'correctMainTeam', 'startBuzzer', 'correctBuzzedTeam', 'wrongBuzzedTeam',
         'startCountdown', 'playSound', 'closeQuestion', 'timer-action', 'stop-timer',
         'round1:timer', 'round1:update',
-        'ppt-next', 'ppt-prev', 'ppt-jump', 'ppt-sync', 'ppt-switch-deck', 'ppt-save-notes'
+        'ppt-next', 'ppt-prev', 'ppt-jump', 'ppt-sync', 'ppt-switch-deck', 'ppt-save-notes',
+        'audioPlayBgm', 'audioStopBgm', 'audioSetConfig', 'audioStopAll', 'audioPlayCustomSfx',
+        'tieBreakStartTimer', 'tieBreakPauseTimer', 'tieBreakJudgeCorrect', 'tieBreakJudgeWrong'
     ];
 
     socket.use(([event, ...args], next) => {
@@ -2370,6 +2587,344 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
 
     socket.on('playSound', (sound) => {
         playSoundInRoom(socket, sound);
+    });
+
+    // =========================================================================
+    // BROADCAST AUDIO STUDIO SOCKET CONTROLS (BGM / SFX / DUCKING / STOP ALL)
+    // =========================================================================
+    function emitAudioCommand(sock, cmdPayload) {
+        const roomPin = sock.currentRoomPin;
+        if (roomPin) {
+            io.to(roomPin).emit('audio:command', cmdPayload);
+        } else {
+            io.emit('audio:command', cmdPayload);
+        }
+    }
+
+    socket.on('audioPlayBgm', (data) => {
+        const state = getActiveState(socket);
+        ensureTurnRuleArrays(state);
+        if (!data || (!data.url && !data.id)) return;
+        const url = data.url || ('/sounds/' + data.id + '.mp3');
+        state.audioConsole.bgmId = data.id || url;
+        state.audioConsole.bgmUrl = url;
+        state.audioConsole.bgmName = data.name || data.id || 'Nhạc nền';
+        state.audioConsole.bgmPlaying = true;
+        if (data.loop !== undefined) state.audioConsole.bgmLoop = Boolean(data.loop);
+        emitAudioCommand(socket, {
+            action: 'playBgm',
+            id: state.audioConsole.bgmId,
+            url: state.audioConsole.bgmUrl,
+            name: state.audioConsole.bgmName,
+            loop: state.audioConsole.bgmLoop,
+            volume: state.audioConsole.bgmVolume,
+            fadeMs: typeof data.fadeMs === 'number' ? data.fadeMs : 900
+        });
+        broadcastState(socket);
+    });
+
+    socket.on('audioStopBgm', (data) => {
+        const state = getActiveState(socket);
+        ensureTurnRuleArrays(state);
+        state.audioConsole.bgmPlaying = false;
+        emitAudioCommand(socket, {
+            action: 'stopBgm',
+            fadeMs: (data && typeof data.fadeMs === 'number') ? data.fadeMs : 900
+        });
+        broadcastState(socket);
+    });
+
+    socket.on('audioPlayCustomSfx', (data) => {
+        if (!data || !data.url) return;
+        emitAudioCommand(socket, {
+            action: 'playSfxUrl',
+            url: data.url,
+            name: data.name || 'Custom SFX'
+        });
+    });
+
+    socket.on('audioSetConfig', (cfg) => {
+        const state = getActiveState(socket);
+        ensureTurnRuleArrays(state);
+        if (!cfg || typeof cfg !== 'object') return;
+        if (typeof cfg.bgmVolume === 'number') state.audioConsole.bgmVolume = Math.max(0, Math.min(1, cfg.bgmVolume));
+        if (typeof cfg.sfxVolume === 'number') state.audioConsole.sfxVolume = Math.max(0, Math.min(1, cfg.sfxVolume));
+        if (typeof cfg.autoDuck === 'boolean') state.audioConsole.autoDuck = cfg.autoDuck;
+        if (typeof cfg.muted === 'boolean') state.audioConsole.muted = cfg.muted;
+        if (typeof cfg.bgmLoop === 'boolean') state.audioConsole.bgmLoop = cfg.bgmLoop;
+        emitAudioCommand(socket, { action: 'setConfig', config: state.audioConsole });
+        broadcastState(socket);
+    });
+
+    socket.on('audioStopAll', () => {
+        const state = getActiveState(socket);
+        ensureTurnRuleArrays(state);
+        state.audioConsole.bgmPlaying = false;
+        emitAudioCommand(socket, { action: 'stopAll' });
+        if (socket.currentRoomPin) io.to(socket.currentRoomPin).emit('stopCountdown');
+        else io.emit('stopCountdown');
+        broadcastState(socket);
+    });
+
+    // =========================================================================
+    // HỆ THỐNG CÂU HỎI PHỤ (TIE-BREAKER / SUDDEN DEATH)
+    // =========================================================================
+    socket.on('tieBreakConfigure', (data) => {
+        const state = getActiveState(socket);
+        ensureTurnRuleArrays(state);
+        if (!data || typeof data !== 'object') return;
+        const tb = state.tieBreak;
+        if (typeof data.active === 'boolean') {
+            tb.active = data.active;
+            if (tb.active) {
+                state.isGridVisibleOnOverlay = false;
+                state.lockedPackage = null;
+                state.pendingPackage = null;
+                state.hopeStarPendingNext = false;
+            }
+        }
+        if (Array.isArray(data.eligibleTeamIds)) {
+            tb.eligibleTeamIds = data.eligibleTeamIds.map(n => parseInt(n, 10)).filter(n => !isNaN(n) && n > 0);
+        }
+        if (typeof data.durationSec === 'number' && data.durationSec >= 5 && data.durationSec <= 60) {
+            tb.durationMs = Math.round(data.durationSec * 1000);
+            if (!tb.timerRunning) tb.remainingMs = tb.durationMs;
+        }
+        if (typeof data.awardPoints === 'number' && data.awardPoints >= 0) {
+            tb.awardPoints = Math.round(data.awardPoints);
+        }
+        if (Array.isArray(data.questions)) {
+            tb.questions = data.questions.map(item => ({
+                q: String(item.q || '').trim(),
+                a: String(item.a || '').trim(),
+                vid: String(item.vid || '').trim(),
+                used: Boolean(item.used)
+            })).filter(item => item.q.length > 0);
+        }
+        broadcastState(socket);
+    });
+
+    socket.on('tieBreakOpenQuestion', (data) => {
+        const state = getActiveState(socket);
+        ensureTurnRuleArrays(state);
+        const roomPin = socket.currentRoomPin || state.roomPIN || null;
+        clearTieBreakTimerForRoom(roomPin);
+        resetBuzzerState(state);
+
+        const tb = state.tieBreak;
+        tb.active = true;
+        if (Array.isArray(data && data.eligibleTeamIds) && data.eligibleTeamIds.length > 0) {
+            tb.eligibleTeamIds = data.eligibleTeamIds.map(n => parseInt(n, 10)).filter(n => !isNaN(n) && n > 0);
+        }
+        if (tb.eligibleTeamIds.length === 0 && Array.isArray(state.teams)) {
+            tb.eligibleTeamIds = state.teams.map(t => t.id);
+        }
+        if (data && typeof data.durationSec === 'number' && data.durationSec >= 5) {
+            tb.durationMs = Math.round(data.durationSec * 1000);
+        }
+        tb.eliminatedTeamIds = [];
+        tb.winnerTeamId = null;
+        tb.timerRunning = false;
+        tb.timerEndTime = null;
+        tb.remainingMs = tb.durationMs || 15000;
+        tb.questionNumber = (data && typeof data.questionNumber === 'number' && data.questionNumber > 0)
+            ? data.questionNumber
+            : ((tb.questionNumber || 0) + 1);
+
+        let qText = (data && data.text) ? String(data.text) : '';
+        let qAns = (data && data.answer) ? String(data.answer) : '';
+        let qVid = (data && data.vid) ? String(data.vid) : '';
+        if (data && typeof data.qIdx === 'number' && tb.questions[data.qIdx]) {
+            const item = tb.questions[data.qIdx];
+            item.used = true;
+            if (!qText) qText = item.q;
+            if (!qAns) qAns = item.a;
+            if (!qVid) qVid = item.vid || '';
+        }
+
+        state.isGridVisibleOnOverlay = false;
+        state.lockedPackage = null;
+        state.pendingPackage = null;
+        state.hopeStarPendingNext = false;
+        state.currentQuestion = {
+            active: true,
+            resolved: false,
+            isTieBreak: true,
+            tieBreakNumber: tb.questionNumber,
+            points: tb.awardPoints || 0,
+            mainTeamId: null,
+            isHopeStar: false,
+            deductedFromMain: false,
+            text: qText,
+            answer: qAns,
+            vid: qVid,
+            idx: (data && typeof data.qIdx === 'number') ? data.qIdx : null,
+            isHidden: false
+        };
+
+        if (roomPin) io.to(roomPin).emit('stopCountdown');
+        else io.emit('stopCountdown');
+        broadcastState(socket);
+        playSoundInRoom(socket, 'tiebreak_open');
+    });
+
+    socket.on('tieBreakStartTimer', () => {
+        const state = getActiveState(socket);
+        ensureTurnRuleArrays(state);
+        const tb = state.tieBreak;
+        if (!tb.active || !state.currentQuestion || !state.currentQuestion.active) return;
+
+        const roomPin = socket.currentRoomPin || state.roomPIN || null;
+        clearTieBreakTimerForRoom(roomPin);
+
+        const totalMs = tb.durationMs || 15000;
+        let remMs = (typeof tb.remainingMs === 'number' && tb.remainingMs > 150) ? tb.remainingMs : totalMs;
+        if (state.currentQuestion.resolved) {
+            state.currentQuestion.resolved = false;
+            tb.winnerTeamId = null;
+            remMs = totalMs;
+        }
+        const elapsedMs = Math.max(0, totalMs - remMs);
+
+        tb.remainingMs = remMs;
+        tb.timerRunning = true;
+        tb.timerEndTime = Date.now() + remMs;
+
+        state.buzzedTeam = null;
+        state.pendingBuzzerTeam = null;
+        state.isBuzzerLocked = false;
+        state.buzzerUnlockTime = Date.now();
+        state.buzzToken = require('crypto').randomUUID();
+        state.buzzTimes = {};
+
+        const tbPayload = {
+            remainingMs: remMs,
+            totalMs: totalMs,
+            elapsedMs: elapsedMs,
+            duration: remMs / 1000,
+            isTieBreak: true,
+            eligibleTeamIds: tb.eligibleTeamIds,
+            eliminatedTeamIds: tb.eliminatedTeamIds,
+            buzzToken: state.buzzToken
+        };
+
+        if (roomPin) {
+            io.to(roomPin).emit('openBuzzer', tbPayload);
+            io.to(roomPin).emit('startTieBreakCountdown', tbPayload);
+        } else {
+            io.emit('openBuzzer', tbPayload);
+            io.emit('startTieBreakCountdown', tbPayload);
+        }
+        broadcastState(socket);
+
+        const key = roomPin || '__DEFAULT__';
+        roomTieBreakTimers.set(key, setTimeout(() => {
+            roomTieBreakTimers.delete(key);
+            if (!state.tieBreak || !state.tieBreak.timerRunning) return;
+            state.tieBreak.timerRunning = false;
+            state.tieBreak.timerEndTime = null;
+            state.tieBreak.remainingMs = 0;
+            state.isBuzzerLocked = true;
+            if (roomPin) io.to(roomPin).emit('lockBuzzer');
+            else io.emit('lockBuzzer');
+            broadcastState(null, 'updateState', state);
+        }, remMs));
+    });
+
+    socket.on('tieBreakPauseTimer', () => {
+        const state = getActiveState(socket);
+        ensureTurnRuleArrays(state);
+        const roomPin = socket.currentRoomPin || state.roomPIN || null;
+        pauseTieBreakTimerForRoom(roomPin, state);
+        state.isBuzzerLocked = true;
+        if (roomPin) {
+            io.to(roomPin).emit('pauseCountdown');
+            io.to(roomPin).emit('lockBuzzer');
+        } else {
+            io.emit('pauseCountdown');
+            io.emit('lockBuzzer');
+        }
+        broadcastState(socket);
+    });
+
+    socket.on('tieBreakJudgeCorrect', () => {
+        const state = getActiveState(socket);
+        ensureTurnRuleArrays(state);
+        const tb = state.tieBreak;
+        const roomPin = socket.currentRoomPin || state.roomPIN || null;
+        pauseTieBreakTimerForRoom(roomPin, state);
+
+        const winnerId = state.buzzedTeam;
+        if (!winnerId) return;
+        tb.winnerTeamId = winnerId;
+        state.isBuzzerLocked = true;
+        if (state.currentQuestion) state.currentQuestion.resolved = true;
+
+        if (tb.awardPoints > 0) {
+            const tObj = (state.teams || []).find(t => Number(t.id) === Number(winnerId));
+            if (tObj) {
+                tObj.score += tb.awardPoints;
+                if (!state.scoreLog) state.scoreLog = [];
+                state.scoreLog.unshift({
+                    id: require('crypto').randomUUID(),
+                    time: Date.now(),
+                    teamId: tObj.id,
+                    delta: tb.awardPoints,
+                    reason: `Thắng Câu hỏi phụ #${tb.questionNumber || 1}`
+                });
+                if (state.scoreLog.length > 50) state.scoreLog.pop();
+            }
+        }
+        broadcastState(socket);
+        playSoundInRoom(socket, 'correct');
+    });
+
+    socket.on('tieBreakJudgeWrong', (data) => {
+        const state = getActiveState(socket);
+        ensureTurnRuleArrays(state);
+        const tb = state.tieBreak;
+        const roomPin = socket.currentRoomPin || state.roomPIN || null;
+        pauseTieBreakTimerForRoom(roomPin, state);
+
+        const wrongId = state.buzzedTeam;
+        if (wrongId && !tb.eliminatedTeamIds.includes(Number(wrongId))) {
+            tb.eliminatedTeamIds.push(Number(wrongId));
+        }
+        state.buzzedTeam = null;
+        state.isBuzzerLocked = true;
+        broadcastState(socket);
+        playSoundInRoom(socket, 'wrong');
+
+        // Nếu Admin bật autoResume và vẫn còn đội đủ điều kiện & còn thời gian -> tự chạy tiếp sau 900ms!
+        const remainingElig = tb.eligibleTeamIds.filter(id => !tb.eliminatedTeamIds.includes(Number(id)));
+        if (data && data.autoResume && remainingElig.length > 0 && tb.remainingMs > 200) {
+            setTimeout(() => {
+                if (state.tieBreak && state.tieBreak.active && state.buzzedTeam === null && !state.currentQuestion.resolved) {
+                    socket.emit('tieBreakAutoResumeHint');
+                }
+            }, 850);
+        }
+    });
+
+    socket.on('tieBreakExit', () => {
+        const state = getActiveState(socket);
+        ensureTurnRuleArrays(state);
+        const roomPin = socket.currentRoomPin || state.roomPIN || null;
+        clearTieBreakTimerForRoom(roomPin);
+        resetBuzzerState(state);
+
+        state.tieBreak.active = false;
+        state.tieBreak.timerRunning = false;
+        state.tieBreak.timerEndTime = null;
+        state.tieBreak.eliminatedTeamIds = [];
+        state.tieBreak.winnerTeamId = null;
+        state.currentQuestion = {
+            active: false, resolved: false, points: 0, mainTeamId: null,
+            isHopeStar: false, deductedFromMain: false, text: "", answer: "", idx: null, isHidden: true
+        };
+        if (roomPin) io.to(roomPin).emit('stopCountdown');
+        else io.emit('stopCountdown');
+        broadcastState(socket);
     });
 
     if (process.env.IS_DESKTOP_APP === 'true') {
@@ -2578,11 +3133,14 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
 
             state.currentQuestion.isHopeStar = true;
             state.currentQuestion.mainTeamId = targetTeam;
+            // Nếu câu hiện tại chưa mở hoặc đã xong lượt đội chính -> đánh dấu sao đang đặt sẵn cho câu tiếp theo (Q1/Q2/Q3...)!
+            state.hopeStarPendingNext = isCurrentQuestionFinishedForMainTeam(state);
             broadcastState(socket);
             playSoundInRoom(socket, 'hope_star');
         } else {
             // Đang tắt (nếu câu chưa chấm thì không tính đã dùng)
             state.currentQuestion.isHopeStar = false;
+            state.hopeStarPendingNext = false;
             broadcastState(socket);
         }
     });
@@ -2656,6 +3214,7 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
 
             const canUseHopeStar = !state.hopeStarUsedTeams.includes(mainTeamId);
             const hopeStarActive = Boolean(state.currentQuestion && state.currentQuestion.isHopeStar && canUseHopeStar);
+            state.hopeStarPendingNext = false;
 
             state.currentQuestion = {
                 active: true,
@@ -2893,9 +3452,10 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
             }
 
             const prevIndex = pkg.currentIndex;
+            const wasArmedForNext = Boolean(state.hopeStarPendingNext);
             if (prevIndex >= 0 && pkgMainTeamId !== null) {
-                // Nếu câu vừa xong có bật Ngôi sao Hy vọng -> đánh dấu đã dùng
-                if (state.currentQuestion && state.currentQuestion.isHopeStar) {
+                // Chỉ đánh dấu đã dùng cho câu vừa xong nếu sao thuộc về CÂU VỪA XONG (không phải sao vừa đặt sẵn cho câu tiếp theo!)
+                if (state.currentQuestion && state.currentQuestion.isHopeStar && !wasArmedForNext) {
                     markHopeStarUsed(state, pkgMainTeamId);
                 }
                 // Tính chính xác số câu đã hoàn thành trong gói (không bị đếm trùng)
@@ -2915,14 +3475,17 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
                     qVid = state.questionBank[qData.points][qData.idx].vid || "";
                 }
 
-                // Câu đầu tiên (prevIndex === -1): giữ Hope Star nếu Admin bật sẵn trước khi mở câu 1 và đội chưa dùng.
-                // Từ câu 2 trở đi (prevIndex >= 0): luôn reset isHopeStar về false để tránh dính sao từ câu trước!
+                // Giữ nguyên Ngôi sao Hy vọng khi chuyển sang bất kỳ câu nào (Q1, Q2, Q3...) nếu Admin đã bật sẵn trước khi mở câu!
+                // Chỉ tắt sao khi câu trước ĐÃ thực sự dùng Ngôi sao (wasArmedForNext === false & đội đã vào hopeStarUsedTeams).
                 let hopeStarActive = false;
-                if (prevIndex === -1 && pkgMainTeamId && !state.hopeStarUsedTeams.includes(pkgMainTeamId)) {
-                    hopeStarActive = (data.isHopeStar !== undefined)
-                        ? Boolean(data.isHopeStar)
-                        : Boolean(state.currentQuestion && state.currentQuestion.isHopeStar);
+                if (pkgMainTeamId && !state.hopeStarUsedTeams.includes(pkgMainTeamId)) {
+                    if (prevIndex === -1) {
+                        hopeStarActive = Boolean(wasArmedForNext || (state.currentQuestion && state.currentQuestion.isHopeStar) || data.isHopeStar);
+                    } else if (wasArmedForNext) {
+                        hopeStarActive = true;
+                    }
                 }
+                state.hopeStarPendingNext = false;
 
                 state.currentQuestion = {
                     active: true,
@@ -2986,13 +3549,14 @@ state.activeBankSlot = slotId;
         let q = state.currentQuestion || {};
         if (!q.active || !q.mainTeamId || q.resolved) return;
 
+        const effectiveHopeStar = Boolean(q.isHopeStar && !state.hopeStarPendingNext);
         let team = state.teams.find(t => t.id === q.mainTeamId);
         if (team) {
-            let pts = q.isHopeStar ? q.points * 2 : q.points;
+            let pts = effectiveHopeStar ? q.points * 2 : q.points;
             team.score += pts;
             
             if (!state.scoreLog) state.scoreLog = [];
-            state.scoreLog.unshift({ id: require('crypto').randomUUID(), time: Date.now(), teamId: team.id, delta: pts, reason: "Đội chính trả lời ĐÚNG" });
+            state.scoreLog.unshift({ id: require('crypto').randomUUID(), time: Date.now(), teamId: team.id, delta: pts, reason: effectiveHopeStar ? "Đội chính ĐÚNG (Ngôi sao hy vọng)" : "Đội chính trả lời ĐÚNG" });
             if (state.scoreLog.length > 50) state.scoreLog.pop();
         }
         q.resolved = true;
@@ -3002,7 +3566,7 @@ state.activeBankSlot = slotId;
                 state.lockedPackage.questions[ci].result = 'correct';
             }
         }
-        if (q.isHopeStar && q.mainTeamId) {
+        if (effectiveHopeStar && q.mainTeamId) {
             markHopeStarUsed(state, q.mainTeamId);
         }
         // Giữ q.isHopeStar hiển thị đến khi chuyển câu/đóng câu, nhưng đã đánh dấu đã dùng
@@ -3042,7 +3606,7 @@ state.activeBankSlot = slotId;
         }
         let q = state.currentQuestion;
 
-        if (q && q.active && q.isHopeStar && !q.deductedFromMain) {
+        if (q && q.active && q.isHopeStar && !state.hopeStarPendingNext && !q.deductedFromMain) {
             let team = state.teams.find(t => t.id === q.mainTeamId);
             if (team) { 
                 team.score -= q.points; 
@@ -3196,7 +3760,7 @@ state.activeBankSlot = slotId;
         const state = getActiveState(socket);
         ensureTurnRuleArrays(state);
         let mainTeamId = (state.currentQuestion && state.currentQuestion.mainTeamId) ? state.currentQuestion.mainTeamId : null;
-        let hadHopeStar = Boolean(state.currentQuestion && state.currentQuestion.active && state.currentQuestion.isHopeStar);
+        let hadHopeStar = Boolean(state.currentQuestion && state.currentQuestion.active && state.currentQuestion.isHopeStar && !state.hopeStarPendingNext);
 
         if (hadHopeStar && mainTeamId) {
             markHopeStarUsed(state, mainTeamId);
@@ -3210,6 +3774,7 @@ state.activeBankSlot = slotId;
                 state.currentQuestion.mainTeamId = null;
             }
         }
+        state.hopeStarPendingNext = false;
 
         state.buzzedTeam = null;
         state.isBuzzerLocked = true;
@@ -3813,6 +4378,17 @@ let oldQuestionsPerTeam = state.settings.questionsPerTeam || 3;
         state.turnStats = {};
         state.playedTeams = [];
         state.hopeStarUsedTeams = [];
+        state.hopeStarPendingNext = false;
+        clearTieBreakTimerForRoom(socket.currentRoomPin || state.roomPIN);
+        if (state.tieBreak) {
+            state.tieBreak.active = false;
+            state.tieBreak.questionNumber = 0;
+            state.tieBreak.eliminatedTeamIds = [];
+            state.tieBreak.timerRunning = false;
+            state.tieBreak.timerEndTime = null;
+            state.tieBreak.remainingMs = state.tieBreak.durationMs || 15000;
+            state.tieBreak.winnerTeamId = null;
+        }
         state.turnOrder = []; // Bắt buộc nạp lại toàn bộ các đội
         updateTurnOrder(state);
         if (socket.currentRoomPin) {
@@ -3861,6 +4437,16 @@ if (newCount < 2 || newCount > 6) return;
         state.turnStats = {};
         state.playedTeams = [];
         state.hopeStarUsedTeams = [];
+        state.hopeStarPendingNext = false;
+        clearTieBreakTimerForRoom(socket.currentRoomPin || state.roomPIN);
+        if (state.tieBreak) {
+            state.tieBreak.active = false;
+            state.tieBreak.eligibleTeamIds = [];
+            state.tieBreak.eliminatedTeamIds = [];
+            state.tieBreak.timerRunning = false;
+            state.tieBreak.timerEndTime = null;
+            state.tieBreak.winnerTeamId = null;
+        }
         state.turnOrder = [];
         updateTurnOrder(state, false);
         broadcastState(socket);
@@ -3985,13 +4571,25 @@ if (newCount < 2 || newCount > 6) return;
             }
         }
         
-        // Ngăn đội chính bấm chuông giành quyền trong câu hỏi của chính họ
-        if (state.currentQuestion && state.currentQuestion.active && state.currentQuestion.mainTeamId != null && Number(state.currentQuestion.mainTeamId) === Number(teamId)) return;
+        // Kiểm tra điều kiện Câu Hỏi Phụ (Tie-Breaker): chỉ đội đồng điểm được chọn và chưa bị loại ở câu phụ hiện tại mới được bấm chuông!
+        const isTieBreakBuzz = Boolean(state.tieBreak && state.tieBreak.active);
+        if (isTieBreakBuzz) {
+            const elig = Array.isArray(state.tieBreak.eligibleTeamIds) ? state.tieBreak.eligibleTeamIds.map(Number) : [];
+            const elim = Array.isArray(state.tieBreak.eliminatedTeamIds) ? state.tieBreak.eliminatedTeamIds.map(Number) : [];
+            if (!elig.includes(Number(teamId)) || elim.includes(Number(teamId))) {
+                return;
+            }
+        } else {
+            // Ngăn đội chính bấm chuông giành quyền trong câu hỏi của chính họ
+            if (state.currentQuestion && state.currentQuestion.active && state.currentQuestion.mainTeamId != null && Number(state.currentQuestion.mainTeamId) === Number(teamId)) return;
+        }
+
+        const maxBuzzWindowMs = isTieBreakBuzz ? ((state.tieBreak.durationMs || 15000) + 1500) : 5000;
 
         let isNewBuzz = false;
         if (state.buzzerUnlockTime && state.buzzTimes && typeof state.buzzTimes[teamId] !== 'number') {
             let elapsed = Date.now() - state.buzzerUnlockTime;
-            if (elapsed <= 5000) {
+            if (elapsed <= maxBuzzWindowMs) {
                 state.buzzTimes[teamId] = elapsed;
                 isNewBuzz = true;
             }
@@ -3999,9 +4597,38 @@ if (newCount < 2 || newCount > 6) return;
 
         if (!state.isBuzzerLocked && state.buzzedTeam === null && !state.pendingBuzzerTeam) {
             playSoundInRoom(socket, 'buzzed');
-            
-            let delay = state.settings && state.settings.buzzerDelayMs !== undefined ? state.settings.buzzerDelayMs : 500;
             const roomPin = socket.currentRoomPin || (state && state.roomPIN) || null;
+
+            if (isTieBreakBuzz) {
+                // Câu hỏi phụ: dừng đồng hồ tức thì, lưu thời gian còn lại, khóa chuông và công bố ngay đội bấm!
+                pauseTieBreakTimerForRoom(roomPin, state);
+                state.isBuzzerLocked = true;
+                state.buzzedTeam = teamId;
+                const buzzedPayload = {
+                    buzzedTeam: teamId,
+                    buzzTimes: state.buzzTimes,
+                    pin: roomPin,
+                    isTieBreak: true,
+                    remainingMs: state.tieBreak.remainingMs
+                };
+                if (roomPin) {
+                    io.to(roomPin).emit('buzzed', buzzedPayload);
+                    io.to(roomPin).emit('pauseCountdown');
+                    io.sockets.sockets.forEach(s => {
+                        if (s.currentRoomPin === roomPin) {
+                            s.emit('buzzed', buzzedPayload);
+                            s.emit('pauseCountdown');
+                        }
+                    });
+                } else {
+                    io.emit('buzzed', buzzedPayload);
+                    io.emit('pauseCountdown');
+                }
+                broadcastState(socket);
+                return;
+            }
+
+            let delay = state.settings && state.settings.buzzerDelayMs !== undefined ? state.settings.buzzerDelayMs : 500;
             if (delay > 0) {
                 state.pendingBuzzerTeam = teamId;
                 setRoomBuzzerDelayTimer(roomPin, setTimeout(() => {

@@ -44,6 +44,12 @@
         return /\b(huong dan|guide|readme|instruction|info|thong tin|cover|bia|gioi thieu|luu y|note|ghi chu|summary|tong hop|mau huong dan)\b/.test(n);
     }
 
+    function isTieBreakSheetName(name) {
+        const n = normText(name).replace(/[_\-]+/g, ' ');
+        if (!n) return false;
+        return /\b(cau hoi phu|cau phu|tie break|tiebreak|sudden death|chp|phu)\b/.test(n);
+    }
+
     function detectPointBucket(val, opts) {
         const options = opts || {};
         const n = normText(val);
@@ -747,15 +753,38 @@
             return { name, matrix, merges, verticalMergeCols };
         });
 
+        // Tự động trích xuất sheet Câu Hỏi Phụ (nếu có)
+        const tiebreakQuestions = [];
+        const mainSheets = [];
+        for (const s of sheets) {
+            if (isTieBreakSheetName(s.name)) {
+                const tbRes = tryParseFlatTable(s, 10) || tryParseHeaderlessFallback(s);
+                if (tbRes && tbRes.questions) {
+                    for (const p of VALID_POINTS) {
+                        (tbRes.questions[p] || []).forEach(item => {
+                            if (cleanCell(item.q)) {
+                                tiebreakQuestions.push({ q: cleanCell(item.q), a: cleanCell(item.a), vid: cleanCell(item.vid) });
+                            }
+                        });
+                    }
+                }
+            } else {
+                mainSheets.push(s);
+            }
+        }
+
         // Priority 1: Multi-sheet by point level (10đ / 20đ / 40đ)
-        const multi = tryParseMultiSheet(sheets);
-        if (multi) return finalizeResult(multi);
+        const multi = tryParseMultiSheet(mainSheets);
+        if (multi) {
+            multi.tiebreak = tiebreakQuestions;
+            return finalizeResult(multi);
+        }
 
         // Priority 2: Scan non-guide sheets in order and pick the richest valid parse
         let best = null;
         let bestCount = 0;
 
-        for (const s of sheets) {
+        for (const s of mainSheets) {
             if (isGuideSheetName(s.name)) continue;
             const res = parseSheetObject(s);
             if (res) {
@@ -767,7 +796,10 @@
             }
         }
 
-        if (best) return finalizeResult(best);
+        if (best) {
+            best.tiebreak = tiebreakQuestions;
+            return finalizeResult(best);
+        }
 
         throw new Error(
             'Không nhận diện được câu hỏi trong file! Hãy đảm bảo file có ít nhất cột Câu hỏi & Đáp án (hỗ trợ 1 bảng có cột Điểm, 3 Sheet 10đ/20đ/40đ, 3 nhóm ngang, hoặc chia phần dọc).'
@@ -890,10 +922,17 @@
                 isValid: Boolean(cleanCell(item.q))
             }));
         }
+        res.tiebreak = (res.tiebreak || []).map((item, idx) => ({
+            stt: String(idx + 1),
+            q: cleanCell(item.q),
+            a: cleanCell(item.a),
+            vid: cleanCell(item.vid)
+        })).filter(x => x.q);
         res.stats = {
             10: res.questions[10].length,
             20: res.questions[20].length,
             40: res.questions[40].length,
+            tiebreak: res.tiebreak.length,
             total: res.questions[10].length + res.questions[20].length + res.questions[40].length
         };
         res.warnings = res.warnings || [];

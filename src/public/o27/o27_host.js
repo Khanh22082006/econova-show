@@ -75,9 +75,9 @@
             postToFrame({ type: 'o27:state', state });
         },
 
-        onStartCountdown(seconds, isBuzzer = false) {
+        onStartCountdown(seconds, isBuzzer = false, startProgress = 0) {
             if (!latestState || !isO27Theme(latestState.settings?.theme)) return;
-            postToFrame({ type: 'o27:countdown', seconds, isBuzzer: Boolean(isBuzzer) });
+            postToFrame({ type: 'o27:countdown', seconds, isBuzzer: Boolean(isBuzzer), startProgress: Number(startProgress) || 0 });
         },
 
         onStopCountdown() {

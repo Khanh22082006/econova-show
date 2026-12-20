@@ -481,6 +481,9 @@ function activateQuestionBankInAdmin(cleanedData, labelName, slotId) {
             '40': cleanedData[40].length
         });
         if (slotId) window.socket.emit('setActiveBankSlot', slotId);
+        if (lastParseReport && Array.isArray(lastParseReport.tiebreak) && lastParseReport.tiebreak.length > 0) {
+            window.socket.emit('tieBreakConfigure', { questions: lastParseReport.tiebreak });
+        }
     }
     if (typeof window.saveQuestionBankToLocalStorage === 'function') {
         window.saveQuestionBankToLocalStorage(labelName, slotId || 'excel');

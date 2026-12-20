@@ -803,8 +803,168 @@
             'countdown_30s': '/sounds/countdown_30s.mp3?v=s2',
             'finish_turn': '/sounds/finish_turn.mp3',
             'on_stage': '/sounds/on_stage.mp3?v=s2c',
-            'choose_package': '/sounds/choose_package.mp3?v=s2d'
+            'choose_package': '/sounds/choose_package.mp3?v=s2d',
+            // Ceremonial / Stage Stings
+            'show_intro': '/sounds/show_intro.mp3',
+            'section_intro': '/sounds/section_intro.mp3',
+            'contestant_intro': '/sounds/contestant_intro.mp3',
+            'adviser': '/sounds/adviser.mp3',
+            'summary': '/sounds/summary.mp3',
+            'summary_rank_1': '/sounds/summary_rank_1.mp3',
+            'blank_space': '/sounds/blank_space.mp3',
+            // Tie-Breaker SFX
+            'tiebreak_start': '/sounds/tiebreak_start.mp3',
+            'tiebreak_open': '/sounds/tiebreak_open.mp3',
+            'tiebreak_15s': '/sounds/tiebreak_15s.mp3'
         };
+
+        // Dual-Bus Broadcast Audio Engine (BGM Bus + SFX Bus + Auto-Ducking)
+        const audioMixerConfig = {
+            bgmVolume: 0.45,
+            sfxVolume: 1.0,
+            autoDuck: true,
+            muted: false,
+            bgmLoop: true
+        };
+        let bgmAudioEl = null;
+        let bgmFadeTimer = null;
+        let bgmDuckTimeout = null;
+        let bgmIsDucked = false;
+        let activeSfxElements = new Set();
+        let activeWebAudioSources = new Set();
+        let activeTieBreakAudio = null;
+
+        function getTargetBgmVol() {
+            if (audioMixerConfig.muted) return 0;
+            const base = Math.max(0, Math.min(1, audioMixerConfig.bgmVolume));
+            return (bgmIsDucked && audioMixerConfig.autoDuck) ? (base * 0.22) : base;
+        }
+
+        function rampBgmVolume(targetVol, durationMs = 500, onDone) {
+            if (!bgmAudioEl) { if (onDone) onDone(); return; }
+            if (bgmFadeTimer) clearInterval(bgmFadeTimer);
+            const startVol = bgmAudioEl.volume;
+            const steps = Math.max(1, Math.round(durationMs / 30));
+            let step = 0;
+            bgmFadeTimer = setInterval(() => {
+                step++;
+                const ratio = Math.min(1, step / steps);
+                try { bgmAudioEl.volume = Math.max(0, Math.min(1, startVol + (targetVol - startVol) * ratio)); } catch(e) {}
+                if (ratio >= 1) {
+                    clearInterval(bgmFadeTimer);
+                    bgmFadeTimer = null;
+                    if (onDone) onDone();
+                }
+            }, 30);
+        }
+
+        function triggerBgmDuck(holdMs = 3500) {
+            if (!audioMixerConfig.autoDuck || !bgmAudioEl || bgmAudioEl.paused) return;
+            bgmIsDucked = true;
+            rampBgmVolume(getTargetBgmVol(), 220);
+            if (bgmDuckTimeout) clearTimeout(bgmDuckTimeout);
+            bgmDuckTimeout = setTimeout(() => {
+                bgmIsDucked = false;
+                rampBgmVolume(getTargetBgmVol(), 850);
+            }, Math.max(1200, holdMs));
+        }
+
+        function playBgmTrack(url, loop = true, fadeMs = 900) {
+            if (!url) return;
+            if (!bgmAudioEl) {
+                bgmAudioEl = new Audio();
+                bgmAudioEl.preload = 'auto';
+            }
+            if (bgmFadeTimer) { clearInterval(bgmFadeTimer); bgmFadeTimer = null; }
+            const startPlay = () => {
+                bgmAudioEl.src = url;
+                bgmAudioEl.loop = Boolean(loop);
+                bgmAudioEl.currentTime = 0;
+                bgmAudioEl.volume = 0;
+                const p = bgmAudioEl.play();
+                if (p !== undefined) {
+                    p.then(() => {
+                        rampBgmVolume(getTargetBgmVol(), fadeMs);
+                    }).catch(() => {
+                        const btn = document.getElementById('audioUnlockFloatingBtn');
+                        if (btn) btn.style.display = 'flex';
+                    });
+                }
+            };
+            if (!bgmAudioEl.paused && bgmAudioEl.src) {
+                rampBgmVolume(0, 320, () => { bgmAudioEl.pause(); startPlay(); });
+            } else {
+                startPlay();
+            }
+        }
+
+        function stopBgmTrack(fadeMs = 900) {
+            if (!bgmAudioEl) return;
+            if (bgmDuckTimeout) { clearTimeout(bgmDuckTimeout); bgmDuckTimeout = null; }
+            bgmIsDucked = false;
+            if (bgmAudioEl.paused) return;
+            rampBgmVolume(0, Math.max(100, fadeMs), () => {
+                try { bgmAudioEl.pause(); bgmAudioEl.currentTime = 0; } catch(e) {}
+            });
+        }
+
+        function playSfxFromUrl(url) {
+            if (!url || audioMixerConfig.muted) return;
+            try {
+                const a = new Audio(url);
+                a.volume = Math.max(0, Math.min(1, audioMixerConfig.sfxVolume));
+                activeSfxElements.add(a);
+                a.onended = () => activeSfxElements.delete(a);
+                a.onerror = () => activeSfxElements.delete(a);
+                triggerBgmDuck(4000);
+                a.play().catch(() => {});
+            } catch(e) {}
+        }
+
+        function stopAllBroadcastAudio() {
+            stopCountdownAudio();
+            stopTieBreakAudio();
+            stopBgmTrack(250);
+            activeWebAudioSources.forEach(s => { try { s.stop(0); } catch(e) {} });
+            activeWebAudioSources.clear();
+            activeSfxElements.forEach(a => { try { a.pause(); a.currentTime = 0; } catch(e) {} });
+            activeSfxElements.clear();
+            document.querySelectorAll('audio').forEach(a => { try { a.pause(); a.currentTime = 0; } catch(e) {} });
+        }
+
+        function playTieBreakCountdownAudio(elapsedMs = 0) {
+            stopTieBreakAudio();
+            stopCountdownAudio();
+            if (audioMixerConfig.muted) return;
+            try {
+                activeTieBreakAudio = new Audio('/sounds/tiebreak_15s.mp3');
+                activeTieBreakAudio.volume = Math.max(0, Math.min(1, audioMixerConfig.sfxVolume));
+                const seekSec = Math.max(0, (Number(elapsedMs) || 0) / 1000);
+                activeTieBreakAudio.addEventListener('loadedmetadata', () => {
+                    if (activeTieBreakAudio && seekSec > 0 && seekSec < activeTieBreakAudio.duration) {
+                        activeTieBreakAudio.currentTime = seekSec;
+                    }
+                }, { once: true });
+                if (seekSec > 0) {
+                    try { activeTieBreakAudio.currentTime = seekSec; } catch(e) {}
+                }
+                triggerBgmDuck(16000);
+                activeTieBreakAudio.play().catch(() => {});
+            } catch(e) {}
+        }
+
+        function pauseTieBreakAudio() {
+            if (activeTieBreakAudio) {
+                try { activeTieBreakAudio.pause(); } catch(e) {}
+            }
+        }
+
+        function stopTieBreakAudio() {
+            if (activeTieBreakAudio) {
+                try { activeTieBreakAudio.pause(); activeTieBreakAudio.currentTime = 0; } catch(e) {}
+                activeTieBreakAudio = null;
+            }
+        }
 
         async function initAudioContext() {
             try {
@@ -864,26 +1024,37 @@
         }
 
         function playSound(soundId) {
+            if (audioMixerConfig.muted) return;
             const isCountdown = typeof soundId === 'string' && soundId.startsWith('countdown_');
             if (isCountdown || soundId === 'correct' || soundId === 'wrong' || soundId === 'buzzed' || soundId === 'buzzer_5s' || soundId === 'finish_turn') {
                 stopCountdownAudio();
+                pauseTieBreakAudio();
             }
+            const duckDuration = isCountdown ? ((parseInt(soundId.replace(/\D/g, ''), 10) || 15) * 1000 + 1000) : 3800;
+            triggerBgmDuck(duckDuration);
+
             if (audioCtx && audioBuffers[soundId]) {
                 try {
                     const source = audioCtx.createBufferSource();
                     source.buffer = audioBuffers[soundId];
-                    source.connect(audioCtx.destination);
-                    if (isCountdown) {
-                        activeCountdownSource = source;
-                        source.onended = () => { if (activeCountdownSource === source) activeCountdownSource = null; };
-                    }
+                    const gainNode = audioCtx.createGain();
+                    gainNode.gain.value = Math.max(0, Math.min(1, audioMixerConfig.sfxVolume));
+                    source.connect(gainNode);
+                    gainNode.connect(audioCtx.destination);
+                    activeWebAudioSources.add(source);
+                    source.onended = () => {
+                        activeWebAudioSources.delete(source);
+                        if (activeCountdownSource === source) activeCountdownSource = null;
+                    };
+                    if (isCountdown) activeCountdownSource = source;
                     source.start(0);
                     return;
                 } catch(e) {}
             }
-            // Fallback to HTML5 audio element
+            // Fallback to HTML5 audio element or direct URL from soundFiles
             const el = document.getElementById('snd_' + soundId);
             if (el) {
+                el.volume = Math.max(0, Math.min(1, audioMixerConfig.sfxVolume));
                 el.currentTime = 0;
                 const p = el.play();
                 if (p !== undefined) {
@@ -893,12 +1064,51 @@
                         if (btn) btn.style.display = 'flex';
                     });
                 }
+            } else if (soundFiles[soundId]) {
+                playSfxFromUrl(soundFiles[soundId]);
             }
         }
         if (socket && typeof socket.on === 'function') {
             socket.on('playSound', (soundId) => {
                 playSound(soundId);
                 if (window.EconovaO27) window.EconovaO27.onPlaySound(soundId);
+            });
+            socket.on('audio:command', (cmd) => {
+                if (!cmd || typeof cmd !== 'object') return;
+                if (cmd.action === 'playBgm') {
+                    if (typeof cmd.volume === 'number') audioMixerConfig.bgmVolume = cmd.volume;
+                    audioMixerConfig.bgmLoop = cmd.loop !== undefined ? Boolean(cmd.loop) : true;
+                    playBgmTrack(cmd.url, audioMixerConfig.bgmLoop, cmd.fadeMs ?? 900);
+                } else if (cmd.action === 'stopBgm') {
+                    stopBgmTrack(cmd.fadeMs ?? 900);
+                } else if (cmd.action === 'playSfxUrl') {
+                    playSfxFromUrl(cmd.url);
+                } else if (cmd.action === 'setConfig' && cmd.config) {
+                    Object.assign(audioMixerConfig, cmd.config);
+                    if (bgmAudioEl) {
+                        bgmAudioEl.loop = Boolean(audioMixerConfig.bgmLoop);
+                        if (!bgmAudioEl.paused) rampBgmVolume(getTargetBgmVol(), 200);
+                    }
+                } else if (cmd.action === 'stopAll') {
+                    stopAllBroadcastAudio();
+                }
+            });
+            socket.on('startTieBreakCountdown', (data) => {
+                if (!data) return;
+                const remSec = Math.max(0.2, (data.remainingMs || 15000) / 1000);
+                const totalMs = data.totalMs || 15000;
+                const elapsedMs = data.elapsedMs || 0;
+                const startProg = Math.max(0, Math.min(0.99, elapsedMs / totalMs));
+                playTieBreakCountdownAudio(elapsedMs);
+                if (window.EconovaO27) window.EconovaO27.onStartCountdown(remSec, true, startProg);
+            });
+            socket.on('pauseCountdown', () => {
+                pauseTieBreakAudio();
+                stopCountdownAudio();
+            });
+            socket.on('stopCountdown', () => {
+                stopTieBreakAudio();
+                stopCountdownAudio();
             });
         }
 
@@ -2209,7 +2419,7 @@
 
             var hsbDef = document.getElementById('defaultHopeStarBadge');
             var hsbAsc = document.getElementById('ascendHopeStarBadge');
-            if (q && q.hopeStar && q.active) {
+            if (q && (q.isHopeStar || q.hopeStar) && (q.active || state.lockedPackage)) {
                 if (hsbDef) { hsbDef.style.display = 'block'; hsbDef.classList.add('active'); }
                 if (hsbAsc) { hsbAsc.style.display = 'block'; hsbAsc.classList.add('active'); }
             } else {

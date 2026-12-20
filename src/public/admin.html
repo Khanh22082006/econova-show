@@ -679,6 +679,8 @@
         <div class="sticky-right">
             <button type="button" class="sticky-btn accent" onclick="openAdminDrawer('prep')" title="Mở ngăn kéo Bộ đề Excel, Video & Tên đội">📁 Bộ đề &amp; Đội</button>
             <button type="button" class="sticky-btn accent" onclick="openAdminDrawer('scoreboard')" title="Mở Bảng điểm tổng & Preview đồ hoạ">🏆 Bảng điểm</button>
+            <button type="button" class="sticky-btn" id="btnOpenTieBreak" onclick="openTieBreakModal()" title="Câu Hỏi Phụ (Phân định đồng điểm)" style="border-color:rgba(168,85,247,0.5); color:#e9d5ff;">⚡ Câu phụ</button>
+            <button type="button" class="sticky-btn" id="btnOpenAudioStudio" onclick="openAudioStudioModal()" title="Hệ thống âm thanh sự kiện (BGM + SFX + Upload)" style="border-color:rgba(6,182,212,0.5); color:#a5f3fc;"><span id="audioBgmLiveDot" style="display:none; width:7px; height:7px; border-radius:50%; background:#10b981; box-shadow:0 0 8px #10b981; margin-right:5px;"></span>🎵 Audio</button>
             <button type="button" class="sticky-btn" onclick="copyQuickRoomLinks()" title="Sao chép nhanh link phòng">🔗 Links</button>
             <button type="button" class="sticky-btn" onclick="toggleHotkeyModal()" title="Phím tắt (?)">⌨️</button>
             <button type="button" class="sticky-btn" onclick="window.location.href='./index.html'" title="Trang chủ">🏠</button>
@@ -2652,8 +2654,8 @@
             let disabled = false;
 
             if (hopeStarOn) {
-                label = '⭐ TẮT NS HY VỌNG';
-                bg = '#e74c3c';
+                label = state.hopeStarPendingNext ? '⭐ TẮT NS HY VỌNG (CHỜ CÂU SAU)' : '⭐ TẮT NS HY VỌNG';
+                bg = state.hopeStarPendingNext ? '#d97706' : '#e74c3c';
                 disabled = false;
             } else if (allFinished) {
                 label = '⭐ NS HY VỌNG';
@@ -2775,8 +2777,8 @@
                 }
                 
                 currentVideoUrl = vid;
-                // Chỉ giữ isHopeStar nếu đang chuẩn bị mở câu 1 (currentIndex === -1) và đã bật sao trước đó
-                let isHopeStar = (pkg.currentIndex === -1 && currentState && currentState.currentQuestion && currentState.currentQuestion.isHopeStar) ? true : false;
+                // Giữ isHopeStar nếu Admin đã bật sẵn cho câu sắp mở (Q1, Q2, Q3...)
+                let isHopeStar = Boolean(currentState && (currentState.hopeStarPendingNext || (pkg.currentIndex === -1 && currentState.currentQuestion && currentState.currentQuestion.isHopeStar)));
                 socket.emit('nextQuestionInPackage', { text: text, answer: answer, vid: vid, idx: newIdx, revealOnly: false, isHopeStar: isHopeStar });
             } else {
                 adminSelectedQuestions = [];
@@ -5083,6 +5085,8 @@
 
             // Hope Star Button Update (1 lần/đội + khoá khi đã dùng hoặc hết lượt)
             syncHopeStarButtons(state);
+            if (typeof syncAudioStudioUI === 'function') syncAudioStudioUI(state);
+            if (typeof syncTieBreakUI === 'function') syncTieBreakUI(state);
 
             // 5. Scoreboard
             const container = document.getElementById('team-container');
@@ -5985,6 +5989,541 @@
             </div>
         </div>
     </div>
+    <!-- BROADCAST AUDIO STUDIO MODAL -->
+    <div id="audioStudioModal" onclick="if(event.target===this) closeAudioStudioModal()" style="display:none; position:fixed; inset:0; background:rgba(2,6,23,0.82); backdrop-filter:blur(8px); z-index:9960; align-items:center; justify-content:center; padding:14px;">
+        <div style="background:#0b1120; border:1px solid rgba(6,182,212,0.4); box-shadow:0 24px 64px rgba(0,0,0,0.75); width:min(960px, 96vw); max-height:90vh; border-radius:16px; display:flex; flex-direction:column; padding:16px 20px; color:#f1f5f9;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-bottom:10px; border-bottom:1px solid rgba(148,163,184,0.16); flex-wrap:wrap;">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <h2 style="margin:0; border:none; padding:0; font-size:16px; color:#67e8f9;">🎛️ Broadcast Audio Studio</h2>
+                    <span id="audioNowPlayingText" style="font-size:12px; font-weight:700; color:#94a3b8;">⏸ Nhạc nền đang tắt</span>
+                </div>
+                <div style="display:flex; gap:6px; align-items:center;">
+                    <button type="button" class="btn-red" style="width:auto; padding:6px 12px; font-size:12px; font-weight:800;" onclick="audioStopAllNow()">⏹ DỪNG TẤT CẢ</button>
+                    <button type="button" class="btn-secondary" style="width:auto; padding:6px 12px; font-size:12px;" onclick="closeAudioStudioModal()">✕ Đóng</button>
+                </div>
+            </div>
+
+            <!-- Master Mixer Controls -->
+            <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; background:rgba(8,12,22,0.85); border:1px solid rgba(148,163,184,0.16); border-radius:12px; padding:10px 14px; margin:12px 0;">
+                <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:190px;">
+                    <span style="font-size:12px; font-weight:700; color:#6ee7b7; white-space:nowrap;">🎶 BGM:</span>
+                    <input type="range" id="audioBgmVol" min="0" max="100" value="45" oninput="audioUpdateSliderConfig()" style="flex:1; margin:0;">
+                    <span id="audioBgmVolLbl" style="font-size:12px; font-weight:800; width:36px; text-align:right;">45%</span>
+                </div>
+                <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:190px;">
+                    <span style="font-size:12px; font-weight:700; color:#67e8f9; white-space:nowrap;">🎺 SFX:</span>
+                    <input type="range" id="audioSfxVol" min="0" max="100" value="100" oninput="audioUpdateSliderConfig()" style="flex:1; margin:0;">
+                    <span id="audioSfxVolLbl" style="font-size:12px; font-weight:800; width:36px; text-align:right;">100%</span>
+                </div>
+                <label style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:700; color:#e2e8f0; cursor:pointer; white-space:nowrap;">
+                    <input type="checkbox" id="audioAutoDuckChk" checked onchange="audioUpdateSliderConfig()"> 🦆 Tự hạ BGM khi có SFX
+                </label>
+                <label style="display:flex; align-items:center; gap:6px; font-size:12px; font-weight:700; color:#e2e8f0; cursor:pointer; white-space:nowrap;">
+                    <input type="checkbox" id="audioBgmLoopChk" checked onchange="audioUpdateSliderConfig()"> 🔁 Lặp BGM
+                </label>
+                <button type="button" id="audioMuteBtn" class="btn-secondary" style="width:auto; padding:5px 11px; font-size:12px;" onclick="audioToggleMute()">🔊 Đang bật tiếng</button>
+            </div>
+
+            <!-- 3 Audio Tabs -->
+            <div style="display:flex; gap:6px; margin-bottom:12px;">
+                <button type="button" id="audioTabBtn_bgm" class="eco-pill-btn active" onclick="switchAudioTab('bgm')">🎶 Nhạc nền (BGM)</button>
+                <button type="button" id="audioTabBtn_sfx" class="eco-pill-btn" onclick="switchAudioTab('sfx')">🎺 Nghi thức &amp; Sân khấu</button>
+                <button type="button" id="audioTabBtn_custom" class="eco-pill-btn" onclick="switchAudioTab('custom')">📂 Nhạc tùy chỉnh (Upload)</button>
+            </div>
+
+            <div id="audioStudioBody" style="flex:1; overflow-y:auto; padding-right:4px;"></div>
+        </div>
+    </div>
+
+    <!-- TIE-BREAKER (CÂU HỎI PHỤ) CONSOLE MODAL -->
+    <div id="tieBreakModal" onclick="if(event.target===this) closeTieBreakModal()" style="display:none; position:fixed; inset:0; background:rgba(2,6,23,0.82); backdrop-filter:blur(8px); z-index:9955; align-items:center; justify-content:center; padding:14px;">
+        <div style="background:#0b1120; border:1px solid rgba(168,85,247,0.45); box-shadow:0 24px 64px rgba(0,0,0,0.75); width:min(980px, 96vw); max-height:90vh; border-radius:16px; display:flex; flex-direction:column; padding:16px 20px; color:#f1f5f9;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-bottom:10px; border-bottom:1px solid rgba(148,163,184,0.16); flex-wrap:wrap;">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <h2 style="margin:0; border:none; padding:0; font-size:16px; color:#e9d5ff;">⚡ Bảng Điều Khiển Câu Hỏi Phụ (Tie-Breaker)</h2>
+                    <span id="tbLiveClock" style="font-family:Orbitron,monospace; font-size:20px; font-weight:900; color:#fcd34d; background:rgba(15,23,42,0.9); border:1px solid rgba(251,191,36,0.4); padding:3px 12px; border-radius:8px;">15.0s</span>
+                </div>
+                <div style="display:flex; gap:6px; align-items:center;">
+                    <button type="button" class="btn-purple" style="width:auto; padding:6px 11px; font-size:12px;" onclick="socket.emit('playSound','tiebreak_start')">🎺 Nhạc mở Câu phụ</button>
+                    <button type="button" class="btn-red" style="width:auto; padding:6px 11px; font-size:12px;" onclick="tbExitMode()">🔙 Thoát Câu phụ</button>
+                    <button type="button" class="btn-secondary" style="width:auto; padding:6px 11px; font-size:12px;" onclick="closeTieBreakModal()">✕ Ẩn cửa sổ</button>
+                </div>
+            </div>
+
+            <!-- Team Selection & Rules -->
+            <div style="background:rgba(8,12,22,0.85); border:1px solid rgba(148,163,184,0.16); border-radius:12px; padding:10px 14px; margin:10px 0;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+                    <span style="font-size:12px; font-weight:800; color:#cbd5e1;">👥 Chọn các đội tham gia Câu hỏi phụ (chỉ đội được chọn mới mở chuông):</span>
+                    <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                        <button type="button" class="btn-orange" style="width:auto; padding:5px 10px; font-size:11.5px;" onclick="tbAutoSelectTiedTeams()">⚡ Tự chọn đội đồng điểm</button>
+                        <select id="tbDurationSelect" onchange="tbUpdateConfig()" style="width:auto; margin:0; padding:5px 8px; font-size:12px;">
+                            <option value="10">⏱ 10 giây</option>
+                            <option value="15" selected>⏱ 15 giây</option>
+                            <option value="20">⏱ 20 giây</option>
+                        </select>
+                        <select id="tbAwardPtsSelect" onchange="tbUpdateConfig()" style="width:auto; margin:0; padding:5px 8px; font-size:12px;">
+                            <option value="0" selected>🏆 Phân định (0đ)</option>
+                            <option value="10">➕ Cộng +10đ</option>
+                            <option value="20">➕ Cộng +20đ</option>
+                        </select>
+                    </div>
+                </div>
+                <div id="tbTeamsWrap" style="display:flex; gap:8px; flex-wrap:wrap;"></div>
+            </div>
+
+            <!-- Live Question & Judge Controls -->
+            <div style="background:rgba(15,23,42,0.88); border:1px solid rgba(139,92,246,0.35); border-radius:12px; padding:12px 14px; margin-bottom:10px;">
+                <div id="tbBuzzStatusBanner" style="font-size:12.5px; margin-bottom:8px;"></div>
+                <div id="tbLiveQuestionText" style="font-size:14.5px; font-weight:700; color:#fff; line-height:1.4; margin-bottom:5px;"></div>
+                <div style="font-size:12.5px; color:#5eead4; margin-bottom:10px;">💡 Đáp án: <strong id="tbLiveAnswerText">—</strong></div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button type="button" id="tbStartResumeBtn" class="btn-green" style="flex:1.3; padding:10px; font-weight:800;" onclick="tbStartOrResume()">⏱ BẮT ĐẦU (15s)</button>
+                    <button type="button" class="btn-yellow" style="flex:0.8; padding:10px; font-weight:800;" onclick="tbPause()">⏸ TẠM DỪNG</button>
+                    <button type="button" id="tbBtnCorrect" class="btn-blue" style="flex:1.1; padding:10px; font-weight:800;" onclick="tbJudgeCorrect()">✅ ĐÚNG (THẮNG!)</button>
+                    <button type="button" id="tbBtnWrong" class="btn-red" style="flex:1.2; padding:10px; font-weight:800;" onclick="tbJudgeWrong()">❌ SAI (LOẠI ĐỘI NÀY)</button>
+                    <button type="button" class="btn-orange" style="flex:0.9; padding:10px; font-weight:800;" onclick="socket.emit('playSound','summary_rank_1')">🏆 Fanfare</button>
+                </div>
+            </div>
+
+            <!-- Quick Add + Tie-Break Question Bank -->
+            <div style="display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+                <input type="text" id="tbNewQInput" placeholder="Nhập nhanh nội dung câu hỏi phụ..." style="flex:2; min-width:220px; margin:0;">
+                <input type="text" id="tbNewAInput" placeholder="Đáp án..." style="flex:1; min-width:140px; margin:0;">
+                <button type="button" class="btn-purple" style="width:auto; padding:8px 14px; font-weight:700;" onclick="tbAddQuickQuestion()">➕ Thêm câu phụ</button>
+            </div>
+            <div id="tbQuestionsList" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:7px; padding-right:4px;"></div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // BROADCAST AUDIO STUDIO (BGM + CEREMONIAL SFX + CUSTOM UPLOAD)
+        // =========================================================================
+        const BUILTIN_BGM_TRACKS = [
+            { id: 'bgm_light', name: 'Nhạc nền nhẹ (Đón khách / MC)', url: '/sounds/bgm_light.mp3', tag: 'Êm dịu' },
+            { id: 'bgm_inspire', name: 'Nhạc truyền cảm hứng (Chờ điểm)', url: '/sounds/bgm_inspire.mp3', tag: 'Học thuật' },
+            { id: 'bgm_energetic', name: 'Nhạc sôi động (Giải lao / Chuyển phần)', url: '/sounds/bgm_energetic.mp3', tag: 'Năng lượng' },
+            { id: 'bgm_award', name: 'Nhạc trao giải & Vinh danh', url: '/sounds/bgm_award.mp3', tag: 'Trang trọng' },
+            { id: 'bgm_ending', name: 'Nhạc kết chương trình', url: '/sounds/bgm_ending.mp3', tag: 'Kết màn' }
+        ];
+        const BUILTIN_STAGE_SFX = [
+            { id: 'show_intro', label: '🎬 Mở màn chương trình', color: '#6366f1' },
+            { id: 'section_intro', label: '🚀 Giới thiệu vòng thi', color: '#0284c7' },
+            { id: 'contestant_intro', label: '👥 Giới thiệu đội thi', color: '#0ea5e9' },
+            { id: 'adviser', label: '🎓 Ban Giám Khảo / Cố vấn', color: '#8b5cf6' },
+            { id: 'on_stage', label: '🎤 Mời lên sân khấu', color: '#a855f7' },
+            { id: 'summary', label: '📊 Tổng kết Bảng điểm', color: '#059669' },
+            { id: 'summary_rank_1', label: '🏆 Vinh danh Quán quân', color: '#d97706' },
+            { id: 'blank_space', label: '⚡ Stinger chuyển cảnh', color: '#475569' },
+            { id: 'tiebreak_start', label: '🔥 Mở phần Câu hỏi phụ', color: '#db2777' },
+            { id: 'tiebreak_open', label: '❓ Mở câu hỏi phụ', color: '#9333ea' },
+            { id: 'choose_package', label: '📦 Mở gói điểm', color: '#0d9488' },
+            { id: 'hope_star', label: '⭐ Ngôi sao Hy vọng', color: '#ea580c' },
+            { id: 'correct', label: '✅ Đúng', color: '#10b981' },
+            { id: 'wrong', label: '❌ Sai', color: '#e11d48' },
+            { id: 'buzzed', label: '🔔 Tiếng bấm chuông', color: '#f59e0b' },
+            { id: 'finish_turn', label: '🏁 Kết thúc lượt thi', color: '#334155' }
+        ];
+        let customAudioLibrary = [];
+        let activeAudioTab = 'bgm';
+
+        function openAudioStudioModal() {
+            const modal = document.getElementById('audioStudioModal');
+            if (!modal) return;
+            modal.style.display = 'flex';
+            fetchCustomAudioLibrary();
+            renderAudioStudioBody();
+            if (currentState) syncAudioStudioUI(currentState);
+        }
+        function closeAudioStudioModal() {
+            const modal = document.getElementById('audioStudioModal');
+            if (modal) modal.style.display = 'none';
+        }
+        function switchAudioTab(tab) {
+            activeAudioTab = tab;
+            ['bgm', 'sfx', 'custom'].forEach(t => {
+                const btn = document.getElementById('audioTabBtn_' + t);
+                if (btn) btn.classList.toggle('active', t === tab);
+            });
+            renderAudioStudioBody();
+        }
+        function fetchCustomAudioLibrary() {
+            fetch('/api/audio/custom')
+                .then(r => r.json())
+                .then(d => {
+                    if (d && d.success && Array.isArray(d.sounds)) {
+                        customAudioLibrary = d.sounds;
+                        if (activeAudioTab === 'custom') renderAudioStudioBody();
+                    }
+                }).catch(() => {});
+        }
+        if (typeof socket !== 'undefined' && socket) {
+            socket.on('customAudioUpdated', (list) => {
+                if (Array.isArray(list)) {
+                    customAudioLibrary = list;
+                    if (document.getElementById('audioStudioModal')?.style.display === 'flex') renderAudioStudioBody();
+                }
+            });
+        }
+        function audioTriggerBgm(id, url, name) {
+            const ac = (currentState && currentState.audioConsole) || {};
+            if (ac.bgmPlaying && (ac.bgmId === id || ac.bgmUrl === url)) {
+                socket.emit('audioStopBgm', { fadeMs: 900 });
+            } else {
+                const loopEl = document.getElementById('audioBgmLoopChk');
+                socket.emit('audioPlayBgm', { id, url, name, loop: loopEl ? loopEl.checked : true, fadeMs: 900 });
+            }
+        }
+        function audioStopBgmNow() { socket.emit('audioStopBgm', { fadeMs: 800 }); }
+        function audioStopAllNow() { socket.emit('audioStopAll'); }
+        function audioUpdateSliderConfig() {
+            const bgmVol = (parseInt(document.getElementById('audioBgmVol')?.value, 10) || 45) / 100;
+            const sfxVol = (parseInt(document.getElementById('audioSfxVol')?.value, 10) || 100) / 100;
+            const autoDuck = Boolean(document.getElementById('audioAutoDuckChk')?.checked);
+            const bgmLoop = Boolean(document.getElementById('audioBgmLoopChk')?.checked);
+            const bLbl = document.getElementById('audioBgmVolLbl');
+            const sLbl = document.getElementById('audioSfxVolLbl');
+            if (bLbl) bLbl.textContent = Math.round(bgmVol * 100) + '%';
+            if (sLbl) sLbl.textContent = Math.round(sfxVol * 100) + '%';
+            socket.emit('audioSetConfig', { bgmVolume: bgmVol, sfxVolume: sfxVol, autoDuck, bgmLoop });
+        }
+        function audioToggleMute() {
+            const curMuted = Boolean(currentState && currentState.audioConsole && currentState.audioConsole.muted);
+            socket.emit('audioSetConfig', { muted: !curMuted });
+        }
+        function uploadCustomAudioFile() {
+            const fileInput = document.getElementById('customAudioFileInput');
+            const nameInput = document.getElementById('customAudioNameInput');
+            const catSelect = document.getElementById('customAudioCatSelect');
+            const statusEl = document.getElementById('customAudioUploadStatus');
+            const file = fileInput && fileInput.files && fileInput.files[0];
+            if (!file) { showAdminToast('Vui lòng chọn file âm thanh (.mp3, .wav, .ogg, .m4a)!', 'warning'); return; }
+            if (file.size > 25 * 1024 * 1024) { showAdminToast('File vượt quá giới hạn 25 MB!', 'error'); return; }
+            if (statusEl) statusEl.textContent = '⏳ Đang tải file lên server...';
+            const reader = new FileReader();
+            reader.onload = () => {
+                fetch('/api/audio/custom', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        name: (nameInput && nameInput.value.trim()) || file.name.replace(/\.[^.]+$/, ''),
+                        category: (catSelect && catSelect.value) || 'sfx',
+                        filename: file.name,
+                        dataBase64: reader.result
+                    })
+                }).then(r => r.json()).then(d => {
+                    if (d && d.success) {
+                        if (statusEl) statusEl.textContent = '✅ Đã tải lên thành công: ' + d.sound.name;
+                        if (fileInput) fileInput.value = '';
+                        if (nameInput) nameInput.value = '';
+                        customAudioLibrary = d.sounds || customAudioLibrary;
+                        renderAudioStudioBody();
+                        showAdminToast('🎵 Đã thêm âm thanh "' + d.sound.name + '"', 'success');
+                    } else {
+                        if (statusEl) statusEl.textContent = '❌ ' + ((d && d.message) || 'Lỗi upload');
+                    }
+                }).catch(err => {
+                    if (statusEl) statusEl.textContent = '❌ Lỗi mạng: ' + err.message;
+                });
+            };
+            reader.readAsDataURL(file);
+        }
+        function deleteCustomAudio(id) {
+            if (!confirm('Xóa file âm thanh tùy chỉnh này?')) return;
+            fetch('/api/audio/custom/' + encodeURIComponent(id), { method: 'DELETE' })
+                .then(r => r.json())
+                .then(d => {
+                    if (d && d.success) {
+                        customAudioLibrary = d.sounds || [];
+                        renderAudioStudioBody();
+                    }
+                }).catch(() => {});
+        }
+        function renderAudioStudioBody() {
+            const body = document.getElementById('audioStudioBody');
+            if (!body) return;
+            const ac = (currentState && currentState.audioConsole) || {};
+            if (activeAudioTab === 'bgm') {
+                const customBgms = customAudioLibrary.filter(x => x.category === 'bgm');
+                const allBgms = [...BUILTIN_BGM_TRACKS, ...customBgms.map(x => ({ id: x.id, name: x.name, url: x.url, tag: 'Tùy chỉnh' }))];
+                body.innerHTML = `<div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:10px;">` +
+                    allBgms.map(tr => {
+                        const playing = Boolean(ac.bgmPlaying && (ac.bgmId === tr.id || ac.bgmUrl === tr.url));
+                        const safeName = tr.name.replace(/'/g, "\\'");
+                        return `<div style="background:${playing ? 'rgba(16,185,129,0.16)' : 'rgba(15,23,42,0.8)'}; border:1px solid ${playing ? 'rgba(16,185,129,0.65)' : 'rgba(148,163,184,0.2)'}; border-radius:12px; padding:12px; display:flex; align-items:center; justify-content:space-between; gap:10px;">
+                            <div style="min-width:0;">
+                                <div style="font-size:13px; font-weight:800; color:#f8fafc; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${playing ? '🔊 ' : '🎶 '}${tr.name}</div>
+                                <div style="font-size:11px; color:${playing ? '#6ee7b7' : '#94a3b8'}; margin-top:2px;">${playing ? 'Đang phát (Loop mượt)' : tr.tag}</div>
+                            </div>
+                            <button type="button" class="${playing ? 'btn-red' : 'btn-green'}" style="width:auto; padding:7px 12px; font-size:12px; white-space:nowrap;" onclick="audioTriggerBgm('${tr.id}','${tr.url}','${safeName}')">${playing ? '⏹ Fade Dừng' : '▶ Phát'}</button>
+                        </div>`;
+                    }).join('') + `</div>`;
+            } else if (activeAudioTab === 'sfx') {
+                const customSfx = customAudioLibrary.filter(x => x.category !== 'bgm');
+                body.innerHTML = `<div style="display:grid; grid-template-columns:repeat(auto-fill,minmax(195px,1fr)); gap:8px;">` +
+                    BUILTIN_STAGE_SFX.map(s => `<button type="button" style="background:${s.color}; color:#fff; border:1px solid rgba(255,255,255,0.16); border-radius:10px; padding:11px 10px; font-size:12.5px; font-weight:700; cursor:pointer; text-align:left;" onclick="socket.emit('playSound','${s.id}')">${s.label}</button>`).join('') +
+                    customSfx.map(s => `<button type="button" style="background:#0f766e; color:#fff; border:1px solid rgba(94,234,212,0.4); border-radius:10px; padding:11px 10px; font-size:12.5px; font-weight:700; cursor:pointer; text-align:left;" onclick="socket.emit('audioPlayCustomSfx',{url:'${s.url}',name:'${s.name.replace(/'/g, "\\'")}'})">🎧 ${s.name}</button>`).join('') +
+                    `</div>`;
+            } else {
+                body.innerHTML = `
+                    <div style="background:rgba(15,23,42,0.85); border:1px solid rgba(56,189,248,0.28); border-radius:12px; padding:14px; margin-bottom:12px;">
+                        <div style="font-size:13px; font-weight:800; color:#67e8f9; margin-bottom:8px;">📤 Tải lên nhạc nền / hiệu ứng riêng cho sự kiện (tối đa 25MB)</div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                            <input type="text" id="customAudioNameInput" placeholder="Tên hiển thị (VD: Nhạc hiệu CLB EEC)" style="flex:1.4; min-width:170px; margin:0;">
+                            <select id="customAudioCatSelect" style="width:auto; min-width:130px; margin:0;">
+                                <option value="bgm">🎶 Nhạc nền (BGM)</option>
+                                <option value="sfx">🎺 Hiệu ứng (SFX)</option>
+                            </select>
+                            <input type="file" id="customAudioFileInput" accept=".mp3,.wav,.ogg,.m4a,.aac,.webm,.flac,audio/*" style="flex:1; min-width:180px; margin:0;">
+                            <button type="button" class="btn-green" style="width:auto; padding:8px 14px;" onclick="uploadCustomAudioFile()">⬆️ TẢI LÊN</button>
+                        </div>
+                        <div id="customAudioUploadStatus" style="font-size:12px; color:#94a3b8; margin-top:6px;"></div>
+                    </div>
+                    <div style="display:flex; flex-direction:column; gap:7px;">
+                        ${customAudioLibrary.length === 0 ? '<div style="text-align:center; color:#64748b; padding:18px;">Chưa có file âm thanh tùy chỉnh nào. Hãy tải lên từ máy của bạn!</div>' : customAudioLibrary.map(item => `
+                            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; background:rgba(15,23,42,0.75); border:1px solid rgba(148,163,184,0.18); border-radius:10px; padding:9px 12px;">
+                                <div style="min-width:0;">
+                                    <span style="font-size:11px; padding:2px 7px; border-radius:99px; background:${item.category==='bgm'?'rgba(16,185,129,0.2)':'rgba(99,102,241,0.22)'}; color:${item.category==='bgm'?'#6ee7b7':'#c7d2fe'}; font-weight:800; margin-right:6px;">${item.category==='bgm'?'BGM':'SFX'}</span>
+                                    <strong style="color:#f1f5f9; font-size:13px;">${item.name}</strong>
+                                    <span style="color:#64748b; font-size:11px; margin-left:6px;">(${Math.round((item.sizeBytes||0)/1024)} KB)</span>
+                                </div>
+                                <div style="display:flex; gap:6px; flex-shrink:0;">
+                                    ${item.category==='bgm'
+                                        ? `<button type="button" class="btn-green" style="width:auto; padding:5px 10px; font-size:12px;" onclick="audioTriggerBgm('${item.id}','${item.url}','${item.name.replace(/'/g, "\\'")}')">▶ Phát BGM</button>`
+                                        : `<button type="button" class="btn-blue" style="width:auto; padding:5px 10px; font-size:12px;" onclick="socket.emit('audioPlayCustomSfx',{url:'${item.url}',name:'${item.name.replace(/'/g, "\\'")}'})">▶ Phát SFX</button>`}
+                                    <button type="button" class="btn-red" style="width:auto; padding:5px 9px; font-size:12px;" onclick="deleteCustomAudio('${item.id}')">🗑️</button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>`;
+            }
+        }
+        function syncAudioStudioUI(state) {
+            const ac = (state && state.audioConsole) || {};
+            const dot = document.getElementById('audioBgmLiveDot');
+            if (dot) dot.style.display = ac.bgmPlaying ? 'inline-block' : 'none';
+            const np = document.getElementById('audioNowPlayingText');
+            if (np) {
+                np.textContent = ac.bgmPlaying ? ('🔊 Đang phát: ' + (ac.bgmName || ac.bgmId)) : '⏸ Nhạc nền đang tắt';
+                np.style.color = ac.bgmPlaying ? '#6ee7b7' : '#94a3b8';
+            }
+            const muteBtn = document.getElementById('audioMuteBtn');
+            if (muteBtn) {
+                muteBtn.textContent = ac.muted ? '🔇 ĐANG TẮT TIẾNG' : '🔊 Đang bật tiếng';
+                muteBtn.style.background = ac.muted ? '#e11d48' : '#334155';
+            }
+            const bVol = document.getElementById('audioBgmVol');
+            const sVol = document.getElementById('audioSfxVol');
+            const bLbl = document.getElementById('audioBgmVolLbl');
+            const sLbl = document.getElementById('audioSfxVolLbl');
+            if (bVol && document.activeElement !== bVol && typeof ac.bgmVolume === 'number') {
+                bVol.value = Math.round(ac.bgmVolume * 100);
+                if (bLbl) bLbl.textContent = Math.round(ac.bgmVolume * 100) + '%';
+            }
+            if (sVol && document.activeElement !== sVol && typeof ac.sfxVolume === 'number') {
+                sVol.value = Math.round(ac.sfxVolume * 100);
+                if (sLbl) sLbl.textContent = Math.round(ac.sfxVolume * 100) + '%';
+            }
+            const dk = document.getElementById('audioAutoDuckChk');
+            if (dk && typeof ac.autoDuck === 'boolean') dk.checked = ac.autoDuck;
+            const lp = document.getElementById('audioBgmLoopChk');
+            if (lp && typeof ac.bgmLoop === 'boolean') lp.checked = ac.bgmLoop;
+            if (document.getElementById('audioStudioModal')?.style.display === 'flex') {
+                renderAudioStudioBody();
+            }
+        }
+
+        // =========================================================================
+        // HỆ THỐNG CÂU HỎI PHỤ (TIE-BREAKER / SUDDEN DEATH CONSOLE)
+        // =========================================================================
+        let tbCountdownTick = null;
+        function openTieBreakModal() {
+            const modal = document.getElementById('tieBreakModal');
+            if (!modal) return;
+            modal.style.display = 'flex';
+            if (currentState) syncTieBreakUI(currentState);
+        }
+        function closeTieBreakModal() {
+            const modal = document.getElementById('tieBreakModal');
+            if (modal) modal.style.display = 'none';
+        }
+        function tbAutoSelectTiedTeams() {
+            if (!currentState || !Array.isArray(currentState.teams) || currentState.teams.length === 0) return;
+            const teams = currentState.teams;
+            const maxScore = Math.max(...teams.map(t => Number(t.score) || 0));
+            let tied = teams.filter(t => (Number(t.score) || 0) === maxScore).map(t => t.id);
+            if (tied.length < 2) {
+                const scoreGroups = {};
+                teams.forEach(t => {
+                    const sc = Number(t.score) || 0;
+                    if (!scoreGroups[sc]) scoreGroups[sc] = [];
+                    scoreGroups[sc].push(t.id);
+                });
+                const tiedScores = Object.keys(scoreGroups).map(Number).filter(sc => scoreGroups[sc].length >= 2).sort((a, b) => b - a);
+                if (tiedScores.length > 0) tied = scoreGroups[tiedScores[0]];
+                else tied = teams.map(t => t.id);
+            }
+            socket.emit('tieBreakConfigure', { eligibleTeamIds: tied });
+            showAdminToast('⚡ Đã chọn tự động các đội đồng điểm: ' + tied.map(id => 'Đội ' + id).join(', '), 'info');
+        }
+        function tbToggleTeam(teamId) {
+            const tb = (currentState && currentState.tieBreak) || {};
+            let elig = Array.isArray(tb.eligibleTeamIds) ? tb.eligibleTeamIds.map(Number) : [];
+            const id = Number(teamId);
+            if (elig.includes(id)) elig = elig.filter(x => x !== id);
+            else elig.push(id);
+            socket.emit('tieBreakConfigure', { eligibleTeamIds: elig });
+        }
+        function tbUpdateConfig() {
+            const dur = parseInt(document.getElementById('tbDurationSelect')?.value, 10) || 15;
+            const pts = parseInt(document.getElementById('tbAwardPtsSelect')?.value, 10) || 0;
+            socket.emit('tieBreakConfigure', { durationSec: dur, awardPoints: pts });
+        }
+        function tbAddQuickQuestion() {
+            const qInp = document.getElementById('tbNewQInput');
+            const aInp = document.getElementById('tbNewAInput');
+            const qVal = (qInp && qInp.value.trim()) || '';
+            const aVal = (aInp && aInp.value.trim()) || '';
+            if (!qVal) { showAdminToast('Nhập nội dung câu hỏi phụ trước!', 'warning'); return; }
+            const curList = (currentState && currentState.tieBreak && Array.isArray(currentState.tieBreak.questions)) ? [...currentState.tieBreak.questions] : [];
+            curList.push({ q: qVal, a: aVal, vid: '', used: false });
+            socket.emit('tieBreakConfigure', { questions: curList });
+            if (qInp) qInp.value = '';
+            if (aInp) aInp.value = '';
+        }
+        function tbDeleteQuestion(idx) {
+            const curList = (currentState && currentState.tieBreak && Array.isArray(currentState.tieBreak.questions)) ? [...currentState.tieBreak.questions] : [];
+            curList.splice(idx, 1);
+            socket.emit('tieBreakConfigure', { questions: curList });
+        }
+        function tbOpenQuestionByIndex(idx) {
+            const tb = (currentState && currentState.tieBreak) || {};
+            const list = Array.isArray(tb.questions) ? tb.questions : [];
+            const item = list[idx];
+            if (!item) return;
+            const dur = parseInt(document.getElementById('tbDurationSelect')?.value, 10) || 15;
+            socket.emit('tieBreakOpenQuestion', {
+                qIdx: idx,
+                text: item.q,
+                answer: item.a,
+                vid: item.vid || '',
+                durationSec: dur,
+                eligibleTeamIds: tb.eligibleTeamIds
+            });
+        }
+        function tbStartOrResume() { socket.emit('tieBreakStartTimer'); }
+        function tbPause() { socket.emit('tieBreakPauseTimer'); }
+        function tbJudgeCorrect() { socket.emit('tieBreakJudgeCorrect'); }
+        function tbJudgeWrong() { socket.emit('tieBreakJudgeWrong', { autoResume: false }); }
+        function tbExitMode() { socket.emit('tieBreakExit'); closeTieBreakModal(); }
+
+        function syncTieBreakUI(state) {
+            const tb = (state && state.tieBreak) || { active: false, eligibleTeamIds: [], eliminatedTeamIds: [], questions: [], durationMs: 15000, remainingMs: 15000 };
+            const headerBtn = document.getElementById('btnOpenTieBreak');
+            if (headerBtn) {
+                headerBtn.style.background = tb.active ? 'linear-gradient(135deg,#7c3aed,#db2777)' : '';
+                headerBtn.style.color = tb.active ? '#fff' : '#e9d5ff';
+                headerBtn.textContent = tb.active ? `⚡ Câu phụ #${tb.questionNumber || 1} (LIVE)` : '⚡ Câu phụ';
+            }
+
+            const modal = document.getElementById('tieBreakModal');
+            if (!modal || modal.style.display !== 'flex') return;
+
+            const teamsWrap = document.getElementById('tbTeamsWrap');
+            if (teamsWrap && Array.isArray(state.teams)) {
+                const elig = (tb.eligibleTeamIds || []).map(Number);
+                const elim = (tb.eliminatedTeamIds || []).map(Number);
+                teamsWrap.innerHTML = state.teams.map(t => {
+                    const isElig = elig.includes(Number(t.id));
+                    const isElim = elim.includes(Number(t.id));
+                    const isBuzz = state.buzzedTeam != null && Number(state.buzzedTeam) === Number(t.id);
+                    const isWin = tb.winnerTeamId != null && Number(tb.winnerTeamId) === Number(t.id);
+                    let border = isWin ? '#10b981' : (isBuzz ? '#f59e0b' : (isElim ? '#f43f5e' : (isElig ? '#8b5cf6' : 'rgba(148,163,184,0.22)')));
+                    let bg = isWin ? 'rgba(16,185,129,0.22)' : (isBuzz ? 'rgba(245,158,11,0.22)' : (isElim ? 'rgba(244,63,94,0.16)' : (isElig ? 'rgba(139,92,246,0.22)' : 'rgba(15,23,42,0.7)')));
+                    return `<button type="button" onclick="tbToggleTeam(${t.id})" style="background:${bg}; border:2px solid ${border}; border-radius:10px; padding:8px 12px; color:#f8fafc; cursor:pointer; display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:700;">
+                        <span>${isElig ? '✅' : '⬜'}</span>
+                        <span>${t.name}</span>
+                        <span style="color:#fcd34d;">(${t.score}đ)</span>
+                        ${isWin ? '<span style="color:#6ee7b7;">🏆</span>' : (isBuzz ? '<span style="color:#fde68a;">🔔</span>' : (isElim ? '<span style="color:#fda4af;">❌</span>' : ''))}
+                    </button>`;
+                }).join('');
+            }
+
+            const clockEl = document.getElementById('tbLiveClock');
+            if (tbCountdownTick) { clearInterval(tbCountdownTick); tbCountdownTick = null; }
+            const renderClock = () => {
+                if (!clockEl) return;
+                let rem = tb.remainingMs ?? (tb.durationMs || 15000);
+                if (tb.timerRunning && tb.timerEndTime) rem = Math.max(0, tb.timerEndTime - Date.now());
+                clockEl.textContent = (rem / 1000).toFixed(1) + 's';
+                clockEl.style.color = tb.timerRunning ? '#34d399' : (rem <= 0 ? '#fb7185' : '#fcd34d');
+            };
+            renderClock();
+            if (tb.timerRunning && tb.timerEndTime) {
+                tbCountdownTick = setInterval(renderClock, 80);
+            }
+
+            const q = state.currentQuestion || {};
+            const liveQEl = document.getElementById('tbLiveQuestionText');
+            const liveAEl = document.getElementById('tbLiveAnswerText');
+            if (liveQEl) liveQEl.textContent = (q.active && q.isTieBreak) ? (q.text || '(Trống)') : 'Chưa mở câu hỏi phụ nào — hãy chọn một câu ở danh sách bên dưới.';
+            if (liveAEl) liveAEl.textContent = (q.active && q.isTieBreak) ? (q.answer || '(Chưa có đáp án)') : '—';
+
+            const buzzBanner = document.getElementById('tbBuzzStatusBanner');
+            if (buzzBanner) {
+                if (tb.winnerTeamId) {
+                    const wt = (state.teams || []).find(t => Number(t.id) === Number(tb.winnerTeamId));
+                    buzzBanner.innerHTML = `<span style="color:#6ee7b7; font-weight:800;">🏆 ${wt ? wt.name : ('Đội ' + tb.winnerTeamId)} ĐÃ TRẢ LỜI ĐÚNG &amp; THẮNG CÂU HỎI PHỤ #${tb.questionNumber || 1}!</span>`;
+                } else if (state.buzzedTeam != null) {
+                    const bt = (state.teams || []).find(t => Number(t.id) === Number(state.buzzedTeam));
+                    buzzBanner.innerHTML = `<span style="color:#fde68a; font-weight:800;">🔔 ${bt ? bt.name : ('Đội ' + state.buzzedTeam)} ĐÃ BẤM CHUÔNG! (Đồng hồ đang tạm dừng — hãy chấm Đúng / Sai)</span>`;
+                } else if (tb.timerRunning) {
+                    buzzBanner.innerHTML = `<span style="color:#67e8f9; font-weight:800;">⏱️ ĐỒNG HỒ ĐANG CHẠY &amp; CHUÔNG ĐANG MỞ CHO CÁC ĐỘI ĐỒNG ĐIỂM!</span>`;
+                } else {
+                    buzzBanner.innerHTML = `<span style="color:#94a3b8;">Sẵn sàng — Bấm "⏱ Bắt đầu / Chạy tiếp" để mở chuông &amp; chạy đồng hồ.</span>`;
+                }
+            }
+
+            const startBtn = document.getElementById('tbStartResumeBtn');
+            if (startBtn) {
+                const isResuming = !tb.timerRunning && (tb.remainingMs < (tb.durationMs || 15000)) && (tb.remainingMs > 150);
+                startBtn.textContent = isResuming ? `▶ CHẠY TIẾP (${(tb.remainingMs/1000).toFixed(1)}s)` : `⏱ BẮT ĐẦU (${Math.round((tb.durationMs||15000)/1000)}s)`;
+                startBtn.disabled = !(q.active && q.isTieBreak) || Boolean(tb.timerRunning);
+                startBtn.style.opacity = startBtn.disabled ? '0.5' : '1';
+            }
+            const cBtn = document.getElementById('tbBtnCorrect');
+            const wBtn = document.getElementById('tbBtnWrong');
+            const hasBuzz = state.buzzedTeam != null && tb.active;
+            if (cBtn) { cBtn.disabled = !hasBuzz; cBtn.style.opacity = hasBuzz ? '1' : '0.45'; }
+            if (wBtn) { wBtn.disabled = !hasBuzz; wBtn.style.opacity = hasBuzz ? '1' : '0.45'; }
+
+            const durSel = document.getElementById('tbDurationSelect');
+            if (durSel && document.activeElement !== durSel) durSel.value = String(Math.round((tb.durationMs || 15000) / 1000));
+            const ptsSel = document.getElementById('tbAwardPtsSelect');
+            if (ptsSel && document.activeElement !== ptsSel) ptsSel.value = String(tb.awardPoints || 0);
+
+            const qListEl = document.getElementById('tbQuestionsList');
+            if (qListEl) {
+                const list = Array.isArray(tb.questions) ? tb.questions : [];
+                if (list.length === 0) {
+                    qListEl.innerHTML = '<div style="text-align:center; color:#64748b; padding:14px; font-size:12.5px;">Chưa có câu hỏi phụ. Bạn có thể thêm nhanh ở ô trên hoặc tải file Excel có sheet <strong>Câu hỏi phụ</strong>.</div>';
+                } else {
+                    qListEl.innerHTML = list.map((item, idx) => `
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; background:${item.used ? 'rgba(15,23,42,0.45)' : 'rgba(15,23,42,0.88)'}; border:1px solid ${item.used ? 'rgba(148,163,184,0.12)' : 'rgba(139,92,246,0.35)'}; border-radius:10px; padding:9px 12px;">
+                            <div style="min-width:0; flex:1;">
+                                <div style="font-size:13px; font-weight:700; color:${item.used ? '#64748b' : '#f8fafc'}; ${item.used ? 'text-decoration:line-through;' : ''}">#${idx+1}. ${item.q}</div>
+                                <div style="font-size:11.5px; color:#5eead4; margin-top:2px;">💡 Đáp án: ${item.a || '—'}</div>
+                            </div>
+                            <div style="display:flex; gap:6px; flex-shrink:0;">
+                                <button type="button" class="btn-blue" style="width:auto; padding:6px 12px; font-size:12px;" onclick="tbOpenQuestionByIndex(${idx})">🚀 Mở câu</button>
+                                <button type="button" class="btn-red" style="width:auto; padding:6px 9px; font-size:12px;" onclick="tbDeleteQuestion(${idx})">🗑️</button>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            }
+        }
+    </script>
 <div id="adminToastContainer" class="admin-toast-container"></div>
 </body>
 </html>
