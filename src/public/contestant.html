@@ -157,54 +157,170 @@
         .team-btn span.school { font-size: 14px; color: rgba(255,255,255,0.65); font-weight: 400; margin-top: 4px; }
 
 
-        /* ===== SCREEN 2: NÚT CHUÔNG ===== */
+        /* ===== SCREEN 2: MÀN HÌNH THI ĐẤU & CHUÔNG (TRỤC DỌC CÔNG THÁI HỌC) ===== */
         #buzzScreen {
-            display: none; flex-direction: column; height: 100vh; position: relative; z-index: 10;
+            display: none; flex-direction: column; width: 100%; height: 100vh; height: 100dvh;
+            position: relative; z-index: 10; overflow: hidden;
         }
         
         .top-bar {
-            padding: 10px 18px; display: flex; justify-content: space-between; align-items: center;
-            background: rgba(13, 19, 34, 0.88); backdrop-filter: blur(16px);
+            height: 56px; flex-shrink: 0;
+            padding: 0 clamp(12px, 2.5vw, 24px);
+            display: flex; justify-content: space-between; align-items: center; gap: 12px;
+            background: rgba(13, 19, 34, 0.9); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
             border-bottom: 1px solid rgba(148, 163, 184, 0.16);
         }
-        .team-info { display: flex; flex-direction: column; }
-        .team-name { font-size: 20px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px; }
-        .team-school { font-size: 12.5px; color: #94a3b8; }
+        .top-bar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .top-bar-logo { height: 28px; width: auto; flex-shrink: 0; filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.5)); }
+        .team-info { display: flex; flex-direction: column; min-width: 0; }
+        .team-name {
+            font-size: clamp(15px, 2vw, 20px); font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.15;
+        }
+        .team-school {
+            font-size: 12px; color: #94a3b8;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
         .score-display {
-            font-family: var(--font-general, 'Be Vietnam Pro', 'Inter', sans-serif);
-            font-size: 28px; font-weight: 900; font-variant-numeric: tabular-nums;
+            font-family: var(--font-score, var(--font-general, 'Be Vietnam Pro', 'Inter', sans-serif));
+            font-size: clamp(22px, 2.8vw, 30px); font-weight: 900; font-variant-numeric: tabular-nums;
             background: linear-gradient(135deg, #fde68a, #f59e0b);
             -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            line-height: 1;
         }
         .con-live-chip {
             display: inline-flex; align-items: center; gap: 6px;
             padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
             background: rgba(255,255,255,0.05); border: 1px solid rgba(148,163,184,0.2);
-            color: #cbd5e1;
+            color: #cbd5e1; white-space: nowrap;
         }
         .con-live-dot { width: 7px; height: 7px; border-radius: 50%; background: #f43f5e; }
         .con-live-dot.on { background: #10b981; box-shadow: 0 0 8px rgba(16,185,129,0.8); }
 
+        /* Thanh thời gian cố định vị trí ngay dưới header (không bao giờ ẩn/hiện làm nhảy layout) */
         .timer-container {
-            width: 100%; height: 10px; background: rgba(255,255,255,0.1); position: absolute; top: 0; left: 0; z-index: 1000;
+            width: 100%; height: 6px; flex-shrink: 0;
+            background: rgba(148, 163, 184, 0.14); position: relative; overflow: hidden;
         }
         .timer-bar {
-            height: 100%; width: 0%; background: #00d2d3; transition: width 0.1s linear;
+            height: 100%; width: 0%; opacity: 0;
+            background: linear-gradient(90deg, #06b6d4 0%, #6366f1 55%, #f59e0b 100%);
+            box-shadow: 0 0 12px rgba(6, 182, 212, 0.65);
+            transition: width 0.08s linear, opacity 0.2s ease;
+        }
+        .timer-bar.active { opacity: 1; }
+        .timer-bar.buzzer-mode {
+            background: linear-gradient(90deg, #10b981 0%, #f59e0b 65%, #f43f5e 100%);
+            box-shadow: 0 0 14px rgba(244, 63, 94, 0.7);
         }
 
-        .main-area { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; width: 100%; padding: 10px; box-sizing: border-box; }
+        .main-area {
+            flex: 1; min-height: 0; width: 100%;
+            display: flex; flex-direction: column; align-items: center; justify-content: stretch;
+            position: relative; overflow: hidden;
+            padding: clamp(10px, 1.8vh, 20px) clamp(12px, 3vw, 28px) clamp(12px, 2vh, 22px);
+            box-sizing: border-box;
+        }
+
+        /* Bố cục dọc cố định: Hộp câu hỏi phía TRÊN (cố định tuyệt đối), Khu vực chuông chính giữa phía DƯỚI */
+        .split-layout {
+            display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+            width: 100%; max-width: 1080px;
+            flex: 1; min-height: 0;
+            gap: clamp(10px, 1.8vh, 18px);
+            padding: 0; box-sizing: border-box;
+        }
         
-        .status-text {
-            position: relative; margin-bottom: 20px; text-align: center;
-            font-size: 18px; font-weight: 700; color: rgba(255,255,255,0.9); text-transform: uppercase; letter-spacing: 1px;
-            background: rgba(0, 0, 0, 0.45); padding: 8px 24px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.18);
-            max-width: 90%; transition: all 0.2s ease;
+        /* Hộp nội dung câu hỏi: LUÔN HIỆN & CỐ ĐỊNH 100% KÍCH THƯỚC TRONG MỌI TRẠNG THÁI */
+        #qBox {
+            width: 100%;
+            flex: 1 1 0; min-height: 0;
+            display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start;
+            background: linear-gradient(165deg, rgba(15, 23, 42, 0.88) 0%, rgba(10, 17, 34, 0.92) 100%);
+            backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(56, 189, 248, 0.28);
+            border-radius: 18px;
+            padding: clamp(12px, 2vh, 22px) clamp(16px, 2.8vw, 30px);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 14px 36px rgba(2, 6, 23, 0.55);
+            overflow: hidden; z-index: 10; position: relative;
+            margin: 0;
+            transition: border-color 0.25s ease, box-shadow 0.25s ease;
+        }
+        #qBox.state-active {
+            border-color: rgba(56, 189, 248, 0.5);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 14px 38px rgba(6, 182, 212, 0.16);
+        }
+        #qBox.state-buzz-open {
+            border-color: rgba(244, 63, 94, 0.65);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 28px rgba(244, 63, 94, 0.22);
+        }
+        #qBox.state-buzz-won {
+            border-color: rgba(16, 185, 129, 0.72);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 0 28px rgba(16, 185, 129, 0.24);
         }
 
-        /* Lưới 36 câu (Thu nhỏ cho Mobile) */
+        .q-box-header {
+            width: 100%; height: 34px; flex-shrink: 0;
+            display: flex; align-items: center; justify-content: space-between; gap: 10px;
+            padding-bottom: 10px; margin-bottom: 10px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+        }
+        .q-box-badges { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 0 1 auto; overflow: hidden; }
+        #qPoints {
+            display: inline-flex; align-items: center; justify-content: center;
+            padding: 4px 13px; border-radius: 999px;
+            font-family: var(--font-general, 'Be Vietnam Pro', 'Inter', sans-serif);
+            font-size: clamp(11.5px, 1.3vw, 14px); font-weight: 800; letter-spacing: 0.6px;
+            text-transform: uppercase; white-space: nowrap; flex-shrink: 0;
+            background: rgba(148, 163, 184, 0.14); color: #cbd5e1;
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            margin: 0;
+        }
+        #qPoints.pts-10 { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.45); }
+        #qPoints.pts-20 { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border-color: rgba(245, 158, 11, 0.48); }
+        #qPoints.pts-40 { background: rgba(244, 63, 94, 0.2); color: #fda4af; border-color: rgba(244, 63, 94, 0.48); }
+
+        #qStarBadge {
+            display: none; align-items: center; gap: 4px;
+            padding: 4px 11px; border-radius: 999px;
+            font-size: 12px; font-weight: 800; letter-spacing: 0.4px; white-space: nowrap; flex-shrink: 0;
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.26), rgba(234, 179, 8, 0.14));
+            border: 1px solid rgba(251, 191, 36, 0.6); color: #fde68a;
+            box-shadow: 0 0 14px rgba(245, 158, 11, 0.25);
+        }
+        #qStarBadge .star-short { display: none; }
+        #qTurnBadge {
+            font-size: clamp(11.5px, 1.25vw, 13.5px); font-weight: 700; color: #94a3b8;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; min-width: 0;
+            padding: 3px 10px; border-radius: 999px;
+            background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(148, 163, 184, 0.16);
+        }
+        #qTurnBadge.is-mine {
+            color: #67e8f9; background: rgba(6, 182, 212, 0.14); border-color: rgba(6, 182, 212, 0.4);
+        }
+
+        #qTextContainer {
+            width: 100%; flex: 1 1 0; min-height: 0;
+            display: flex; align-items: center; justify-content: flex-start;
+            overflow-y: auto; overflow-x: hidden;
+            scrollbar-width: thin;
+        }
+        #qText {
+            font-family: var(--font-question, var(--font-general, 'Be Vietnam Pro', 'Inter', sans-serif));
+            font-size: 32px; font-weight: 700; color: #f8fafc;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+            word-break: break-word; overflow-wrap: anywhere;
+            line-height: 1.42; text-align: left; width: 100%;
+        }
+        #qText.q-placeholder {
+            text-align: center; font-weight: 600; color: rgba(148, 163, 184, 0.68);
+            text-shadow: none; letter-spacing: 0.3px;
+        }
+
+        /* Lưới 36 câu (ẩn mặc định trên máy thí sinh) */
         .grid-container {
             width: 100%; max-width: 580px; margin: auto;
-            display: flex; gap: 12px; justify-content: center;
+            display: none; gap: 12px; justify-content: center;
         }
         .grid-col {
             flex: 1; background: rgba(10, 25, 54, 0.8);
@@ -216,9 +332,7 @@
             font-family: var(--font-general, 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif); font-size: 20px; font-weight: 700;
             text-align: center; margin-bottom: 12px; text-transform: uppercase;
         }
-        .grid-cells {
-            display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
-        }
+        .grid-cells { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
         .q-cell {
             background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.2);
             border-radius: 6px; padding: 10px 0; text-align: center;
@@ -229,7 +343,6 @@
             background: rgba(0,0,0,0.5); color: rgba(255,255,255,0.2);
             border-color: rgba(255,255,255,0.05); text-decoration: line-through;
         }
-        
         .q-cell.selected-anim {
             animation: cell-blink 0.3s infinite alternate !important;
             background: #fff !important; color: #000 !important; transform: scale(1.1) !important;
@@ -241,50 +354,114 @@
             100% { transform: scale(1.15); filter: brightness(1.3); }
         }
         
+        /* Khu vực chuông cố định chính giữa phía DƯỚI */
         #buzzerContainer {
-            position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            width: 100%; flex: 0 0 auto;
+            position: relative; display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            gap: clamp(8px, 1.3vh, 12px);
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+        }
+
+        .status-text {
+            height: clamp(32px, 4.4vh, 38px);
+            display: inline-flex; align-items: center; justify-content: center;
+            padding: 0 18px; border-radius: 999px;
+            font-size: clamp(12px, 1.4vw, 15px); font-weight: 800;
+            color: rgba(255, 255, 255, 0.9); text-transform: uppercase; letter-spacing: 0.8px;
+            background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(148, 163, 184, 0.25);
+            max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            margin: 0; transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease;
         }
 
         .buzzer-wrapper {
-            position: relative; width: 320px; height: 320px;
+            position: relative;
+            width: min(520px, 92vw);
+            height: clamp(86px, 15.5vh, 124px);
             display: flex; align-items: center; justify-content: center;
         }
 
-        /* Vòng nhấp nháy khi chuông mở */
+        /* Vòng phát sáng đồng bộ dáng nút chuông bản rộng */
         .ring {
-            position: absolute; inset: 0; border-radius: 50%;
-            border: 5px solid var(--buzz-active); opacity: 0;
+            position: absolute; inset: -4px; border-radius: 28px;
+            border: 4px solid var(--buzz-active); opacity: 0;
             transform: scale(1); pointer-events: none;
         }
-        .ring.animating { animation: ripple 1.5s infinite ease-out; }
-        @keyframes ripple {
-            0% { transform: scale(1); opacity: 0.8; }
-            100% { transform: scale(1.4); opacity: 0; }
+        .ring.animating { animation: ripple-deck 1.25s infinite ease-out; }
+        @keyframes ripple-deck {
+            0% { transform: scale(1, 1); opacity: 0.85; }
+            100% { transform: scale(1.06, 1.22); opacity: 0; }
         }
 
         .buzz-btn {
-            width: clamp(200px, 26vw, 260px); height: clamp(200px, 26vw, 260px); border-radius: 50%; border: none;
-            background: #3a3a50; color: #fff; font-size: 28px; font-weight: 700;
-            text-transform: uppercase; font-family: var(--font-general, 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif);
-            box-shadow: 0 12px 0 #1a1a2e, inset 0 6px 18px rgba(255,255,255,0.1);
-            transition: all 0.15s ease; display: flex; flex-direction: column; align-items: center; justify-content: center;
-            z-index: 2; position: relative;
+            width: 100%; height: 100%; border-radius: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            background: linear-gradient(180deg, #273248 0%, #1a2235 100%);
+            color: #e2e8f0;
+            font-size: clamp(18px, 2.2vw, 24px); font-weight: 800;
+            text-transform: uppercase; letter-spacing: 0.8px;
+            font-family: var(--font-general, 'Be Vietnam Pro', 'Inter', sans-serif);
+            box-shadow: 0 9px 0 #0d1322, inset 0 2px 0 rgba(255, 255, 255, 0.12);
+            transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.15s ease, filter 0.15s ease;
+            display: flex; align-items: center; justify-content: center;
+            z-index: 2; position: relative; padding: 0 24px;
+            -webkit-tap-highlight-color: transparent;
         }
+        #btnIcon {
+            display: inline-flex; align-items: center; justify-content: center;
+            gap: 14px; line-height: 1.1; pointer-events: none;
+        }
+        .buzz-icon-emoji { font-size: clamp(30px, 4.4vh, 42px); line-height: 1; flex-shrink: 0; }
+        .buzz-icon-labels { display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
+        .buzz-main-label { font-size: clamp(17px, 2.3vw, 24px); font-weight: 900; letter-spacing: 0.9px; }
+        .buzz-sub-label { font-size: clamp(11px, 1.2vw, 13px); font-weight: 600; opacity: 0.82; letter-spacing: 0.3px; margin-top: 2px; }
         
-        .buzz-btn:active:not(.locked) { transform: translateY(8px); box-shadow: 0 4px 0 #1a1a2e, inset 0 5px 15px rgba(0,0,0,0.3); }
+        .buzz-btn:active:not(.locked) {
+            transform: translateY(6px);
+            box-shadow: 0 3px 0 #0d1322, inset 0 4px 14px rgba(0, 0, 0, 0.35);
+        }
         .buzz-btn.unlocked {
-            background: radial-gradient(circle at 30% 30%, #ff6b81, #ee5253) !important;
-            box-shadow: 0 12px 0 #c0392b, 0 0 50px rgba(238,82,83,0.8) !important;
-            cursor: pointer; animation: pulse 0.8s infinite alternate !important;
+            background: linear-gradient(180deg, #ff5c77 0%, #e11d48 100%) !important;
+            border-color: rgba(255, 228, 230, 0.45) !important;
+            color: #ffffff !important;
+            box-shadow: 0 9px 0 #9f1239, 0 0 38px rgba(244, 63, 94, 0.65), inset 0 2px 0 rgba(255, 255, 255, 0.35) !important;
+            cursor: pointer; animation: pulse-deck 0.75s infinite alternate !important;
         }
-        @keyframes pulse { 0% { filter: brightness(1); transform: scale(1); } 100% { filter: brightness(1.2); transform: scale(1.05); } }
+        .buzz-btn.unlocked:active {
+            transform: translateY(6px) !important;
+            box-shadow: 0 3px 0 #9f1239, 0 0 24px rgba(244, 63, 94, 0.85) !important;
+            animation: none !important;
+        }
+        @keyframes pulse-deck {
+            0% { filter: brightness(1); }
+            100% { filter: brightness(1.16); }
+        }
         
-        .buzz-btn.locked { background: #3a3a50 !important; cursor: not-allowed; opacity: 0.85; box-shadow: 0 8px 0 #1a1a2e !important; }
+        .buzz-btn.locked {
+            background: linear-gradient(180deg, #252f44 0%, #192133 100%) !important;
+            color: #94a3b8 !important;
+            cursor: not-allowed; opacity: 0.88;
+            box-shadow: 0 7px 0 #0d1322, inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+        }
         
         .buzz-btn.success {
-            background: radial-gradient(circle at 30% 30%, #2ed573, #10ac84) !important;
-            box-shadow: 0 12px 0 #058564, 0 0 50px rgba(16,172,132,0.8) !important;
+            background: linear-gradient(180deg, #34d399 0%, #059669 100%) !important;
+            border-color: rgba(209, 250, 229, 0.5) !important;
+            color: #ffffff !important;
+            box-shadow: 0 9px 0 #065f46, 0 0 40px rgba(16, 185, 129, 0.65), inset 0 2px 0 rgba(255, 255, 255, 0.32) !important;
             animation: none !important;
+        }
+
+        .buzz-hint {
+            height: 18px; line-height: 18px;
+            font-size: 11.5px; font-weight: 600; color: rgba(148, 163, 184, 0.65);
+            letter-spacing: 0.3px; text-align: center;
+            display: inline-flex; align-items: center; gap: 6px;
+        }
+        .buzz-keycap {
+            display: inline-block; padding: 0 6px; border-radius: 5px;
+            background: rgba(148, 163, 184, 0.14); border: 1px solid rgba(148, 163, 184, 0.28);
+            color: #cbd5e1; font-size: 10.5px; font-weight: 800; line-height: 16px;
         }
 
         #antiCheatOverlay {
@@ -304,47 +481,21 @@
         }
         .volume-container:hover { opacity: 1; }
         #volumeSlider { width: 150px; cursor: pointer; }
-        
-        #qBox {
-            background: rgba(10, 25, 54, 0.8); backdrop-filter: blur(10px);
-            border: 1px solid rgba(0, 210, 211, 0.3); border-radius: 12px;
-            width: 100%; max-width: 800px; padding: 15px;
-            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
-            display: none; flex-direction: column; align-items: center; text-align: center; justify-content: center;
-            height: clamp(150px, 40vh, 300px); overflow: hidden; z-index: 100;
-            flex-shrink: 1; margin: 10px;
-        }
-        #qPoints {
-            font-family: var(--font-general, 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif); font-size: 26px; font-weight: 700; color: #ff9f43; margin-bottom: 15px; flex-shrink: 0;
-        }
-        #qTextContainer {
-            width: 100%; flex: 1; display: flex; align-items: flex-start; justify-content: flex-start; overflow: hidden;
-        }
-        #qText {
-            font-size: clamp(20px, 4vw, 50px); font-weight: 700; color: #fff; text-shadow: 0 2px 5px rgba(0,0,0,0.8); word-break: break-word; line-height: 1.4; text-align: left; width: 100%;
-        }
 
-        .split-layout {
-            display: flex; flex-direction: row; width: 100%; max-width: 1200px;
-            align-items: center; justify-content: center; gap: 20px;
-            flex: 1; padding: 10px; box-sizing: border-box;
+        @media (max-width: 640px) {
+            .top-bar { height: 50px; }
+            .top-bar-logo { height: 24px; }
+            .q-box-header { height: 30px; padding-bottom: 8px; margin-bottom: 8px; gap: 6px; }
+            #qPoints { padding: 3px 10px; font-size: 11px; }
+            #qStarBadge { padding: 3px 9px; font-size: 11px; }
+            #qStarBadge .star-full { display: none; }
+            #qStarBadge .star-short { display: inline; }
+            #qTurnBadge { padding: 3px 9px; font-size: 11px; }
+            .buzzer-wrapper { width: 100%; height: clamp(82px, 14vh, 108px); }
+            .buzz-hint { display: none; }
         }
-
-        @media (max-width: 768px) {
-            .split-layout {
-                flex-direction: column;
-                justify-content: flex-start;
-                gap: 10px;
-            }
-            #qBox {
-                width: 95%; height: 20vh; min-height: 120px; max-width: 100%;
-            }
-            .buzzer-wrapper {
-                width: 250px; height: 250px;
-            }
-        }
-        #qText {
-            font-size: clamp(24px, 4vw, 50px); font-weight: 700; color: #fff; text-shadow: 0 2px 5px rgba(0,0,0,0.8); word-break: break-word; line-height: 1.4; text-align: left; width: 100%;
+        @media (hover: none) and (pointer: coarse) {
+            .buzz-hint { display: none; }
         }
         
         body { user-select: none; -webkit-user-select: none; }
@@ -500,26 +651,29 @@
         </div>
     </div>
 
-    <!-- MÀN HÌNH CHUÔNG -->
+    <!-- MÀN HÌNH THI ĐẤU & CHUÔNG -->
     <div id="buzzScreen">
         <div class="top-bar">
-            <div class="team-info">
-                <span class="team-name" id="myName" data-i18n="con_team_placeholder">TEAM</span>
-                <span class="team-school" id="mySchool" data-i18n="con_school_placeholder">Trường</span>
+            <div class="top-bar-left">
+                <img src="/assets/logo-owl.png" alt="Econova" class="top-bar-logo">
+                <div class="team-info">
+                    <span class="team-name" id="myName" data-i18n="con_team_placeholder">TEAM</span>
+                    <span class="team-school" id="mySchool" data-i18n="con_school_placeholder">Trường</span>
+                </div>
             </div>
-            <div style="display:flex; align-items:center; gap:12px;">
+            <div style="display:flex; align-items:center; gap:12px; flex-shrink:0;">
                 <span class="con-live-chip"><span id="conLiveDot" class="con-live-dot"></span><span id="conLiveText">Kết nối</span></span>
                 <div class="score-display" id="myScore">0</div>
             </div>
         </div>
         
-        <div class="timer-container" id="timerContainer" style="display: none;">
+        <div class="timer-container" id="timerContainer">
             <div class="timer-bar" id="timerBar"></div>
         </div>
 
         <div class="main-area">
-            <!-- Bảng lưới 36 câu -->
-            <div class="grid-container" id="qGrid" style="display: flex;">
+            <!-- Bảng lưới 36 câu (ẩn mặc định) -->
+            <div class="grid-container" id="qGrid" style="display: none;">
                 <div class="grid-col">
                     <div class="grid-header" style="color: #10ac84" data-i18n="con_pts_10">10 ĐIỂM</div>
                     <div class="grid-cells" id="grid10"></div>
@@ -535,22 +689,36 @@
             </div>
             
             <div class="split-layout">
-                <!-- Hộp câu hỏi -->
+                <!-- Hộp câu hỏi cố định phía trên -->
                 <div id="qBox">
-                    <div id="qPoints"></div>
+                    <div class="q-box-header">
+                        <div class="q-box-badges">
+                            <div id="qPoints">ĐANG CHỜ</div>
+                            <div id="qStarBadge"><span class="star-full">⭐ NGÔI SAO HY VỌNG</span><span class="star-short">⭐ NSHV</span></div>
+                        </div>
+                        <div id="qTurnBadge">Sẵn sàng</div>
+                    </div>
                     <div id="qTextContainer">
-                        <div id="qText"></div>
+                        <div id="qText" class="q-placeholder">⏳ Đang chờ câu hỏi...</div>
                     </div>
                 </div>
                 
-                <!-- Chuông -->
-                <div id="buzzerContainer" style="display: none;">
+                <!-- Khu vực chuông cố định chính giữa phía dưới -->
+                <div id="buzzerContainer">
                     <div class="status-text" id="statusText">CHUÔNG KHÓA</div>
                     <div class="buzzer-wrapper">
                         <div class="ring" id="buzzRing"></div>
-                        <button class="buzz-btn locked" id="buzzBtn">
-                            <span id="btnIcon">🔔 BẤM CHUÔNG</span>
+                        <button class="buzz-btn locked" id="buzzBtn" type="button">
+                            <span id="btnIcon">
+                                <span class="buzz-icon-emoji">🔒</span>
+                                <span class="buzz-icon-labels">
+                                    <span class="buzz-main-label">CHUÔNG KHÓA</span>
+                                </span>
+                            </span>
                         </button>
+                    </div>
+                    <div class="buzz-hint">
+                        <span>Nhấn</span><span class="buzz-keycap">SPACE</span><span>hoặc</span><span class="buzz-keycap">ENTER</span><span>để bấm chuông nhanh</span>
                     </div>
                 </div>
             </div>
@@ -782,19 +950,66 @@
 
         const qBox = document.getElementById('qBox');
         const qPoints = document.getElementById('qPoints');
+        const qStarBadge = document.getElementById('qStarBadge');
+        const qTurnBadge = document.getElementById('qTurnBadge');
         const qText = document.getElementById('qText');
         const qTextContainer = document.getElementById('qTextContainer');
 
-        function fitText(text) {
+        let lastFittedText = '';
+        let lastFittedIsPlaceholder = true;
+
+        function fitText(text, isPlaceholder = false) {
+            lastFittedText = text;
+            lastFittedIsPlaceholder = isPlaceholder;
+            if (!qText || !qTextContainer) return;
+
+            qText.classList.toggle('q-placeholder', !!isPlaceholder);
             qText.innerHTML = text;
-            let size = 32;
-            qText.style.fontSize = size + 'px';
-            // Decrease font size until it fits container limits vertically
-            while (qText.offsetHeight > qTextContainer.clientHeight - 4 && size > 14) {
-                size -= 1;
-                qText.style.fontSize = size + 'px';
+
+            const availH = qTextContainer.clientHeight;
+            const availW = qTextContainer.clientWidth;
+            if (availH <= 10 || availW <= 10) return;
+
+            if (isPlaceholder) {
+                const phSize = Math.max(16, Math.min(24, Math.floor(availW / 24)));
+                qText.style.fontSize = phSize + 'px';
+                qTextContainer.style.alignItems = 'center';
+                return;
             }
+
+            // Căn giữa dọc khi nội dung ngắn gọn, tự động chuyển lên trên nếu tràn nhẹ
+            const maxSize = availW >= 720 ? 40 : (availW >= 480 ? 32 : 26);
+            const minSize = 15;
+            let lo = minSize, hi = maxSize, best = minSize;
+
+            while (lo <= hi) {
+                const mid = (lo + hi) >> 1;
+                qText.style.fontSize = mid + 'px';
+                if (qText.scrollHeight <= availH - 4 && qText.scrollWidth <= availW) {
+                    best = mid;
+                    lo = mid + 1;
+                } else {
+                    hi = mid - 1;
+                }
+            }
+            qText.style.fontSize = best + 'px';
+            qTextContainer.style.alignItems = (qText.scrollHeight > availH - 4) ? 'flex-start' : 'center';
         }
+
+        // Tự động căn lại cỡ chữ trong hộp cố định khi xoay màn hình / resize / bật Fullscreen
+        if (typeof ResizeObserver !== 'undefined' && qTextContainer) {
+            const qBoxResizeObserver = new ResizeObserver(() => {
+                if (buzzScreen && buzzScreen.style.display !== 'none') {
+                    fitText(lastFittedText, lastFittedIsPlaceholder);
+                }
+            });
+            qBoxResizeObserver.observe(qTextContainer);
+        }
+        window.addEventListener('resize', () => {
+            if (buzzScreen && buzzScreen.style.display !== 'none') {
+                fitText(lastFittedText, lastFittedIsPlaceholder);
+            }
+        });
 
 
 
@@ -1093,7 +1308,7 @@
                 statusText.innerText = typeof t === 'function' ? t('con_wait_admin', currentGlobalLang) : '⏳ ĐANG CHỜ CÂU HỎI...';
                 statusText.style.color = 'rgba(255,255,255,0.5)';
             }
-            if (btnIcon) btnIcon.innerHTML = '<span style="font-size: 42px; display:block; margin-bottom: 2px;">🔒</span><span style="font-size: 15px; font-weight: 700; display:block;">CHUÔNG KHÓA</span>';
+            if (btnIcon) btnIcon.innerHTML = '<span class="buzz-icon-emoji">🔒</span><span class="buzz-icon-labels"><span class="buzz-main-label">CHUÔNG KHÓA</span></span>';
             if (buzzBtn) {
                 buzzBtn.className = 'buzz-btn locked';
             }
@@ -1101,16 +1316,12 @@
             
             // Cập nhật tên và điểm tức thì trên giao diện
             if (window.currentState && window.currentState.teams) {
-                const me = window.currentState.teams.find(t => t.id === targetId);
-                if (me) {
-                    if (myName) myName.textContent = me.name || ('Đội ' + me.id);
-                    if (mySchool) mySchool.textContent = me.school || '';
-                    if (myScore) myScore.textContent = (me.score !== undefined) ? me.score : 0;
-                }
+                handleUpdateState(window.currentState);
             } else {
                 if (myName) myName.textContent = 'Đội ' + targetId;
                 if (mySchool) mySchool.textContent = '';
                 if (myScore) myScore.textContent = 0;
+                fitText(typeof t === 'function' ? t('con_wait_admin', currentGlobalLang) : '⏳ Đang chờ câu hỏi...', true);
             }
 
             // Gửi claimTeam tới server với pin
@@ -1195,14 +1406,15 @@
             });
         }
 
-        // Xử lý đếm ngược thanh thời gian
-        function startCountdownAnimation(seconds) {
+        // Xử lý đếm ngược thanh thời gian (giữ nguyên slot cố định 6px, không gây nhảy layout)
+        function startCountdownAnimation(seconds, isBuzzerMode = false) {
             if (!isSelected) return;
-            const timerContainer = document.getElementById('timerContainer');
             const timerBar = document.getElementById('timerBar');
-            if (!timerContainer || !timerBar) return;
+            if (!timerBar) return;
 
-            timerContainer.style.display = 'block';
+            timerBar.classList.add('active');
+            timerBar.classList.toggle('buzzer-mode', !!isBuzzerMode);
+            timerBar.style.width = '0%';
             let startTime = Date.now();
             let duration = (typeof seconds === 'number' && seconds > 0) ? seconds * 1000 : 5000;
             
@@ -1218,8 +1430,8 @@
                     const statusText = document.getElementById('statusText');
                     if (!isMainTeam && statusText) {
                         statusText.textContent = `🚨 CHUÔNG ĐANG MỞ: ${remaining.toFixed(1)}S (BẤM NGAY)!`;
-                        statusText.style.color = '#2ed573';
-                        statusText.style.borderColor = '#2ed573';
+                        statusText.style.color = '#34d399';
+                        statusText.style.borderColor = 'rgba(52, 211, 153, 0.7)';
                     }
                 }
 
@@ -1227,7 +1439,7 @@
                     percent = 100;
                     clearInterval(timerInterval);
                     setTimeout(() => { 
-                        timerContainer.style.display = 'none'; 
+                        timerBar.classList.remove('active', 'buzzer-mode');
                         timerBar.style.width = '0%'; 
                     }, 500);
                 }
@@ -1235,7 +1447,7 @@
             }, 50);
         }
 
-        socket.on('startCountdown', startCountdownAnimation);
+        socket.on('startCountdown', (sec) => startCountdownAnimation(sec, false));
 
         // Xử lý Bấm Chuông
         const handleBuzz = (e) => {
@@ -1306,7 +1518,10 @@
             if (!buzzBtn || !btnIcon || !statusText || !buzzerContainer) return;
 
             buzzerContainer.style.display = 'flex';
-            statusText.style.display = 'block';
+            statusText.style.display = 'inline-flex';
+            if (qBox) {
+                qBox.classList.remove('state-buzz-open', 'state-buzz-won');
+            }
 
             // 1. NẾU ĐÃ CÓ ĐỘI BẤM CHUÔNG
             if (state.buzzedTeam != null) {
@@ -1318,20 +1533,21 @@
                     let myTime = typeof bTimeNum === 'number' ? (bTimeNum / 1000).toFixed(3) + 's' : '✅';
                     buzzBtn.classList.add('success');
                     buzzBtn.classList.remove('locked');
-                    btnIcon.innerHTML = `<span style="font-size: 38px; display:block; margin-bottom: 2px;">⏱️ ${myTime}</span><span style="font-size: 15px; font-weight: 700; display:block;">BẠN ĐÃ GIÀNH QUYỀN!</span>`;
+                    if (qBox) qBox.classList.add('state-buzz-won');
+                    btnIcon.innerHTML = `<span class="buzz-icon-emoji">🏆</span><span class="buzz-icon-labels"><span class="buzz-main-label">GIÀNH QUYỀN TRẢ LỜI!</span><span class="buzz-sub-label">⏱️ Phản xạ: ${myTime}</span></span>`;
                     statusText.textContent = typeof t === 'function' ? t('con_you', (state.settings && state.settings.language) || currentGlobalLang) : '🏆 BẠN ĐÃ BẤM CHUÔNG!';
-                    statusText.style.color = '#2ed573';
-                    statusText.style.borderColor = '#2ed573';
+                    statusText.style.color = '#34d399';
+                    statusText.style.borderColor = 'rgba(52, 211, 153, 0.7)';
                     buzzRing.classList.add('active-success');
                 } else {
                     buzzBtn.classList.add('locked');
                     buzzBtn.classList.remove('success');
                     let buzzedTeamObj = state.teams ? state.teams.find(t => Number(t.id) === Number(state.buzzedTeam)) : null;
                     let buzzedName = buzzedTeamObj ? buzzedTeamObj.name : ('Đội ' + state.buzzedTeam);
-                    btnIcon.innerHTML = `<span style="font-size: 42px; display:block; margin-bottom: 2px;">🔒</span><span style="font-size: 15px; font-weight: 700; display:block;">ĐỘI KHÁC ĐÃ BẤM</span>`;
+                    btnIcon.innerHTML = `<span class="buzz-icon-emoji">🔒</span><span class="buzz-icon-labels"><span class="buzz-main-label">ĐỘI KHÁC ĐÃ BẤM</span><span class="buzz-sub-label">${buzzedName} giành quyền</span></span>`;
                     statusText.textContent = `🔒 ${buzzedName.toUpperCase()} ĐÃ GIÀNH QUYỀN TRẢ LỜI`;
-                    statusText.style.color = 'rgba(255,255,255,0.7)';
-                    statusText.style.borderColor = 'rgba(255,255,255,0.18)';
+                    statusText.style.color = 'rgba(226, 232, 240, 0.75)';
+                    statusText.style.borderColor = 'rgba(148, 163, 184, 0.25)';
                     buzzRing.classList.remove('active-success');
                 }
             }
@@ -1342,18 +1558,19 @@
                     buzzBtn.classList.add('locked');
                     buzzBtn.classList.remove('unlocked', 'success');
                     buzzRing.classList.remove('animating');
-                    btnIcon.innerHTML = `<span style="font-size: 42px; display:block; margin-bottom: 2px;">🚫</span><span style="font-size: 15px; font-weight: 700; display:block;">ĐỘI CHÍNH</span>`;
+                    btnIcon.innerHTML = `<span class="buzz-icon-emoji">🚫</span><span class="buzz-icon-labels"><span class="buzz-main-label">ĐỘI CHÍNH</span><span class="buzz-sub-label">Chuông đang mở cho các đội khác</span></span>`;
                     statusText.textContent = typeof t === 'function' ? t('con_no_buzz', (state.settings && state.settings.language) || currentGlobalLang) : '🚫 BẠN LÀ ĐỘI CHÍNH (CHUÔNG ĐANG MỞ CHO CÁC ĐỘI KHÁC)';
-                    statusText.style.color = '#ff6b81';
-                    statusText.style.borderColor = '#ff6b81';
+                    statusText.style.color = '#fb7185';
+                    statusText.style.borderColor = 'rgba(251, 113, 133, 0.6)';
                 } else {
                     buzzBtn.classList.remove('locked', 'success');
                     buzzBtn.classList.add('unlocked');
                     buzzRing.classList.add('animating');
-                    btnIcon.innerHTML = `<span style="font-size: 46px; display:block; margin-bottom: 2px;">🔔</span><span style="font-size: 18px; font-weight: 800; display:block; letter-spacing: 1px;">BẤM CHUÔNG!</span>`;
+                    if (qBox) qBox.classList.add('state-buzz-open');
+                    btnIcon.innerHTML = `<span class="buzz-icon-emoji">🔔</span><span class="buzz-icon-labels"><span class="buzz-main-label">BẤM CHUÔNG NGAY!</span><span class="buzz-sub-label">Chạm nút hoặc nhấn SPACE / ENTER</span></span>`;
                     statusText.textContent = typeof t === 'function' ? t('con_buzz_open', (state.settings && state.settings.language) || currentGlobalLang) : '🚨 CHUÔNG ĐANG MỞ (5S)!';
-                    statusText.style.color = '#2ed573';
-                    statusText.style.borderColor = '#2ed573';
+                    statusText.style.color = '#34d399';
+                    statusText.style.borderColor = 'rgba(52, 211, 153, 0.7)';
                 }
             }
             // 3. NẾU CHUÔNG KHÓA
@@ -1363,23 +1580,23 @@
                 buzzRing.classList.remove('animating');
                 let isMainTeam = (state.currentQuestion && state.currentQuestion.active && state.currentQuestion.mainTeamId != null && Number(state.currentQuestion.mainTeamId) === Number(myTeamId));
                 if (isMainTeam) {
-                    btnIcon.innerHTML = `<span style="font-size: 42px; display:block; margin-bottom: 2px;">🎯</span><span style="font-size: 15px; font-weight: 700; display:block;">LƯỢT CỦA BẠN</span>`;
+                    btnIcon.innerHTML = `<span class="buzz-icon-emoji">🎯</span><span class="buzz-icon-labels"><span class="buzz-main-label">LƯỢT CỦA BẠN</span><span class="buzz-sub-label">Tập trung trả lời câu hỏi phía trên</span></span>`;
                     statusText.textContent = typeof t === 'function' ? t('con_your_turn', (state.settings && state.settings.language) || currentGlobalLang) : '🎯 LƯỢT CỦA BẠN';
-                    statusText.style.color = '#00d2d3';
-                    statusText.style.borderColor = '#00d2d3';
+                    statusText.style.color = '#38bdf8';
+                    statusText.style.borderColor = 'rgba(56, 189, 248, 0.55)';
                 } else {
-                    btnIcon.innerHTML = `<span style="font-size: 42px; display:block; margin-bottom: 2px;">🔒</span><span style="font-size: 15px; font-weight: 700; display:block;">CHUÔNG KHÓA</span>`;
+                    btnIcon.innerHTML = `<span class="buzz-icon-emoji">🔒</span><span class="buzz-icon-labels"><span class="buzz-main-label">CHUÔNG KHÓA</span></span>`;
                     let isQuestionActive = state.currentQuestion && state.currentQuestion.active;
                     if (isQuestionActive) {
                         let mainTeamObj = state.teams ? state.teams.find(t => Number(t.id) === Number(state.currentQuestion.mainTeamId)) : null;
                         let mainName = mainTeamObj ? mainTeamObj.name : 'ĐỘI CHÍNH';
                         statusText.textContent = `🔒 ${mainName.toUpperCase()} ĐANG TRẢ LỜI...`;
-                        statusText.style.color = '#feca57';
-                        statusText.style.borderColor = '#feca57';
+                        statusText.style.color = '#fcd34d';
+                        statusText.style.borderColor = 'rgba(252, 211, 77, 0.5)';
                     } else {
                         statusText.textContent = typeof t === 'function' ? t('con_wait_admin', (state.settings && state.settings.language) || currentGlobalLang) : '⏳ ĐANG CHỜ CÂU HỎI...';
-                        statusText.style.color = 'rgba(255,255,255,0.7)';
-                        statusText.style.borderColor = 'rgba(255,255,255,0.18)';
+                        statusText.style.color = 'rgba(203, 213, 225, 0.78)';
+                        statusText.style.borderColor = 'rgba(148, 163, 184, 0.25)';
                     }
                 }
             }
@@ -1397,7 +1614,7 @@
             }
             renderBuzzerUI();
             const dur = (data && typeof data.duration === 'number' && data.duration > 0) ? data.duration : 5;
-            startCountdownAnimation(dur);
+            startCountdownAnimation(dur, true);
         });
 
         socket.on('buzzed', (data) => {
@@ -1600,40 +1817,62 @@
                 
                 const buzzerContainer = document.getElementById('buzzerContainer');
                 let q = state.currentQuestion || { active: false };
+                const activeLang = (state.settings && state.settings.language) || currentGlobalLang || 'vi';
 
                 function applyVisibility() {
+                    // Cố định 100% khung câu hỏi (#qBox) và khu vực chuông (#buzzerContainer) ở mọi trạng thái -> 0px layout shift
+                    qBox.style.display = 'flex';
+                    buzzerContainer.style.display = 'flex';
+                    statusText.style.display = 'inline-flex';
+
+                    const mainTeamObj = (q.active && q.mainTeamId != null && state.teams)
+                        ? state.teams.find(tm => Number(tm.id) === Number(q.mainTeamId))
+                        : null;
+
+                    if (qTurnBadge) {
+                        if (q.active && mainTeamObj) {
+                            const isMine = Number(mainTeamObj.id) === Number(myTeamId);
+                            qTurnBadge.classList.toggle('is-mine', isMine);
+                            qTurnBadge.textContent = isMine
+                                ? (activeLang === 'en' ? '🎯 YOUR TURN' : '🎯 LƯỢT CỦA BẠN')
+                                : `${mainTeamObj.name}`;
+                        } else {
+                            qTurnBadge.classList.remove('is-mine');
+                            qTurnBadge.textContent = activeLang === 'en' ? 'Standby' : 'Sẵn sàng';
+                        }
+                    }
+
                     if (!q.active) {
-                        qBox.style.display = 'none';
-                        buzzerContainer.style.display = 'flex';
-                        statusText.style.display = 'block';
+                        qBox.classList.remove('state-active');
+                        qPoints.className = '';
+                        qPoints.textContent = activeLang === 'en' ? 'STANDBY' : 'ĐANG CHỜ';
+                        if (qStarBadge) qStarBadge.style.display = 'none';
+                        const waitLabel = typeof t === 'function' ? t('con_wait_admin', activeLang) : '⏳ Đang chờ câu hỏi...';
+                        fitText(waitLabel, true);
                     } else {
-                        let textPts = typeof t === 'function' ? t("scr_pts", window.currentGlobalLang) : "ĐIỂM";
-                        qPoints.textContent = `${q.points} ${textPts}`;
-                        
-                        let newText = q.isHidden ? "" : (q.mode === 3 ? (q.text || "") : (q.text || (typeof t === 'function' ? t('scr_wait', window.currentGlobalLang) : "Đang chờ câu hỏi...")));
-                        
-                        qBox.style.display = 'flex';
-                        buzzerContainer.style.display = 'flex';
-                        statusText.style.display = 'block';
-                        fitText(newText);
+                        qBox.classList.add('state-active');
+                        let textPts = typeof t === 'function' ? t('scr_pts', activeLang) : 'ĐIỂM';
+                        const ptsVal = Number(q.points);
+                        qPoints.className = (ptsVal === 10 || ptsVal === 20 || ptsVal === 40) ? ('pts-' + ptsVal) : '';
+                        qPoints.textContent = `${q.points || 0} ${textPts}`;
+                        if (qStarBadge) {
+                            qStarBadge.style.display = q.hopeStar ? 'inline-flex' : 'none';
+                        }
+
+                        if (q.isHidden) {
+                            const hiddenLabel = activeLang === 'en' ? '🔒 Ready to reveal question...' : '🔒 Sẵn sàng mở câu hỏi...';
+                            fitText(hiddenLabel, true);
+                        } else {
+                            let newText = (q.text && q.text.trim())
+                                ? q.text
+                                : (typeof t === 'function' ? t('scr_wait', activeLang) : 'Đang chờ câu hỏi...');
+                            const isEmptyWait = !(q.text && q.text.trim());
+                            fitText(newText, isEmptyWait);
+                        }
                     }
                 }
 
-                if (q.active && !window.lastActiveState && q.idx !== null) {
-                    window.isAnimating = true;
-                    qBox.style.display = 'none';
-                    buzzerContainer.style.display = 'none';
-                    statusText.style.display = 'none';
-
-                    setTimeout(() => {
-                        window.isAnimating = false;
-                        applyVisibility();
-                        renderBuzzerUI();
-                    }, 500);
-                } else if (!window.isAnimating) {
-                    applyVisibility();
-                }
-
+                applyVisibility();
                 window.lastActiveState = q.active;
                 window.currentState = state;
 
