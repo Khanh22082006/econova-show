@@ -425,6 +425,8 @@
     <link rel="stylesheet" href="v3_anim.css?v=5">
     <link rel="stylesheet" href="/o27/o27_host.css">
     <script src="/o27/o27_host.js" defer></script>
+    <link rel="stylesheet" href="/tiebreak_stage.css?v=1">
+    <script src="/tiebreak_stage.js?v=1" defer></script>
 </head>
 <body class="default">
     
@@ -561,17 +563,39 @@
             'finish_turn': '/sounds/finish_turn.mp3',
             'on_stage': '/sounds/on_stage.mp3?v=s2c',
             'choose_package': '/sounds/choose_package.mp3?v=s2d',
-            'show_intro': '/sounds/show_intro.mp3',
-            'section_intro': '/sounds/section_intro.mp3',
-            'contestant_intro': '/sounds/contestant_intro.mp3',
-            'adviser': '/sounds/adviser.mp3',
-            'summary': '/sounds/summary.mp3',
-            'summary_rank_1': '/sounds/summary_rank_1.mp3',
-            'blank_space': '/sounds/blank_space.mp3',
-            'tiebreak_start': '/sounds/tiebreak_start.mp3',
-            'tiebreak_open': '/sounds/tiebreak_open.mp3',
-            'tiebreak_15s': '/sounds/tiebreak_15s.mp3'
+            'show_intro': '/sounds/show_intro.mp3?v=ec1',
+            'section_intro': '/sounds/section_intro.mp3?v=ec1',
+            'contestant_intro': '/sounds/contestant_intro.mp3?v=ec1',
+            'adviser': '/sounds/adviser.mp3?v=ec1',
+            'summary': '/sounds/summary.mp3?v=ec1',
+            'summary_rank_1': '/sounds/summary_rank_1.mp3?v=ec1',
+            'blank_space': '/sounds/blank_space.mp3?v=ec1'
         };
+        let audioSlotOverrides = {};
+        function getEffectiveSoundUrl(soundId) {
+            if (audioSlotOverrides && audioSlotOverrides[soundId] && audioSlotOverrides[soundId].url) {
+                return audioSlotOverrides[soundId].url;
+            }
+            return soundFiles[soundId] || '';
+        }
+        function applyAudioOverrides(overrides) {
+            const next = (overrides && typeof overrides === 'object') ? overrides : {};
+            const changedKeys = new Set([...Object.keys(audioSlotOverrides || {}), ...Object.keys(next)]);
+            audioSlotOverrides = next;
+            changedKeys.forEach(sId => {
+                delete audioBuffers[sId];
+                const el = document.getElementById('snd_' + sId);
+                const effUrl = getEffectiveSoundUrl(sId);
+                if (el && effUrl) { el.src = effUrl; try { el.load(); } catch(e) {} }
+                if (audioCtx && effUrl) {
+                    fetch(effUrl).then(r => r.arrayBuffer()).then(buf => audioCtx.decodeAudioData(buf))
+                        .then(decoded => { audioBuffers[sId] = decoded; }).catch(() => {});
+                }
+            });
+        }
+        fetch('/api/audio/custom').then(r => r.ok ? r.json() : null).then(d => {
+            if (d && d.overrides) applyAudioOverrides(d.overrides);
+        }).catch(() => {});
 
         const audioMixerConfig = { bgmVolume: 0.45, sfxVolume: 1.0, autoDuck: true, muted: false, bgmLoop: true };
         let bgmAudioEl = null, bgmFadeTimer = null, bgmDuckTimeout = null, bgmIsDucked = false;
@@ -639,17 +663,23 @@
         function pauseTieBreakAudio() {
             if (activeTieBreakAudio) { try { activeTieBreakAudio.pause(); } catch(e) {} }
         }
-        function playTieBreakCountdownAudio(elapsedMs = 0) {
+        function playTieBreakCountdownAudio(elapsedMs = 0, totalMs = 15000) {
             stopTieBreakAudio(); stopCountdownAudio();
             if (audioMixerConfig.muted) return;
             try {
-                activeTieBreakAudio = new Audio('/sounds/tiebreak_15s.mp3');
+                const dur = Number(totalMs) || 15000;
+                const trackId = dur <= 10500 ? 'countdown_10s'
+                    : dur <= 16000 ? 'countdown_15s'
+                    : dur <= 22000 ? 'countdown_20s'
+                    : 'countdown_30s';
+                const trackUrl = getEffectiveSoundUrl(trackId) || '/sounds/countdown_15s.mp3?v=s2';
+                activeTieBreakAudio = new Audio(trackUrl);
                 activeTieBreakAudio.volume = Math.max(0, Math.min(1, audioMixerConfig.sfxVolume));
                 const seekSec = Math.max(0, (Number(elapsedMs) || 0) / 1000);
                 activeTieBreakAudio.addEventListener('loadedmetadata', () => {
                     if (activeTieBreakAudio && seekSec > 0 && seekSec < activeTieBreakAudio.duration) activeTieBreakAudio.currentTime = seekSec;
                 }, { once: true });
-                triggerBgmDuck(16000);
+                triggerBgmDuck(dur + 1000);
                 activeTieBreakAudio.play().catch(() => {});
             } catch(e) {}
         }
@@ -675,8 +705,9 @@
                 }
                 audioContextUnlocked = true;
 
-                for (const [sId, sUrl] of Object.entries(soundFiles)) {
-                    if (!audioBuffers[sId]) {
+                for (const sId of Object.keys(soundFiles)) {
+                    const sUrl = getEffectiveSoundUrl(sId);
+                    if (sUrl && !audioBuffers[sId]) {
                         fetch(sUrl)
                             .then(r => r.arrayBuffer())
                             .then(buf => audioCtx.decodeAudioData(buf))
@@ -737,6 +768,11 @@
                     return;
                 } catch(e) {}
             }
+            const effUrl = getEffectiveSoundUrl(soundId);
+            if (audioSlotOverrides && audioSlotOverrides[soundId] && effUrl) {
+                playSfxFromUrl(effUrl);
+                return;
+            }
             const el = document.getElementById('snd_' + soundId);
             if (el) {
                 el.volume = Math.max(0, Math.min(1, audioMixerConfig.sfxVolume));
@@ -744,8 +780,8 @@
                 el.play().catch(e => {
                     console.warn('Click page to enable audio:', e.message);
                 });
-            } else if (soundFiles[soundId]) {
-                playSfxFromUrl(soundFiles[soundId]);
+            } else if (effUrl) {
+                playSfxFromUrl(effUrl);
             }
         }
         socket.on('playSound', (soundId) => {
@@ -772,17 +808,25 @@
                 stopAllBroadcastAudio();
             }
         });
+        socket.on('audioOverridesUpdated', (overrides) => { applyAudioOverrides(overrides); });
         socket.on('startTieBreakCountdown', (data) => {
             if (!data) return;
             const remSec = Math.max(0.2, (data.remainingMs || 15000) / 1000);
             const totalMs = data.totalMs || 15000;
             const elapsedMs = data.elapsedMs || 0;
             const startProg = Math.max(0, Math.min(0.99, elapsedMs / totalMs));
-            playTieBreakCountdownAudio(elapsedMs);
+            playTieBreakCountdownAudio(elapsedMs, totalMs);
+            if (window.EconovaTieBreakStage) window.EconovaTieBreakStage.onStartCountdown(data);
             if (window.EconovaO27) window.EconovaO27.onStartCountdown(remSec, true, startProg);
         });
-        socket.on('pauseCountdown', () => { pauseTieBreakAudio(); stopCountdownAudio(); });
-        socket.on('stopCountdown', () => { stopTieBreakAudio(); stopCountdownAudio(); });
+        socket.on('pauseCountdown', () => {
+            pauseTieBreakAudio(); stopCountdownAudio();
+            if (window.EconovaTieBreakStage) window.EconovaTieBreakStage.onPauseCountdown();
+        });
+        socket.on('stopCountdown', () => {
+            stopTieBreakAudio(); stopCountdownAudio();
+            if (window.EconovaTieBreakStage) window.EconovaTieBreakStage.onStopCountdown();
+        });
 
         // --- SERVER-AUTHORITATIVE ROUND 1 TRANSPARENT OBS HUD ---
         var round1ServerOffsetMs = 0;
@@ -1243,6 +1287,9 @@
             window.currentState = state;
             if (window.EconovaO27) {
                 window.EconovaO27.handleState(state);
+            }
+            if (window.EconovaTieBreakStage) {
+                window.EconovaTieBreakStage.handleState(state);
             }
             const v3Wrapper = document.getElementById(typeof isScreen !== 'undefined' && isScreen ? 'v3-wrapper' : 'v3-wrapper-overlay');
             const v3Master = document.getElementById('v3MasterContainer');

@@ -815,9 +815,33 @@ app.post('/api/room/buzz', async (req, res) => {
 // ============================================================================
 const CUSTOM_SOUNDS_DIR = path.join(basePath, 'custom_sounds');
 const CUSTOM_SOUNDS_INDEX = path.join(CUSTOM_SOUNDS_DIR, 'index.json');
+const CUSTOM_OVERRIDES_FILE = path.join(CUSTOM_SOUNDS_DIR, 'overrides.json');
 try {
     if (!fs.existsSync(CUSTOM_SOUNDS_DIR)) fs.mkdirSync(CUSTOM_SOUNDS_DIR, { recursive: true });
 } catch (e) { console.error('[AudioStudio] Init custom_sounds dir error:', e.message); }
+
+function readAudioOverrides() {
+    try {
+        if (!fs.existsSync(CUSTOM_OVERRIDES_FILE)) return {};
+        const raw = JSON.parse(fs.readFileSync(CUSTOM_OVERRIDES_FILE, 'utf8'));
+        const clean = {};
+        if (raw && typeof raw === 'object') {
+            for (const [k, v] of Object.entries(raw)) {
+                if (v && v.filename && fs.existsSync(path.join(CUSTOM_SOUNDS_DIR, v.filename))) {
+                    clean[k] = v;
+                }
+            }
+        }
+        return clean;
+    } catch (e) { return {}; }
+}
+
+function writeAudioOverrides(map) {
+    try {
+        if (!fs.existsSync(CUSTOM_SOUNDS_DIR)) fs.mkdirSync(CUSTOM_SOUNDS_DIR, { recursive: true });
+        fs.writeFileSync(CUSTOM_OVERRIDES_FILE, JSON.stringify(map, null, 2), 'utf8');
+    } catch (e) {}
+}
 
 function readCustomSoundsIndex() {
     try {
@@ -841,7 +865,63 @@ function writeCustomSoundsIndex(list) {
 app.use('/custom_sounds', express.static(CUSTOM_SOUNDS_DIR));
 
 app.get('/api/audio/custom', (req, res) => {
-    res.json({ success: true, sounds: readCustomSoundsIndex() });
+    res.json({ success: true, sounds: readCustomSoundsIndex(), overrides: readAudioOverrides() });
+});
+
+app.post('/api/audio/override', express.json({ limit: '35mb' }), (req, res) => {
+    try {
+        const { slotId, filename, dataBase64 } = req.body || {};
+        const cleanSlot = String(slotId || '').replace(/[^a-zA-Z0-9_-]/g, '');
+        if (!cleanSlot || !dataBase64) {
+            return res.status(400).json({ success: false, message: 'Thiếu slotId hoặc dữ liệu âm thanh' });
+        }
+        const rawExt = path.extname(String(filename || 'audio.mp3')).toLowerCase();
+        const allowedExts = ['.mp3', '.wav', '.ogg', '.m4a', '.aac', '.webm', '.flac'];
+        if (!allowedExts.includes(rawExt)) {
+            return res.status(400).json({ success: false, message: 'Định dạng không hỗ trợ' });
+        }
+        const cleanB64 = String(dataBase64).replace(/^data:[^;]+;base64,/, '');
+        const buf = Buffer.from(cleanB64, 'base64');
+        if (buf.length > 25 * 1024 * 1024) {
+            return res.status(413).json({ success: false, message: 'Tối đa 25 MB' });
+        }
+        const safeFilename = 'ov_' + cleanSlot + '_' + Date.now() + rawExt;
+        if (!fs.existsSync(CUSTOM_SOUNDS_DIR)) fs.mkdirSync(CUSTOM_SOUNDS_DIR, { recursive: true });
+        fs.writeFileSync(path.join(CUSTOM_SOUNDS_DIR, safeFilename), buf);
+
+        const overrides = readAudioOverrides();
+        if (overrides[cleanSlot] && overrides[cleanSlot].filename) {
+            try { fs.unlinkSync(path.join(CUSTOM_SOUNDS_DIR, overrides[cleanSlot].filename)); } catch (e) {}
+        }
+        overrides[cleanSlot] = {
+            slotId: cleanSlot,
+            filename: safeFilename,
+            originalName: String(filename || safeFilename).slice(0, 80),
+            url: '/custom_sounds/' + safeFilename,
+            updatedAt: Date.now()
+        };
+        writeAudioOverrides(overrides);
+        io.emit('audioOverridesUpdated', overrides);
+        res.json({ success: true, overrides });
+    } catch (err) {
+        res.status(500).json({ success: false, message: err.message });
+    }
+});
+
+app.delete('/api/audio/override/:slotId', (req, res) => {
+    try {
+        const cleanSlot = String(req.params.slotId || '').replace(/[^a-zA-Z0-9_-]/g, '');
+        const overrides = readAudioOverrides();
+        if (overrides[cleanSlot] && overrides[cleanSlot].filename) {
+            try { fs.unlinkSync(path.join(CUSTOM_SOUNDS_DIR, overrides[cleanSlot].filename)); } catch (e) {}
+        }
+        delete overrides[cleanSlot];
+        writeAudioOverrides(overrides);
+        io.emit('audioOverridesUpdated', overrides);
+        res.json({ success: true, overrides });
+    } catch (err) {
+        res.status(500).json({ success: false, message: err.message });
+    }
 });
 
 app.post('/api/audio/custom', express.json({ limit: '35mb' }), (req, res) => {
@@ -1801,6 +1881,85 @@ if (fs.existsSync(STATE_FILE)) {
     }
 }
 
+const DEFAULT_TIEBREAK_QUESTIONS = [
+    {
+        q: "In international macroeconomics, a country cannot simultaneously maintain a fixed exchange rate, free capital movement, and an independent monetary policy. What is the exact economic name of this constraint?",
+        a: "The Impossible Trinity (Monetary Trilemma / Mundell-Fleming Trilemma) — Bộ ba bất khả thi.",
+        topic: "Kinh tế vĩ mô",
+        vid: "", used: false
+    },
+    {
+        q: "In a closed economy without taxes, the marginal propensity to consume (MPC) is 0.8. If the government increases spending by 50 billion VND, what is the maximum total increase in equilibrium GDP under the simple Keynesian multiplier?",
+        a: "250 billion VND (Số nhân = 1 / (1 - 0.8) = 5; 5 × 50 = 250 tỷ VND).",
+        topic: "Số liệu · Số nhân chi tiêu",
+        vid: "", used: false
+    },
+    {
+        q: "When nominal interest rates fall close to zero, households and banks prefer holding cash rather than investing in bonds or lending, rendering conventional expansionary monetary policy ineffective. What phenomenon is this?",
+        a: "Liquidity Trap — Bẫy thanh khoản (Keynes).",
+        topic: "Chính sách tiền tệ",
+        vid: "", used: false
+    },
+    {
+        q: "When the price of a specialty coffee increases by 20%, its quantity demanded falls by 10%. What is the absolute value of the price elasticity of demand, and is demand elastic or inelastic?",
+        a: "0.5 — Inelastic / Cầu không co giãn (|-10% / 20%| = 0.5 < 1).",
+        topic: "Số liệu · Co giãn cầu",
+        vid: "", used: false
+    },
+    {
+        q: "Before a transaction takes place, hidden information causes low-quality goods or high-risk borrowers to crowd out high-quality ones, famously illustrated by George Akerlof's used-car market. What asymmetric information problem is this?",
+        a: "Adverse Selection — Lựa chọn bất lợi (Akerlof, 1970).",
+        topic: "Kinh tế vi mô",
+        vid: "", used: false
+    },
+    {
+        q: "Using the Rule of 70, approximately how many years will it take for a country's real GDP per capita to double if its annual real economic growth rate stays constant at 7%?",
+        a: "10 years / 10 năm (70 / 7 = 10 năm).",
+        topic: "Số liệu · Tăng trưởng",
+        vid: "", used: false
+    },
+    {
+        q: "Which macroeconomic theorem argues that financing government spending through debt rather than immediate taxes has no net effect on aggregate demand because rational consumers save today expecting higher future taxes?",
+        a: "Ricardian Equivalence — Tương đương Ricardo.",
+        topic: "Chính sách tài khóa",
+        vid: "", used: false
+    },
+    {
+        q: "An economy records Nominal GDP of 440 billion USD and a GDP Deflator of 110 (base year = 100). What is its Real GDP?",
+        a: "400 billion USD (Real GDP = 440 / 110 × 100 = 400 tỷ USD).",
+        topic: "Số liệu · GDP thực",
+        vid: "", used: false
+    },
+    {
+        q: "When a booming natural-resource export sector triggers a sharp real appreciation of the domestic currency, making manufacturing and other tradable industries less competitive globally, what phenomenon occurs?",
+        a: "Dutch Disease — Căn bệnh Hà Lan.",
+        topic: "Thương mại quốc tế",
+        vid: "", used: false
+    },
+    {
+        q: "Country A can produce either 120 laptops or 40 electric bikes per day with its fixed resources. What is Country A's opportunity cost of producing 1 electric bike?",
+        a: "3 laptops (120 / 40 = 3 laptop).",
+        topic: "Số liệu · Chi phí cơ hội",
+        vid: "", used: false
+    },
+    {
+        q: "In game theory, what do we call a strategy profile where no player can improve their payoff by unilaterally changing their own strategy while all other players keep theirs unchanged?",
+        a: "Nash Equilibrium — Cân bằng Nash (John Nash).",
+        topic: "Lý thuyết trò chơi",
+        vid: "", used: false
+    },
+    {
+        q: "If a commercial bank offers a nominal annual deposit interest rate of 8.5% while annual inflation is 3.5%, what is the approximate real interest rate according to the Fisher Equation?",
+        a: "5% (r ≈ i - π = 8.5% - 3.5% = 5%).",
+        topic: "Số liệu · Lãi suất thực",
+        vid: "", used: false
+    }
+];
+
+function cloneDefaultTieBreakQuestions() {
+    return DEFAULT_TIEBREAK_QUESTIONS.map(item => ({ ...item, used: false }));
+}
+
 let gameState = {
     roomPIN: (savedData && savedData.roomPIN) || "",
     isRoomOpen: (savedData && savedData.isRoomOpen) || false,
@@ -1845,7 +2004,8 @@ let gameState = {
         timerEndTime: null,
         winnerTeamId: null,
         awardPoints: 0,
-        questions: []
+        defaultBankSeeded: true,
+        questions: cloneDefaultTieBreakQuestions()
     },
     audioConsole: (savedData && savedData.audioConsole) || {
         bgmId: null,
@@ -2011,12 +2171,16 @@ function ensureTurnRuleArrays(targetState) {
         targetState.tieBreak = {
             active: false, questionNumber: 0, eligibleTeamIds: [], eliminatedTeamIds: [],
             durationMs: 15000, remainingMs: 15000, timerRunning: false, timerEndTime: null,
-            winnerTeamId: null, awardPoints: 0, questions: []
+            winnerTeamId: null, awardPoints: 0, defaultBankSeeded: true, questions: cloneDefaultTieBreakQuestions()
         };
     }
     if (!Array.isArray(targetState.tieBreak.eligibleTeamIds)) targetState.tieBreak.eligibleTeamIds = [];
     if (!Array.isArray(targetState.tieBreak.eliminatedTeamIds)) targetState.tieBreak.eliminatedTeamIds = [];
     if (!Array.isArray(targetState.tieBreak.questions)) targetState.tieBreak.questions = [];
+    if (!targetState.tieBreak.defaultBankSeeded && targetState.tieBreak.questions.length === 0) {
+        targetState.tieBreak.questions = cloneDefaultTieBreakQuestions();
+        targetState.tieBreak.defaultBankSeeded = true;
+    }
     if (!targetState.audioConsole || typeof targetState.audioConsole !== 'object') {
         targetState.audioConsole = {
             bgmId: null, bgmUrl: null, bgmName: null, bgmPlaying: false,
@@ -2570,7 +2734,7 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         'round1:timer', 'round1:update',
         'ppt-next', 'ppt-prev', 'ppt-jump', 'ppt-sync', 'ppt-switch-deck', 'ppt-save-notes',
         'audioPlayBgm', 'audioStopBgm', 'audioSetConfig', 'audioStopAll', 'audioPlayCustomSfx',
-        'tieBreakStartTimer', 'tieBreakPauseTimer', 'tieBreakJudgeCorrect', 'tieBreakJudgeWrong'
+        'tieBreakStartTimer', 'tieBreakPauseTimer', 'tieBreakResetTimer', 'tieBreakJudgeCorrect', 'tieBreakJudgeWrong'
     ];
 
     socket.use(([event, ...args], next) => {
@@ -2667,8 +2831,80 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
     });
 
     // =========================================================================
-    // HỆ THỐNG CÂU HỎI PHỤ (TIE-BREAKER / SUDDEN DEATH)
+    // HỆ THỐNG CÂU HỎI PHỤ (TIE-BREAKER — KHÔNG GIỚI HẠN SỐ CÂU)
     // =========================================================================
+    socket.on('tieBreakEnter', (data) => {
+        const state = getActiveState(socket);
+        ensureTurnRuleArrays(state);
+        const roomPin = socket.currentRoomPin || state.roomPIN || null;
+        clearTieBreakTimerForRoom(roomPin);
+        resetBuzzerState(state);
+
+        const tb = state.tieBreak;
+        tb.active = true;
+        tb.timerRunning = false;
+        tb.timerEndTime = null;
+        tb.remainingMs = tb.durationMs || 15000;
+        tb.eliminatedTeamIds = [];
+        tb.winnerTeamId = null;
+
+        if (data && Array.isArray(data.eligibleTeamIds) && data.eligibleTeamIds.length > 0) {
+            tb.eligibleTeamIds = data.eligibleTeamIds.map(n => parseInt(n, 10)).filter(n => !isNaN(n) && n > 0);
+        } else if (Array.isArray(state.teams) && state.teams.length > 0) {
+            const maxScore = Math.max(...state.teams.map(t => Number(t.score) || 0));
+            const tiedLeaders = state.teams.filter(t => (Number(t.score) || 0) === maxScore).map(t => t.id);
+            tb.eligibleTeamIds = tiedLeaders.length >= 2 ? tiedLeaders : state.teams.map(t => t.id);
+        }
+
+        state.isGridVisibleOnOverlay = false;
+        state.lockedPackage = null;
+        state.pendingPackage = null;
+        state.hopeStarPendingNext = false;
+        state.currentQuestion = {
+            active: false, resolved: false, isTieBreak: true, tieBreakNumber: tb.questionNumber || 0,
+            points: 0, mainTeamId: null, isHopeStar: false, deductedFromMain: false,
+            text: "", answer: "", idx: null, isHidden: true
+        };
+        if (roomPin) io.to(roomPin).emit('stopCountdown');
+        else io.emit('stopCountdown');
+        broadcastState(socket);
+        if (!data || data.playSound !== false) {
+            playSoundInRoom(socket, 'section_intro');
+        }
+    });
+
+    socket.on('tieBreakResetTimer', () => {
+        const state = getActiveState(socket);
+        ensureTurnRuleArrays(state);
+        const roomPin = socket.currentRoomPin || state.roomPIN || null;
+        clearTieBreakTimerForRoom(roomPin);
+        state.tieBreak.timerRunning = false;
+        state.tieBreak.timerEndTime = null;
+        state.tieBreak.remainingMs = state.tieBreak.durationMs || 15000;
+        state.tieBreak.eliminatedTeamIds = [];
+        state.tieBreak.winnerTeamId = null;
+        state.buzzedTeam = null;
+        state.isBuzzerLocked = true;
+        if (state.currentQuestion) state.currentQuestion.resolved = false;
+        if (roomPin) {
+            io.to(roomPin).emit('stopCountdown');
+            io.to(roomPin).emit('lockBuzzer');
+        } else {
+            io.emit('stopCountdown');
+            io.emit('lockBuzzer');
+        }
+        broadcastState(socket);
+    });
+
+    socket.on('tieBreakResetDefaultBank', () => {
+        const state = getActiveState(socket);
+        ensureTurnRuleArrays(state);
+        state.tieBreak.questions = cloneDefaultTieBreakQuestions();
+        state.tieBreak.defaultBankSeeded = true;
+        state.tieBreak.questionNumber = 0;
+        broadcastState(socket);
+    });
+
     socket.on('tieBreakConfigure', (data) => {
         const state = getActiveState(socket);
         ensureTurnRuleArrays(state);
@@ -2694,9 +2930,11 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
             tb.awardPoints = Math.round(data.awardPoints);
         }
         if (Array.isArray(data.questions)) {
+            tb.defaultBankSeeded = true;
             tb.questions = data.questions.map(item => ({
                 q: String(item.q || '').trim(),
                 a: String(item.a || '').trim(),
+                topic: String(item.topic || 'Chung kết').trim(),
                 vid: String(item.vid || '').trim(),
                 used: Boolean(item.used)
             })).filter(item => item.q.length > 0);
@@ -2765,7 +3003,7 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         if (roomPin) io.to(roomPin).emit('stopCountdown');
         else io.emit('stopCountdown');
         broadcastState(socket);
-        playSoundInRoom(socket, 'tiebreak_open');
+        playSoundInRoom(socket, 'open_question');
     });
 
     socket.on('tieBreakStartTimer', () => {

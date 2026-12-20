@@ -1602,16 +1602,16 @@
                         buzzBtn.classList.add('locked');
                         buzzBtn.classList.remove('unlocked', 'success');
                         buzzRing.classList.remove('animating');
-                        btnIcon.innerHTML = `<span class="buzz-icon-emoji">⚡</span><span class="buzz-icon-labels"><span class="buzz-main-label">CÂU HỎI PHỤ</span><span class="buzz-sub-label">Chỉ dành cho các đội đồng điểm</span></span>`;
-                        statusText.textContent = '⚡ CÂU HỎI PHỤ (CHỈ DÀNH CHO CÁC ĐỘI ĐỒNG ĐIỂM)';
+                        btnIcon.innerHTML = `<span class="buzz-icon-labels"><span class="buzz-main-label">CÂU HỎI PHỤ</span><span class="buzz-sub-label">Chỉ dành cho các đội đồng dẫn đầu</span></span>`;
+                        statusText.textContent = 'CÂU HỎI PHỤ — CHỈ DÀNH CHO CÁC ĐỘI ĐỒNG DẪN ĐẦU';
                         statusText.style.color = '#94a3b8';
                         statusText.style.borderColor = 'rgba(148, 163, 184, 0.3)';
                     } else if (isEliminated) {
                         buzzBtn.classList.add('locked');
                         buzzBtn.classList.remove('unlocked', 'success');
                         buzzRing.classList.remove('animating');
-                        btnIcon.innerHTML = `<span class="buzz-icon-emoji">❌</span><span class="buzz-icon-labels"><span class="buzz-main-label">ĐÃ HẾT QUYỀN CÂU NÀY</span><span class="buzz-sub-label">Chờ câu hỏi phụ tiếp theo</span></span>`;
-                        statusText.textContent = '❌ BẠN ĐÃ TRẢ LỜI SAI CÂU HỎI PHỤ NÀY';
+                        btnIcon.innerHTML = `<span class="buzz-icon-labels"><span class="buzz-main-label">HẾT QUYỀN CÂU NÀY</span><span class="buzz-sub-label">Chờ câu hỏi phụ tiếp theo</span></span>`;
+                        statusText.textContent = 'ĐỘI BẠN ĐÃ HẾT QUYỀN TRẢ LỜI CÂU HỎI PHỤ NÀY';
                         statusText.style.color = '#fb7185';
                         statusText.style.borderColor = 'rgba(251, 113, 133, 0.55)';
                     } else {
@@ -1619,8 +1619,8 @@
                         buzzBtn.classList.add('unlocked');
                         buzzRing.classList.add('animating');
                         if (qBox) qBox.classList.add('state-buzz-open');
-                        btnIcon.innerHTML = `<span class="buzz-icon-emoji">⚡</span><span class="buzz-icon-labels"><span class="buzz-main-label">BẤM CHUÔNG NGAY!</span><span class="buzz-sub-label">Câu hỏi phụ — Chạm hoặc nhấn SPACE</span></span>`;
-                        statusText.textContent = '⚡ CÂU HỎI PHỤ ĐANG MỞ CHUÔNG!';
+                        btnIcon.innerHTML = `<span class="buzz-icon-labels"><span class="buzz-main-label">BẤM CHUÔNG NGAY</span><span class="buzz-sub-label">Câu hỏi phụ — Chạm hoặc nhấn SPACE</span></span>`;
+                        statusText.textContent = 'CÂU HỎI PHỤ ĐANG MỞ CHUÔNG';
                         statusText.style.color = '#34d399';
                         statusText.style.borderColor = 'rgba(52, 211, 153, 0.7)';
                     }
@@ -1660,23 +1660,23 @@
                     if (tb.winnerTeamId) {
                         const winObj = state.teams ? state.teams.find(t => Number(t.id) === Number(tb.winnerTeamId)) : null;
                         const winName = winObj ? winObj.name : ('Đội ' + tb.winnerTeamId);
-                        btnIcon.innerHTML = `<span class="buzz-icon-emoji">🏆</span><span class="buzz-icon-labels"><span class="buzz-main-label">${winName} CHIẾN THẮNG!</span></span>`;
-                        statusText.textContent = `🏆 ${winName.toUpperCase()} ĐÃ TRẢ LỜI ĐÚNG CÂU HỎI PHỤ!`;
+                        btnIcon.innerHTML = `<span class="buzz-icon-labels"><span class="buzz-main-label">${winName} CHIẾN THẮNG</span></span>`;
+                        statusText.textContent = `${winName.toUpperCase()} ĐÃ CHIẾN THẮNG VÒNG CÂU HỎI PHỤ`;
                         statusText.style.color = '#fde68a';
                         statusText.style.borderColor = 'rgba(251, 191, 36, 0.65)';
                     } else if (!isEligible) {
-                        btnIcon.innerHTML = `<span class="buzz-icon-emoji">⚡</span><span class="buzz-icon-labels"><span class="buzz-main-label">CÂU HỎI PHỤ</span><span class="buzz-sub-label">Đội bạn không thi phần này</span></span>`;
-                        statusText.textContent = '⚡ ĐANG THI CÂU HỎI PHỤ (CHỈ CÁC ĐỘI ĐỒNG ĐIỂM)';
+                        btnIcon.innerHTML = `<span class="buzz-icon-labels"><span class="buzz-main-label">CÂU HỎI PHỤ</span><span class="buzz-sub-label">Đội bạn không tham gia phần này</span></span>`;
+                        statusText.textContent = 'ĐANG THI CÂU HỎI PHỤ — CHỈ CÁC ĐỘI ĐỒNG DẪN ĐẦU';
                         statusText.style.color = '#94a3b8';
                         statusText.style.borderColor = 'rgba(148, 163, 184, 0.28)';
                     } else if (isEliminated) {
-                        btnIcon.innerHTML = `<span class="buzz-icon-emoji">❌</span><span class="buzz-icon-labels"><span class="buzz-main-label">ĐÃ HẾT QUYỀN CÂU NÀY</span></span>`;
-                        statusText.textContent = '❌ BẠN ĐÃ TRẢ LỜI SAI CÂU HỎI PHỤ NÀY';
+                        btnIcon.innerHTML = `<span class="buzz-icon-labels"><span class="buzz-main-label">HẾT QUYỀN CÂU NÀY</span></span>`;
+                        statusText.textContent = 'ĐỘI BẠN ĐÃ HẾT QUYỀN TRẢ LỜI CÂU HỎI PHỤ NÀY';
                         statusText.style.color = '#fb7185';
                         statusText.style.borderColor = 'rgba(251, 113, 133, 0.5)';
                     } else {
-                        btnIcon.innerHTML = `<span class="buzz-icon-emoji">⚡</span><span class="buzz-icon-labels"><span class="buzz-main-label">SẴN SÀNG CÂU HỎI PHỤ</span><span class="buzz-sub-label">Chờ hiệu lệnh bắt đầu đếm giờ...</span></span>`;
-                        statusText.textContent = '⚡ SẴN SÀNG BẤM CHUÔNG KHI ĐỒNG HỒ CHẠY!';
+                        btnIcon.innerHTML = `<span class="buzz-icon-labels"><span class="buzz-main-label">SẴN SÀNG CÂU HỎI PHỤ</span><span class="buzz-sub-label">Chờ hiệu lệnh bắt đầu đếm giờ</span></span>`;
+                        statusText.textContent = 'SẴN SÀNG BẤM CHUÔNG KHI ĐỒNG HỒ CHẠY';
                         statusText.style.color = '#fcd34d';
                         statusText.style.borderColor = 'rgba(252, 211, 77, 0.5)';
                     }
@@ -1950,7 +1950,7 @@
                             }).join(' · ');
                             const amElig = (tb.eligibleTeamIds || []).map(Number).includes(Number(myTeamId));
                             qTurnBadge.classList.toggle('is-mine', amElig);
-                            qTurnBadge.textContent = eligNames ? `⚡ ${eligNames}` : '⚡ Câu hỏi phụ';
+                            qTurnBadge.textContent = eligNames ? eligNames : 'Câu hỏi phụ';
                         } else if (q.active && mainTeamObj) {
                             const isMine = Number(mainTeamObj.id) === Number(myTeamId);
                             qTurnBadge.classList.toggle('is-mine', isMine);
@@ -1974,7 +1974,7 @@
                         qBox.classList.add('state-active');
                         if (q.isTieBreak) {
                             qPoints.className = 'pts-tiebreak';
-                            qPoints.textContent = `⚡ CÂU HỎI PHỤ #${q.tieBreakNumber || 1}`;
+                            qPoints.textContent = `CÂU HỎI PHỤ #${q.tieBreakNumber || 1}`;
                         } else {
                             let textPts = typeof t === 'function' ? t('scr_pts', activeLang) : 'ĐIỂM';
                             const ptsVal = Number(q.points);
