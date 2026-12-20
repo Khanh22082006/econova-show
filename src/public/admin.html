@@ -2580,6 +2580,7 @@
         // QUESTION SELECTION
         let adminSelectedQuestions = []; // Array of {points, idx}
         let adminMode3Points = []; // Array of points, length up to qPerTeam
+        let _lastLocalPendingSyncAt = 0;
 
         
         function getCleanSelectionMode(m) {
@@ -2647,25 +2648,31 @@
 
             if (mode == 1) {
                 html += '<div style="color: #a4b0be; font-style: italic; margin-bottom: 5px;">Quản trị viên chọn duy nhất 1 câu hỏi từ lưới dưới đây để lên màn hình:</div>';
-                if (currentState && currentState.pendingPackage && currentState.pendingPackage.mode === 1 && adminSelectedQuestions.length === 0) {
-                    if (currentState.pendingPackage.idx !== -1) {
-                        adminSelectedQuestions = [{ points: currentState.pendingPackage.points, idx: currentState.pendingPackage.idx }];
+                const recentLocalSync1 = (Date.now() - _lastLocalPendingSyncAt) < 900;
+                if (!recentLocalSync1 && currentState && currentState.pendingPackage && currentState.pendingPackage.mode === 1 && adminSelectedQuestions.length === 0) {
+                    if (currentState.pendingPackage.points !== null && currentState.pendingPackage.points !== undefined && Number(currentState.pendingPackage.idx) >= 0) {
+                        adminSelectedQuestions = [{ points: Number(currentState.pendingPackage.points), idx: Number(currentState.pendingPackage.idx) }];
                     }
                 }
                 html += buildGridHTML();
             } else if (mode == 2) {
                 html += '<div style="color: #a4b0be; font-style: italic; margin-bottom: 5px;">Quản trị viên chọn ' + qPerTeam + ' câu hỏi từ lưới dưới đây để tạo thành gói:</div>';
-                let hasRealSelection2 = adminSelectedQuestions.some(q => q && q.points !== null);
-                if (!hasRealSelection2) {
+                let hasRealSelection2 = adminSelectedQuestions.some(q => q && q.points !== null && Number(q.idx) >= 0);
+                const recentLocalSync2 = (Date.now() - _lastLocalPendingSyncAt) < 900;
+                if (!hasRealSelection2 && !recentLocalSync2) {
                     if (currentState && currentState.pendingPackage && currentState.pendingPackage.mode === 2) {
                         let pQ = currentState.pendingPackage.questions || currentState.pendingPackage.package;
-                        if (pQ && pQ.length > 0) {
-                            adminSelectedQuestions = pQ.map((q, i) => ({ points: q.points, idx: q.idx, slotIndex: i }));
+                        if (pQ && pQ.length > 0 && pQ.some(q => q && q.points !== null && Number(q.idx) >= 0)) {
+                            adminSelectedQuestions = pQ.map((q, i) => ({
+                                points: (q && q.points !== null && q.points !== undefined) ? Number(q.points) : null,
+                                idx: (q && q.idx !== null && q.idx !== undefined) ? Number(q.idx) : -1,
+                                slotIndex: i
+                            }));
                         }
                     } else if (currentState && currentState.lockedPackage && currentState.lockedPackage.mode === 2) {
                         let lQ = currentState.lockedPackage.questions || [];
                         if (lQ && lQ.length > 0) {
-                            adminSelectedQuestions = lQ.map((q, i) => ({ points: q.points, idx: q.idx, slotIndex: i }));
+                            adminSelectedQuestions = lQ.map((q, i) => ({ points: Number(q.points), idx: Number(q.idx), slotIndex: i }));
                         }
                     }
                 }
@@ -2697,13 +2704,16 @@
                 
                 // Restore from pending package or locked package if needed
                 let hasRealSelection3 = adminSelectedQuestions.some(q => q && q.points !== null);
-                if (!hasRealSelection3) {
+                const recentLocalSync3 = (Date.now() - _lastLocalPendingSyncAt) < 900;
+                if (!hasRealSelection3 && !recentLocalSync3) {
                     if (currentState && currentState.pendingPackage && currentState.pendingPackage.mode === 3) {
                         let pQ = currentState.pendingPackage.questions || currentState.pendingPackage.package;
-                        if (pQ && pQ.length > 0) adminSelectedQuestions = pQ.map((q, i) => ({ points: q.points, idx: -1, slotIndex: i }));
+                        if (pQ && pQ.length > 0 && pQ.some(q => q && q.points !== null)) {
+                            adminSelectedQuestions = pQ.map((q, i) => ({ points: q && q.points !== null ? Number(q.points) : null, idx: -1, slotIndex: i }));
+                        }
                     } else if (currentState && currentState.lockedPackage && currentState.lockedPackage.mode === 3) {
                         let lQ = currentState.lockedPackage.questions || [];
-                        if (lQ && lQ.length > 0) adminSelectedQuestions = lQ.map((q, i) => ({ points: q.points, idx: -1, slotIndex: i }));
+                        if (lQ && lQ.length > 0) adminSelectedQuestions = lQ.map((q, i) => ({ points: Number(q.points), idx: -1, slotIndex: i }));
                     }
                 }
                 
@@ -2801,15 +2811,15 @@
             const qPerTeam = (currentState && currentState.settings && currentState.settings.questionsPerTeam) || 3;
             
             if (mode === 1) {
-                const isSame = adminSelectedQuestions.some(q => q && q.points == pts && q.idx == idx);
+                const isSame = adminSelectedQuestions.some(q => q && q.points !== null && Number(q.points) === Number(pts) && Number(q.idx) === Number(idx));
+                _lastLocalPendingSyncAt = Date.now();
                 if (isSame) {
                     adminSelectedQuestions = [];
-                    const cleared = { mode: 1, points: null, idx: -1, playSound: false };
-                    if (currentState) currentState.pendingPackage = cleared;
-                    socket.emit('syncPendingPackage', cleared);
+                    if (currentState) currentState.pendingPackage = null;
+                    socket.emit('syncPendingPackage', { mode: 1, points: null, idx: -1, playSound: false });
                 } else {
-                    adminSelectedQuestions = [{ points: pts, idx: idx }];
-                    const nextPkg = { mode: 1, points: pts, idx: idx, playSound: true };
+                    adminSelectedQuestions = [{ points: Number(pts), idx: Number(idx) }];
+                    const nextPkg = { mode: 1, points: Number(pts), idx: Number(idx), playSound: true };
                     if (currentState) currentState.pendingPackage = nextPkg;
                     socket.emit('syncPendingPackage', nextPkg);
                 }
@@ -2817,15 +2827,18 @@
                 renderQuestionSelectionUI();
                 return;
             } else if (mode === 2) {
-                let existingIdx = adminSelectedQuestions.findIndex(q => q.points == pts && q.idx == idx);
+                while (adminSelectedQuestions.length < qPerTeam) {
+                    adminSelectedQuestions.push({ points: null, idx: -1, slotIndex: adminSelectedQuestions.length });
+                }
+                let existingIdx = adminSelectedQuestions.findIndex(q => q && q.points !== null && Number(q.points) === Number(pts) && Number(q.idx) === Number(idx));
                 let isDeselect = false;
                 if (existingIdx >= 0) {
                     adminSelectedQuestions[existingIdx] = { points: null, idx: -1, slotIndex: existingIdx };
                     isDeselect = true;
                 } else {
-                    let emptyIdx = adminSelectedQuestions.findIndex(q => q.points === null || q.idx === -1);
+                    let emptyIdx = adminSelectedQuestions.findIndex(q => !q || q.points === null || Number(q.idx) < 0);
                     if (emptyIdx >= 0) {
-                        adminSelectedQuestions[emptyIdx] = { points: pts, idx: idx, slotIndex: emptyIdx };
+                        adminSelectedQuestions[emptyIdx] = { points: Number(pts), idx: Number(idx), slotIndex: emptyIdx };
                     } else {
                         showAlert('Đã chọn đủ số lượng câu hỏi trong gói (' + qPerTeam + ' câu). Hãy bỏ chọn ô khác để đổi.');
                         return;
@@ -2902,18 +2915,33 @@
             if (!currentState || !currentState.settings) return;
             const mode = getCleanSelectionMode();
             if (mode === 1) return;
-            
+            _lastLocalPendingSyncAt = Date.now();
+
             let packageData = [];
             if (mode == 2) {
-                packageData = adminSelectedQuestions.map(q => ({ points: q.points, idx: q.idx }));
+                packageData = adminSelectedQuestions.map(q => ({
+                    points: (q && q.points !== null && q.points !== undefined) ? Number(q.points) : null,
+                    idx: (q && q.idx !== null && q.idx !== undefined) ? Number(q.idx) : -1
+                }));
             } else if (mode == 3) {
-                packageData = adminSelectedQuestions.map(q => ({ points: q.points, idx: -1 }));
+                packageData = adminSelectedQuestions.map(q => ({
+                    points: (q && q.points !== null && q.points !== undefined) ? Number(q.points) : null,
+                    idx: -1
+                }));
             }
-            // Optimistically mirror into currentState.pendingPackage so immediate re-render NEVER restores a deselected sole question
+            const hasAny = packageData.some(q => q.points !== null && (mode == 3 || q.idx >= 0));
+            const effPlaySound = Boolean(playSound && hasAny);
             if (currentState) {
-                currentState.pendingPackage = { mode: mode, package: packageData, questions: packageData, playSound: playSound };
+                currentState.pendingPackage = hasAny
+                    ? { mode: mode, package: packageData, questions: packageData, playSound: effPlaySound }
+                    : null;
             }
-            socket.emit('syncPendingPackage', { mode: mode, package: packageData, playSound: playSound });
+            socket.emit('syncPendingPackage', {
+                mode: mode,
+                package: hasAny ? packageData : [],
+                questions: hasAny ? packageData : [],
+                playSound: effPlaySound
+            });
         }
 
         function isTeamFinishedClient(state, teamId) {
@@ -6489,7 +6517,7 @@
         // VIDEO MANAGER & 3D INTROS CONTROLLER
         // =========================================================================
         let vmBuiltInIntros = [
-            { id: 'opening', name: 'Intro Mở màn Econova', subtitle: 'Hình hiệu chương trình chung · 19.0s', available: { sapphire: false, crimson: false } },
+            { id: 'opening', name: 'Intro Mở màn Econova', subtitle: 'Hình hiệu chương trình chung · 19.0s', available: { sapphire: true, crimson: true, sapphireMp4: '/intros/intro_opening_sapphire.mp4', crimsonMp4: '/intros/intro_opening_crimson.mp4' } },
             { id: 'r1', name: 'Intro Vòng 1 — Pitching Challenge', subtitle: 'Hình hiệu Vòng 1 · 11.4s', available: { sapphire: true, crimson: true, sapphireMp4: '/intros/intro_r1_sapphire.mp4', crimsonMp4: '/intros/intro_r1_crimson.mp4' } },
             { id: 'r2', name: 'Intro Vòng 2 — Mystery Box', subtitle: 'Hình hiệu Vòng 2 · 11.4s', available: { sapphire: true, crimson: true, sapphireMp4: '/intros/intro_r2_sapphire.mp4', crimsonMp4: '/intros/intro_r2_crimson.mp4' } }
         ];

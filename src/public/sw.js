@@ -3,7 +3,7 @@
  * - Enables standalone full-screen PWA installation on iPadOS, Android, macOS, Windows, ChromeOS.
  * - NEVER intercepts Socket.IO, API calls, WebM/audio/video media streams, or slide uploads.
  */
-const CACHE_NAME = 'econova-shell-v2';
+const CACHE_NAME = 'econova-shell-v3';
 const SHELL_ASSETS = [
     '/assets/icon-192.png',
     '/assets/icon-512.png',

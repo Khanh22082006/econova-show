@@ -3986,14 +3986,32 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         }
     });
 
+    function countSelectedInPendingPkg(pkg) {
+        if (!pkg || typeof pkg !== 'object') return 0;
+        const m = parseInt(pkg.mode, 10) || 1;
+        if (m === 1) {
+            return (pkg.points !== null && pkg.points !== undefined && Number(pkg.idx) >= 0) ? 1 : 0;
+        }
+        const arr = Array.isArray(pkg.questions) ? pkg.questions : (Array.isArray(pkg.package) ? pkg.package : []);
+        return arr.filter(q => q && q.points !== null && q.points !== undefined && (m === 3 || Number(q.idx) >= 0)).length;
+    }
+
     socket.on('syncPendingPackage', (data) => {
         const state = getActiveState(socket);
+        const prevCount = countSelectedInPendingPkg(state.pendingPackage);
         if (data && data.mode !== undefined) {
             data.mode = typeof data.mode === 'string' ? (parseInt(String(data.mode).replace(/\D/g, ''), 10) || 1) : (parseInt(data.mode, 10) || 1);
         }
-        state.pendingPackage = data;
+        if (data && (data.mode === 2 || data.mode === 3)) {
+            const list = Array.isArray(data.package) ? data.package : (Array.isArray(data.questions) ? data.questions : []);
+            data.package = list;
+            data.questions = list;
+        }
+        const nextCount = countSelectedInPendingPkg(data);
+        const isDeselectOrClear = (nextCount === 0) || (nextCount < prevCount);
+        state.pendingPackage = nextCount === 0 ? null : data;
         broadcastState(socket);
-        if (data.playSound !== false) {
+        if (data && data.playSound !== false && !isDeselectOrClear) {
             playSoundInRoom(socket, 'choose_each_question');
         }
     });

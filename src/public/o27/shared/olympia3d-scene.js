@@ -3420,20 +3420,26 @@ html.o3d-hud-on .ov-shutter-door {
                 }
             }
 
-            // Đồng bộ opacity chữ số & dải ô tick bảng chọn gói Về Đích (.vd-pkg-card / .vd-pkg-dots / .vd-pkg-breakdown)
-            // Mở đầu: chữ chỉ hiện sau khi khối xoay xong (860ms); Kết thúc: chữ ẩn gọn trong 140ms trước khi khối gập!
+            // Đồng bộ opacity & chuyển động In/Out chữ số + dải ô chọn gói Về Đích (.vd-pkg-card / .vd-pkg-dots / .vd-pkg-breakdown / .o27-mode1-cells)
+            // Mở đầu: chữ chỉ hiện sau khi khối xoay xong (860ms); lưới câu hỏi (Mode 1, 2, 3) trượt nhẹ lên & hiện cùng lúc (960ms);
+            // Kết thúc: lưới câu hỏi & chữ ẩn mượt gọn trước khi khối 3D gập!
             const vdPkgTextNodes = document.querySelectorAll('.vd-pkg-num, .vd-pkg-unit, #vdPkgTitle');
-            const vdPkgDotNodes = document.querySelectorAll('.vd-pkg-dots, .vd-pkg-breakdown');
+            const vdPkgDotNodes = document.querySelectorAll('.vd-pkg-dots, .vd-pkg-breakdown, .o27-mode1-cells');
             const vdPkgOutOp = vdPkgOutroActive
-                ? String(Math.max(0, 1 - Math.max(0, vdPkgOutroElapsed - 80) / 240).toFixed(3))
+                ? String(Math.max(0, 1 - Math.max(0, vdPkgOutroElapsed - 60) / 220).toFixed(3))
                 : null;
             const vdPkgNumOp = vdPkgOutOp !== null ? vdPkgOutOp : fade(860, 240);
             const vdPkgDotsOp = vdPkgOutOp !== null ? vdPkgOutOp : fade(960, 240);
+            const dotsOpVal = vdPkgDotsOp === '' ? 1 : (parseFloat(vdPkgDotsOp) || 0);
+            const dotsShiftY = ((1 - dotsOpVal) * 16).toFixed(2);
+            const dotsScale = (0.955 + 0.045 * dotsOpVal).toFixed(4);
+            const dotsTf = dotsOpVal >= 0.999 ? '' : `translateY(${dotsShiftY}px) scale(${dotsScale})`;
             for (const el of vdPkgTextNodes) {
                 if (el.style.opacity !== vdPkgNumOp) el.style.opacity = vdPkgNumOp;
             }
             for (const el of vdPkgDotNodes) {
                 if (el.style.opacity !== vdPkgDotsOp) el.style.opacity = vdPkgDotsOp;
+                if (el.style.transform !== dotsTf) el.style.transform = dotsTf;
             }
 
             // Keep .o3d-score-cap & .o3d-center-cap at opacity:1 so their 3D meshes render cleanly,

@@ -73,6 +73,7 @@
     let outroTimer = null;
     let inLockHold = false;
     let inOutro = false;
+    let outroCompletedForStage = false;
 
     // Timer tracking (LEFT -> RIGHT 0% -> 100%, holds frozen at 100% or buzz point until next question/close)
     let timerRaf = null;
@@ -649,11 +650,21 @@
                 layoutScore.classList.remove('visible', 'kd-active', 'o3d-kd-shared');
                 layoutScore.style.display = 'none';
             }
+            const wasHidden = vdPkgOverlay.style.display !== 'flex';
             const pkgTitle = '<div id="vdPkgTitle" style="font-size:52px; font-weight:800; height:64px; line-height:64px; letter-spacing:5px; color:var(--o3d-gold, #fbbf24); text-transform:uppercase; text-shadow:0 4px 20px rgba(0,0,0,0.6);">CHỌN GÓI CÂU HỎI</div>';
             const nextHtml = pkgTitle + buildPackageStageHtml(state);
             if (vdPkgOverlay.dataset.lastHtml !== nextHtml) {
                 vdPkgOverlay.dataset.lastHtml = nextHtml;
                 vdPkgOverlay.innerHTML = nextHtml;
+            }
+            if (wasHidden && !IS_BAKE) {
+                vdPkgOverlay.classList.remove('o27-pkg-outro');
+                vdPkgOverlay.classList.add('o27-pkg-intro');
+                if (document.documentElement.classList.contains('o3d-hud-on')) {
+                    vdPkgOverlay.querySelectorAll('.vd-pkg-num, .vd-pkg-unit, #vdPkgTitle, .vd-pkg-dots, .o27-mode1-cells').forEach(n => {
+                        n.style.opacity = '0';
+                    });
+                }
             }
             vdPkgOverlay.style.display = 'flex';
             return;
@@ -880,10 +891,20 @@
                 ovKD.style.display = 'none';
                 ovKD.classList.remove('ov-visible');
             }
+            const wasHidden = ovVdPackage.style.display !== 'flex';
             const nextHtml = buildPackageStageHtml(state);
             if (ovVdPackage.dataset.lastHtml !== nextHtml) {
                 ovVdPackage.dataset.lastHtml = nextHtml;
                 ovVdPackage.innerHTML = nextHtml;
+            }
+            if (wasHidden && !IS_BAKE) {
+                ovVdPackage.classList.remove('o27-pkg-outro');
+                ovVdPackage.classList.add('o27-pkg-intro');
+                if (document.documentElement.classList.contains('o3d-hud-on')) {
+                    ovVdPackage.querySelectorAll('.vd-pkg-num, .vd-pkg-unit, #vdPkgTitle, .vd-pkg-dots, .o27-mode1-cells').forEach(n => {
+                        n.style.opacity = '0';
+                    });
+                }
             }
             ovVdPackage.style.display = 'flex';
             return;
@@ -1078,6 +1099,9 @@
         const prevKind = currentStageKind;
         const stageChanged = prevKind !== stageKind;
         currentStageKind = stageKind;
+        if (stageChanged && stageKind === 'package') {
+            outroCompletedForStage = false;
+        }
 
         const o27Theme = mapThemeName(state.settings?.theme);
         const engineType = resolveEngineMode(state);
@@ -1096,8 +1120,13 @@
                 if (typeof olympia3D.clearEntranceMemory === 'function') {
                     olympia3D.clearEntranceMemory(stageKind === 'tiebreak' ? 'cauphu|' : 'vd|');
                 }
+                olympia3D.updateFromState(mapped);
+                if (typeof olympia3D.triggerEntrance === 'function') {
+                    olympia3D.triggerEntrance();
+                }
+            } else {
+                olympia3D.updateFromState(mapped);
             }
-            olympia3D.updateFromState(mapped);
             olympia3D.renderNow(true);
         } else {
             const effTeams = getEffectiveTeams(state);
@@ -1150,11 +1179,14 @@
                 lockHoldTimer = setTimeout(() => {
                     inLockHold = false;
                     inOutro = true;
+                    const pkgHost = IS_OVERLAY ? ovVdPackage : vdPkgOverlay;
+                    if (pkgHost) { pkgHost.classList.remove('o27-pkg-intro'); pkgHost.classList.add('o27-pkg-outro'); }
                     if (olympia3D && typeof olympia3D.triggerVdPkgOutro === 'function') {
                         olympia3D.triggerVdPkgOutro(600);
                     }
                     outroTimer = setTimeout(() => {
                         inOutro = false;
+                        if (pkgHost) pkgHost.classList.remove('o27-pkg-outro');
                         if (currentState) applyEconovaState(currentState);
                     }, 620);
                 }, 1000);
@@ -1164,11 +1196,9 @@
 
         if (!pkg) {
             lastLockedAt = null;
-            if (inLockHold || inOutro) {
+            if (inLockHold) {
                 clearTimeout(lockHoldTimer);
-                clearTimeout(outroTimer);
                 inLockHold = false;
-                inOutro = false;
             }
         }
 
@@ -1177,7 +1207,27 @@
             return;
         }
 
-        if (state.isGridVisibleOnOverlay && !pkg && !q.active) {
+        const shouldShowPkg = Boolean(state.isGridVisibleOnOverlay && !pkg && !q.active);
+        // Mode 1 / hideOverlayGrid smooth synchronized package Outro (cards + question grid fold together!)
+        if (!shouldShowPkg && currentStageKind === 'package' && !outroCompletedForStage && !IS_BAKE) {
+            clearTimeout(outroTimer);
+            inOutro = true;
+            const pkgHost = IS_OVERLAY ? ovVdPackage : vdPkgOverlay;
+            if (pkgHost) { pkgHost.classList.remove('o27-pkg-intro'); pkgHost.classList.add('o27-pkg-outro'); }
+            if (olympia3D && typeof olympia3D.triggerVdPkgOutro === 'function') {
+                olympia3D.triggerVdPkgOutro(520);
+            }
+            outroTimer = setTimeout(() => {
+                inOutro = false;
+                outroCompletedForStage = true;
+                if (pkgHost) pkgHost.classList.remove('o27-pkg-outro');
+                if (currentState) applyEconovaState(currentState);
+            }, 540);
+            return;
+        }
+
+        if (shouldShowPkg) {
+            outroCompletedForStage = false;
             renderStage(state, 'package');
             return;
         }
