@@ -17,8 +17,10 @@
     document.body.classList.add(`mode-${MODE}`);
 
     const mainContainer = document.getElementById('mainContainer');
+    const layoutScore = document.getElementById('layoutScore');
     const layoutFocus = document.getElementById('layoutFocus');
     const vdPkgOverlay = document.getElementById('vdPackageOverlay');
+    const ovKD = document.getElementById('ovKD');
     const ovVD = document.getElementById('ovVD');
     const ovVdPackage = document.getElementById('ovVdPackage');
     const idleLogo = document.getElementById('o27IdleLogo');
@@ -112,7 +114,7 @@
     updateViewportScale();
 
     if (!IS_BAKE) {
-        fetch('/o27/media/sprites/manifest.json?v=3')
+        fetch('/o27/media/sprites/manifest.json?v=4')
             .then(r => r.ok ? r.json() : null)
             .then(m => {
                 if (m && typeof m === 'object') {
@@ -208,10 +210,13 @@
                 olympia3D = null;
             }
             document.documentElement.classList.add('o27-webm-on');
-            // Clear any inline opacity left behind by realtime3d entrance animations!
+            // Clear any inline opacity / cap-hidden class left behind by realtime3d entrance animations!
             if (mainContainer) {
-                mainContainer.querySelectorAll('.ls-q-text, .lf-q-text, .ov-q-text, .o3d-main-score-val, .lf-bb-card .name-slot, .lf-bb-card .lf-bb-score, .ov-score-chip .name-slot, .ov-score-chip .ov-chip-score').forEach(el => {
+                mainContainer.querySelectorAll('.ls-q-text, .lf-q-text, .ov-q-text, .o3d-main-score-val, .ls-card .name-slot, .ls-card .card-score, .lf-bb-card .name-slot, .lf-bb-card .lf-bb-score, .ov-score-chip .name-slot, .ov-score-chip .ov-chip-score').forEach(el => {
                     if (el.style.opacity) el.style.opacity = '';
+                });
+                mainContainer.querySelectorAll('.o3d-score-cap, .o3d-center-cap, .o3d-shared-cap').forEach(el => {
+                    el.classList.remove('o3d-cap-text-hidden');
                 });
             }
             canvas3D.style.display = 'none';
@@ -222,7 +227,7 @@
         }
     }
 
-    function applyPlateSprite(imgEl, o27Theme, tc, slotIdx, stateName) {
+    function applyPlateSprite(imgEl, o27Theme, tc, slotIdx, stateName, isTB = false) {
         if (!imgEl) return;
         const map = (spriteManifest && spriteManifest.sprites) ? spriteManifest.sprites : spriteManifest;
         if (slotIdx < 0 || !map) {
@@ -230,7 +235,9 @@
             imgEl.style.display = 'none';
             return;
         }
-        const key = `${o27Theme}_${MODE}_${tc}t_s${slotIdx}_${stateName}`;
+        const tbKey = `${o27Theme}_${MODE}_tb_${tc}t_s${slotIdx}_${stateName}`;
+        const vdKey = `${o27Theme}_${MODE}_${tc}t_s${slotIdx}_${stateName}`;
+        const key = (isTB && map[tbKey]) ? tbKey : vdKey;
         const rect = map[key];
         if (!rect) {
             imgEl.classList.remove('visible');
@@ -241,7 +248,7 @@
         imgEl.style.top = (rect.y * 100) + '%';
         imgEl.style.width = (rect.w * 100) + '%';
         imgEl.style.height = (rect.h * 100) + '%';
-        const url = `/o27/media/sprites/${key}.webp?v=3`;
+        const url = `/o27/media/sprites/${key}.webp?v=4`;
         if (imgEl.dataset.src !== url) {
             imgEl.dataset.src = url;
             imgEl.src = url;
@@ -265,7 +272,7 @@
     }
 
     function updatePlateSprites(o27Theme, stageKind, state) {
-        if (activeEngine !== 'webm_alpha' || stageKind !== 'question') {
+        if (activeEngine !== 'webm_alpha' || (stageKind !== 'question' && stageKind !== 'tiebreak')) {
             if (activeSprite) { activeSprite.classList.remove('visible'); activeSprite.style.display = 'none'; }
             if (buzzedSprite) { buzzedSprite.classList.remove('visible'); buzzedSprite.style.display = 'none'; }
             return;
@@ -275,7 +282,7 @@
         const pkg = state && state.lockedPackage;
         const q = (state && state.currentQuestion) || {};
         const tb = (state && state.tieBreak) || {};
-        const isTB = Boolean(tb.active && q.isTieBreak);
+        const isTB = stageKind === 'tiebreak' || Boolean(tb.active && q.isTieBreak);
         const mainTeamId = state.bakeNeutral
             ? null
             : (isTB ? null : ((pkg && pkg.mainTeamId) || q.mainTeamId || (state.turnOrder && state.turnOrder[0])));
@@ -289,8 +296,8 @@
             ? teams.findIndex(t => Number(t.id) === effBuzzTeam)
             : -1;
 
-        applyPlateSprite(activeSprite, o27Theme, tc, (activeIdx === buzzedIdx ? -1 : activeIdx), 'active');
-        applyPlateSprite(buzzedSprite, o27Theme, tc, buzzedIdx, 'buzzed');
+        applyPlateSprite(activeSprite, o27Theme, tc, (activeIdx === buzzedIdx ? -1 : activeIdx), 'active', isTB);
+        applyPlateSprite(buzzedSprite, o27Theme, tc, buzzedIdx, 'buzzed', isTB);
     }
 
     function setWebmClip(o27Theme, stageKind, customMedia, teamCount, stageChanged) {
@@ -304,21 +311,28 @@
             return;
         }
 
-        const customKeyMap = { idle: 'stage_idle', package: 'grid_loop', question: 'question_loop' };
+        const customKeyMap = { idle: 'stage_idle', package: 'grid_loop', question: 'question_loop', tiebreak: 'question_loop' };
         const cKey = customKeyMap[stageKind];
         const customUrl = (customMedia && cKey && customMedia[cKey]) ? customMedia[cKey] : '';
         const tc = Math.max(2, Math.min(6, Number(teamCount) || 4));
 
         let loopUrl = '';
         let introUrl = '';
+        let introKey = '';
         if (customUrl) {
             loopUrl = customUrl;
+        } else if (stageKind === 'tiebreak') {
+            loopUrl = `/o27/media/${o27Theme}_${MODE}_tiebreak_${tc}t.webm?v=4`;
+            introUrl = `/o27/media/${o27Theme}_${MODE}_tiebreak_${tc}t_intro.webm?v=4`;
+            introKey = `${o27Theme}_${MODE}_tiebreak_${tc}t`;
         } else if (stageKind === 'question') {
             loopUrl = `/o27/media/${o27Theme}_${MODE}_question_${tc}t.webm?v=3`;
             introUrl = `/o27/media/${o27Theme}_${MODE}_question_${tc}t_intro.webm?v=3`;
+            introKey = `${o27Theme}_${MODE}_question_${tc}t`;
         } else if (stageKind === 'package') {
             loopUrl = `/o27/media/${o27Theme}_${MODE}_package.webm?v=3`;
             introUrl = `/o27/media/${o27Theme}_${MODE}_package_intro.webm?v=3`;
+            introKey = `${o27Theme}_${MODE}_package`;
         } else {
             loopUrl = `/o27/media/${o27Theme}_${MODE}_idle.webm?v=3`;
         }
@@ -327,7 +341,7 @@
         if (webmCanvas) webmCanvas.style.display = 'block';
         startWebmBlitLoop();
 
-        const hasIntro = Boolean(introUrl && spriteManifest && spriteManifest.intros && spriteManifest.intros[`${o27Theme}_${MODE}_${stageKind === 'question' ? 'question_' + tc + 't' : stageKind}`]);
+        const hasIntro = Boolean(introUrl && introKey && spriteManifest && spriteManifest.intros && spriteManifest.intros[introKey]);
 
         if (stageChanged && hasIntro) {
             currentWebmSrc = introUrl;
@@ -426,6 +440,34 @@
             : (q.active ? [{ points: q.points || 10 }] : []);
 
         const o27Theme = mapThemeName(state.settings?.theme);
+        if (stageKind === 'tiebreak') {
+            const elimIds = Array.isArray(tb.eliminatedTeamIds) ? tb.eliminatedTeamIds.map(Number) : [];
+            return {
+                currentRound: 'cauphu',
+                settings: {
+                    visualTheme: o27Theme,
+                    displayTheme: o27Theme,
+                    graphicsQuality: 'ultra',
+                    season: 27,
+                    quality: 'ultra'
+                },
+                matchConfig: {
+                    teams: teams.map(t => ({ id: t.id, name: t.name, score: t.score }))
+                },
+                buzzer: { buzzedTeam: effBuzz },
+                players: teams.map(t => ({ id: t.id, name: t.name, score: t.score })),
+                cauHoiPhu: {
+                    phase: 'question',
+                    limitMode: 'unlimited',
+                    currentQ: Math.max(0, (Number(q.tieBreakNumber) || 1) - 1),
+                    currentQuestionText: isRevealed ? (q.text || '') : '',
+                    questionVisible: isRevealed,
+                    tiedTeams: teams.map(t => t.id),
+                    eliminated: elimIds,
+                    winner: tb.winnerTeamId ?? null
+                }
+            };
+        }
         return {
             currentRound: stageKind === 'idle' || stageKind === 'hidden' ? 'setup' : 'vedich',
             settings: {
@@ -542,6 +584,10 @@
         if (stageKind === 'hidden' || stageKind === 'idle') {
             mainContainer.style.display = 'none';
             layoutFocus.classList.remove('visible');
+            if (layoutScore) {
+                layoutScore.classList.remove('visible', 'kd-active', 'o3d-kd-shared');
+                layoutScore.style.display = 'none';
+            }
             vdPkgOverlay.style.display = 'none';
             return;
         }
@@ -549,6 +595,10 @@
         if (stageKind === 'package') {
             mainContainer.style.display = 'none';
             layoutFocus.classList.remove('visible');
+            if (layoutScore) {
+                layoutScore.classList.remove('visible', 'kd-active', 'o3d-kd-shared');
+                layoutScore.style.display = 'none';
+            }
             const pkgTitle = '<div id="vdPkgTitle" style="font-size:52px; font-weight:800; height:64px; line-height:64px; letter-spacing:5px; color:var(--o3d-gold, #fbbf24); text-transform:uppercase; text-shadow:0 4px 20px rgba(0,0,0,0.6);">CHỌN GÓI CÂU HỎI</div>';
             const nextHtml = pkgTitle + buildPackageStageHtml(state);
             if (vdPkgOverlay.dataset.lastHtml !== nextHtml) {
@@ -559,8 +609,85 @@
             return;
         }
 
+        if (stageKind === 'tiebreak' && layoutScore) {
+            vdPkgOverlay.style.display = 'none';
+            layoutFocus.classList.remove('visible');
+            layoutFocus.style.display = 'none';
+            mainContainer.style.display = 'block';
+            layoutScore.style.display = '';
+            layoutScore.classList.add('kd-active', 'visible', 'o3d-kd-shared');
+            const lsShell = layoutScore.querySelector('.o3d-stage-shell');
+            if (lsShell) {
+                lsShell.classList.remove('o3d-has-active');
+                lsShell.classList.add('o3d-kd-shared');
+            }
+
+            const q = state.currentQuestion || {};
+            const tb = state.tieBreak || {};
+            const teams = getEffectiveTeams(state);
+            const elimIds = Array.isArray(tb.eliminatedTeamIds) ? tb.eliminatedTeamIds.map(Number) : [];
+            const isRevealed = Boolean(q.active && !q.isHidden);
+            const tbNum = Number(q.tieBreakNumber) || 1;
+
+            const lsCenterCap = document.getElementById('lsCenterCap');
+            if (lsCenterCap) lsCenterCap.textContent = `CÂU HỎI PHỤ • CÂU ${tbNum}`;
+            const lsSharedCap = document.getElementById('lsSharedCap');
+            if (lsSharedCap) lsSharedCap.textContent = `CÂU HỎI PHỤ #${tbNum}`;
+            const lsScoreCap = document.getElementById('lsScoreCap');
+            if (lsScoreCap) lsScoreCap.textContent = `CÂU ${tbNum}`;
+
+            const lsTeams = document.getElementById('lsTeams');
+            if (lsTeams && teams.length > 0) {
+                const cols = teams.length <= 4 ? teams.length : Math.ceil(teams.length / 2);
+                lsTeams.style.display = 'grid';
+                lsTeams.style.setProperty('--team-cols', String(cols));
+                lsTeams.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+                lsTeams.classList.toggle('multi-row', teams.length >= 5);
+
+                const existing = lsTeams.querySelectorAll('.ls-card');
+                if (existing.length !== teams.length) {
+                    lsTeams.innerHTML = teams.map(t => `<div class="ls-card" data-t="${t.id}">
+                        <div class="name-slot card-name-wrap"><span class="name-text card-name"></span></div>
+                        <div class="card-school"></div>
+                        <div class="card-score score-slot"></div>
+                    </div>`).join('');
+                }
+                const cards = lsTeams.querySelectorAll('.ls-card');
+                teams.forEach((t, idx) => {
+                    const card = cards[idx];
+                    if (!card) return;
+                    card.dataset.t = String(t.id);
+                    const isWinner = tb.winnerTeamId != null && Number(t.id) === Number(tb.winnerTeamId);
+                    const isBuz = (state.buzzedTeam != null && Number(state.buzzedTeam) === Number(t.id)) || isWinner;
+                    const isElim = elimIds.includes(Number(t.id));
+                    card.className = 'ls-card' + (isBuz ? ' buzzed' : '') + (isElim ? ' tb-eliminated' : '') + (isWinner ? ' winner' : '');
+                    const nameEl = card.querySelector('.card-name');
+                    if (nameEl) nameEl.textContent = t.name;
+                    const scoreEl = card.querySelector('.card-score');
+                    applyRollingScore(scoreEl, `tb_d_${t.id}`, t.score ?? 0);
+                });
+            }
+
+            const lsQArea = document.getElementById('lsQuestionArea');
+            const lsQText = document.getElementById('lsQText');
+            if (lsQArea) {
+                lsQArea.classList.remove('o3d-q-hidden', 'kd-standby');
+                lsQArea.style.display = 'flex';
+                lsQArea.classList.add('kd-active', 'visible');
+            }
+            if (lsQText) {
+                setQuestionAutoFit(lsQText, isRevealed ? (q.text || '') : '', 390, 50, 26);
+            }
+            return;
+        }
+
+        if (layoutScore) {
+            layoutScore.classList.remove('visible', 'kd-active', 'o3d-kd-shared');
+            layoutScore.style.display = 'none';
+        }
         vdPkgOverlay.style.display = 'none';
         mainContainer.style.display = 'block';
+        layoutFocus.style.display = '';
         layoutFocus.classList.add('visible');
 
         const q = state.currentQuestion || {};
@@ -687,6 +814,10 @@
             mainContainer.style.display = 'none';
             ovVD.style.display = 'none';
             ovVD.classList.remove('ov-visible');
+            if (ovKD) {
+                ovKD.style.display = 'none';
+                ovKD.classList.remove('ov-visible');
+            }
             ovVdPackage.style.display = 'none';
             return;
         }
@@ -696,6 +827,10 @@
         if (stageKind === 'package') {
             ovVD.style.display = 'none';
             ovVD.classList.remove('ov-visible');
+            if (ovKD) {
+                ovKD.style.display = 'none';
+                ovKD.classList.remove('ov-visible');
+            }
             const nextHtml = buildPackageStageHtml(state);
             if (ovVdPackage.dataset.lastHtml !== nextHtml) {
                 ovVdPackage.dataset.lastHtml = nextHtml;
@@ -705,6 +840,76 @@
             return;
         }
 
+        if (stageKind === 'tiebreak' && ovKD) {
+            ovVdPackage.style.display = 'none';
+            ovVD.style.display = 'none';
+            ovVD.classList.remove('ov-visible');
+            ovKD.style.display = 'block';
+            ovKD.classList.add('ov-visible');
+
+            const q = state.currentQuestion || {};
+            const tb = state.tieBreak || {};
+            const teams = getEffectiveTeams(state);
+            const elimIds = Array.isArray(tb.eliminatedTeamIds) ? tb.eliminatedTeamIds.map(Number) : [];
+            const isRevealed = Boolean(q.active && !q.isHidden);
+            const tbNum = Number(q.tieBreakNumber) || 1;
+
+            const kdRailWrap = document.getElementById('ovKdRailWrap');
+            const kdQBox = document.getElementById('ovKdQBox');
+            if (kdRailWrap) {
+                kdRailWrap.classList.add('visible', 'o3d-kd-shared');
+                kdRailWrap.classList.remove('o3d-has-active');
+                kdRailWrap.classList.toggle('ov-multi-team', teams.length >= 5);
+            }
+            if (kdQBox) kdQBox.classList.add('visible');
+
+            const ovKdSharedCap = document.getElementById('ovKdSharedCap');
+            if (ovKdSharedCap) ovKdSharedCap.textContent = `CÂU HỎI PHỤ #${tbNum}`;
+            const ovKdScoreCap = document.getElementById('ovKdScoreCap');
+            if (ovKdScoreCap) ovKdScoreCap.textContent = `CÂU ${tbNum}`;
+
+            const chipsGrid = document.getElementById('ovKdChipsGrid');
+            const scoresRow = document.getElementById('ovKdScores');
+            if (chipsGrid && teams.length > 0) {
+                const cols = teams.length <= 4 ? teams.length : Math.ceil(teams.length / 2);
+                chipsGrid.style.setProperty('--team-count', String(teams.length));
+                chipsGrid.style.setProperty('--team-cols', String(cols));
+                if (scoresRow) scoresRow.classList.toggle('multi-row', teams.length >= 5);
+
+                const existingChips = chipsGrid.querySelectorAll('.ov-score-chip');
+                if (existingChips.length !== teams.length) {
+                    chipsGrid.innerHTML = teams.map(t => `<div class="ov-score-chip" data-t="${t.id}">
+                        <div class="name-slot card-name-wrap"><span class="name-text ov-chip-name"></span></div>
+                        <span class="ov-chip-score score-slot"></span>
+                    </div>`).join('');
+                }
+                const chips = chipsGrid.querySelectorAll('.ov-score-chip');
+                teams.forEach((t, idx) => {
+                    const chip = chips[idx];
+                    if (!chip) return;
+                    chip.dataset.t = String(t.id);
+                    const isWinner = tb.winnerTeamId != null && Number(t.id) === Number(tb.winnerTeamId);
+                    const isBuz = (state.buzzedTeam != null && Number(state.buzzedTeam) === Number(t.id)) || isWinner;
+                    const isElim = elimIds.includes(Number(t.id));
+                    chip.className = 'ov-score-chip' + (isBuz ? ' buzzed' : '') + (isElim ? ' tb-eliminated' : '') + (isWinner ? ' winner' : '');
+                    const nameEl = chip.querySelector('.ov-chip-name');
+                    if (nameEl) nameEl.textContent = t.name;
+                    const scoreEl = chip.querySelector('.ov-chip-score');
+                    applyRollingScore(scoreEl, `tb_o_${t.id}`, t.score ?? 0);
+                });
+            }
+
+            const ovKdQText = document.getElementById('ovKdQText');
+            if (ovKdQText) {
+                setQuestionAutoFit(ovKdQText, isRevealed ? (q.text || '') : '', 148, 29, 18);
+            }
+            return;
+        }
+
+        if (ovKD) {
+            ovKD.style.display = 'none';
+            ovKD.classList.remove('ov-visible');
+        }
         ovVdPackage.style.display = 'none';
         ovVD.style.display = 'block';
         ovVD.classList.add('ov-visible');
@@ -831,15 +1036,15 @@
         if (IS_OVERLAY) renderOverlayMode(state, stageKind);
         else renderDisplayMode(state, stageKind);
 
-        if (stageKind !== 'question' && (timerRunning || timerProgress > 0)) {
+        if (stageKind !== 'question' && stageKind !== 'tiebreak' && (timerRunning || timerProgress > 0)) {
             stopCountdown();
         }
 
         if (engineType === 'realtime3d' && olympia3D) {
             const mapped = buildMappedO27State(state, stageKind);
-            if (stageChanged && !IS_BAKE && (stageKind === 'package' || stageKind === 'question')) {
+            if (stageChanged && !IS_BAKE && (stageKind === 'package' || stageKind === 'question' || stageKind === 'tiebreak')) {
                 if (typeof olympia3D.clearEntranceMemory === 'function') {
-                    olympia3D.clearEntranceMemory('vd|');
+                    olympia3D.clearEntranceMemory(stageKind === 'tiebreak' ? 'cauphu|' : 'vd|');
                 }
             }
             olympia3D.updateFromState(mapped);
@@ -849,7 +1054,7 @@
             const tc = Math.max(2, Math.min(6, effTeams.length || 4));
             setWebmClip(o27Theme, stageKind, state.settings?.v4CustomMedia, tc, stageChanged);
             updatePlateSprites(o27Theme, stageKind, state);
-            if (stageKind === 'question' && (timerRunning || timerProgress > 0)) {
+            if ((stageKind === 'question' || stageKind === 'tiebreak') && (timerRunning || timerProgress > 0)) {
                 positionWebmTimerBeam();
             }
         }
@@ -927,6 +1132,11 @@
             return;
         }
 
+        if (q.active && q.isTieBreak) {
+            renderStage(state, 'tiebreak');
+            return;
+        }
+
         if (pkg || q.active) {
             renderStage(state, 'question');
             return;
@@ -938,8 +1148,10 @@
     function positionWebmTimerBeam() {
         if (!timerBeamWrap) return false;
         const timers = spriteManifest && spriteManifest.timers;
-        const key = `${activeO27Theme}_${MODE}`;
-        const rect = timers && timers[key];
+        const isTB = currentStageKind === 'tiebreak';
+        const tbKey = `${activeO27Theme}_${MODE}_tb`;
+        const vdKey = `${activeO27Theme}_${MODE}`;
+        const rect = timers && ((isTB && timers[tbKey]) || timers[vdKey]);
         if (rect) {
             timerBeamWrap.style.left = (rect.x * 100) + '%';
             timerBeamWrap.style.top = (rect.y * 100) + '%';
@@ -948,7 +1160,7 @@
             return true;
         }
         // Fallback exact math matching olympia3d-scene.js pedestal trough
-        const qBox = document.getElementById(IS_OVERLAY ? 'ovVdQBox' : 'lfQArea');
+        const qBox = document.getElementById(IS_OVERLAY ? (isTB ? 'ovKdQBox' : 'ovVdQBox') : (isTB ? 'lsQuestionArea' : 'lfQArea'));
         if (!qBox || !mediaStage) return false;
         const sr = mediaStage.getBoundingClientRect();
         const qr = qBox.getBoundingClientRect();
@@ -1136,14 +1348,18 @@
             }
         },
         getPlateRects: () => {
-            const sel = IS_OVERLAY ? '#ovVdChipsGrid .ov-score-chip' : '#lfBottomBar .lf-bb-card';
+            const isTB = currentStageKind === 'tiebreak';
+            const sel = IS_OVERLAY
+                ? (isTB ? '#ovKdChipsGrid .ov-score-chip' : '#ovVdChipsGrid .ov-score-chip')
+                : (isTB ? '#lsTeams .ls-card' : '#lfBottomBar .lf-bb-card');
             return Array.from(document.querySelectorAll(sel)).map(el => {
                 const r = el.getBoundingClientRect();
                 return { x: r.left, y: r.top, w: r.width, h: r.height };
             });
         },
         getTimerRect: () => {
-            const qBox = document.getElementById(IS_OVERLAY ? 'ovVdQBox' : 'lfQArea');
+            const isTB = currentStageKind === 'tiebreak';
+            const qBox = document.getElementById(IS_OVERLAY ? (isTB ? 'ovKdQBox' : 'ovVdQBox') : (isTB ? 'lsQuestionArea' : 'lfQArea'));
             if (!qBox) return null;
             const qr = qBox.getBoundingClientRect();
             const vw = window.innerWidth || 1280;

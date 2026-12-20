@@ -1009,10 +1009,10 @@ html.o3d-hud-on #ovTT .lm-timer-bar-container {
     opacity: 0.9 !important;
 }
 
-/* Tie-Break eliminated team dimming (5A) — dim text cleanly without muddy opaque fill washout */
+/* Tie-Break eliminated team dimming (5A) — dim text color cleanly without overriding 3D entrance opacity! */
 .ov-score-chip.tb-eliminated .ov-chip-name,
 .ov-score-chip.tb-eliminated .ov-chip-score {
-    opacity: 0.40 !important;
-    color: rgba(203, 213, 225, 0.85) !important;
-    transition: opacity 0.25s ease;
+    color: rgba(203, 213, 225, 0.42) !important;
+    text-shadow: none !important;
+    transition: color 0.25s ease;
 }

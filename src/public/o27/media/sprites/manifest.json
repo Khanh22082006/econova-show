@@ -959,6 +959,486 @@
       "y": 0.693056,
       "w": 0.1,
       "h": 0.0375
+    },
+    "sapphire3d_display_tb_2t_s0_buzzed": {
+      "x": 0.071094,
+      "y": 0.206944,
+      "w": 0.43125,
+      "h": 0.0625
+    },
+    "sapphire3d_display_tb_2t_s1_buzzed": {
+      "x": 0.497656,
+      "y": 0.206944,
+      "w": 0.43125,
+      "h": 0.0625
+    },
+    "sapphire3d_display_tb_3t_s0_buzzed": {
+      "x": 0.071094,
+      "y": 0.229167,
+      "w": 0.289063,
+      "h": 0.0625
+    },
+    "sapphire3d_display_tb_3t_s1_buzzed": {
+      "x": 0.355469,
+      "y": 0.229167,
+      "w": 0.289063,
+      "h": 0.0625
+    },
+    "sapphire3d_display_tb_3t_s2_buzzed": {
+      "x": 0.639062,
+      "y": 0.229167,
+      "w": 0.289063,
+      "h": 0.0625
+    },
+    "sapphire3d_display_tb_4t_s0_buzzed": {
+      "x": 0.071094,
+      "y": 0.229167,
+      "w": 0.217969,
+      "h": 0.0625
+    },
+    "sapphire3d_display_tb_4t_s1_buzzed": {
+      "x": 0.284375,
+      "y": 0.229167,
+      "w": 0.217969,
+      "h": 0.0625
+    },
+    "sapphire3d_display_tb_4t_s2_buzzed": {
+      "x": 0.497656,
+      "y": 0.229167,
+      "w": 0.217969,
+      "h": 0.0625
+    },
+    "sapphire3d_display_tb_4t_s3_buzzed": {
+      "x": 0.710156,
+      "y": 0.229167,
+      "w": 0.217969,
+      "h": 0.0625
+    },
+    "sapphire3d_display_tb_5t_s0_buzzed": {
+      "x": 0.071094,
+      "y": 0.215278,
+      "w": 0.289063,
+      "h": 0.05
+    },
+    "sapphire3d_display_tb_5t_s1_buzzed": {
+      "x": 0.355469,
+      "y": 0.215278,
+      "w": 0.289063,
+      "h": 0.05
+    },
+    "sapphire3d_display_tb_5t_s2_buzzed": {
+      "x": 0.639062,
+      "y": 0.215278,
+      "w": 0.289063,
+      "h": 0.05
+    },
+    "sapphire3d_display_tb_5t_s3_buzzed": {
+      "x": 0.071094,
+      "y": 0.255556,
+      "w": 0.289063,
+      "h": 0.05
+    },
+    "sapphire3d_display_tb_5t_s4_buzzed": {
+      "x": 0.355469,
+      "y": 0.255556,
+      "w": 0.289063,
+      "h": 0.05
+    },
+    "sapphire3d_display_tb_6t_s0_buzzed": {
+      "x": 0.071094,
+      "y": 0.215278,
+      "w": 0.289063,
+      "h": 0.05
+    },
+    "sapphire3d_display_tb_6t_s1_buzzed": {
+      "x": 0.355469,
+      "y": 0.215278,
+      "w": 0.289063,
+      "h": 0.05
+    },
+    "sapphire3d_display_tb_6t_s2_buzzed": {
+      "x": 0.639062,
+      "y": 0.215278,
+      "w": 0.289063,
+      "h": 0.05
+    },
+    "sapphire3d_display_tb_6t_s3_buzzed": {
+      "x": 0.071094,
+      "y": 0.255556,
+      "w": 0.289063,
+      "h": 0.05
+    },
+    "sapphire3d_display_tb_6t_s4_buzzed": {
+      "x": 0.355469,
+      "y": 0.255556,
+      "w": 0.289063,
+      "h": 0.05
+    },
+    "sapphire3d_display_tb_6t_s5_buzzed": {
+      "x": 0.639062,
+      "y": 0.255556,
+      "w": 0.289063,
+      "h": 0.05
+    },
+    "crimson3d_display_tb_2t_s0_buzzed": {
+      "x": 0.094531,
+      "y": 0.241667,
+      "w": 0.339844,
+      "h": 0.055556
+    },
+    "crimson3d_display_tb_2t_s1_buzzed": {
+      "x": 0.43125,
+      "y": 0.241667,
+      "w": 0.339062,
+      "h": 0.055556
+    },
+    "crimson3d_display_tb_3t_s0_buzzed": {
+      "x": 0.094531,
+      "y": 0.263889,
+      "w": 0.227344,
+      "h": 0.055556
+    },
+    "crimson3d_display_tb_3t_s1_buzzed": {
+      "x": 0.31875,
+      "y": 0.263889,
+      "w": 0.227344,
+      "h": 0.055556
+    },
+    "crimson3d_display_tb_3t_s2_buzzed": {
+      "x": 0.54375,
+      "y": 0.263889,
+      "w": 0.227344,
+      "h": 0.055556
+    },
+    "crimson3d_display_tb_4t_s0_buzzed": {
+      "x": 0.094531,
+      "y": 0.263889,
+      "w": 0.171094,
+      "h": 0.055556
+    },
+    "crimson3d_display_tb_4t_s1_buzzed": {
+      "x": 0.263281,
+      "y": 0.263889,
+      "w": 0.171094,
+      "h": 0.055556
+    },
+    "crimson3d_display_tb_4t_s2_buzzed": {
+      "x": 0.43125,
+      "y": 0.263889,
+      "w": 0.171094,
+      "h": 0.055556
+    },
+    "crimson3d_display_tb_4t_s3_buzzed": {
+      "x": 0.6,
+      "y": 0.263889,
+      "w": 0.171094,
+      "h": 0.055556
+    },
+    "crimson3d_display_tb_5t_s0_buzzed": {
+      "x": 0.094531,
+      "y": 0.243056,
+      "w": 0.23125,
+      "h": 0.052778
+    },
+    "crimson3d_display_tb_5t_s1_buzzed": {
+      "x": 0.323437,
+      "y": 0.243056,
+      "w": 0.23125,
+      "h": 0.052778
+    },
+    "crimson3d_display_tb_5t_s2_buzzed": {
+      "x": 0.552344,
+      "y": 0.243056,
+      "w": 0.23125,
+      "h": 0.052778
+    },
+    "crimson3d_display_tb_5t_s3_buzzed": {
+      "x": 0.094531,
+      "y": 0.2875,
+      "w": 0.23125,
+      "h": 0.052778
+    },
+    "crimson3d_display_tb_5t_s4_buzzed": {
+      "x": 0.323437,
+      "y": 0.2875,
+      "w": 0.23125,
+      "h": 0.052778
+    },
+    "crimson3d_display_tb_6t_s0_buzzed": {
+      "x": 0.094531,
+      "y": 0.243056,
+      "w": 0.23125,
+      "h": 0.052778
+    },
+    "crimson3d_display_tb_6t_s1_buzzed": {
+      "x": 0.323437,
+      "y": 0.243056,
+      "w": 0.23125,
+      "h": 0.052778
+    },
+    "crimson3d_display_tb_6t_s2_buzzed": {
+      "x": 0.552344,
+      "y": 0.243056,
+      "w": 0.23125,
+      "h": 0.052778
+    },
+    "crimson3d_display_tb_6t_s3_buzzed": {
+      "x": 0.094531,
+      "y": 0.2875,
+      "w": 0.23125,
+      "h": 0.052778
+    },
+    "crimson3d_display_tb_6t_s4_buzzed": {
+      "x": 0.323437,
+      "y": 0.2875,
+      "w": 0.23125,
+      "h": 0.052778
+    },
+    "crimson3d_display_tb_6t_s5_buzzed": {
+      "x": 0.552344,
+      "y": 0.2875,
+      "w": 0.23125,
+      "h": 0.052778
+    },
+    "sapphire3d_overlay_tb_2t_s0_buzzed": {
+      "x": 0.688281,
+      "y": 0.713889,
+      "w": 0.220312,
+      "h": 0.105556
+    },
+    "sapphire3d_overlay_tb_2t_s1_buzzed": {
+      "x": 0.688281,
+      "y": 0.813889,
+      "w": 0.220312,
+      "h": 0.105556
+    },
+    "sapphire3d_overlay_tb_3t_s0_buzzed": {
+      "x": 0.688281,
+      "y": 0.706944,
+      "w": 0.220312,
+      "h": 0.072222
+    },
+    "sapphire3d_overlay_tb_3t_s1_buzzed": {
+      "x": 0.688281,
+      "y": 0.773611,
+      "w": 0.220312,
+      "h": 0.072222
+    },
+    "sapphire3d_overlay_tb_3t_s2_buzzed": {
+      "x": 0.688281,
+      "y": 0.840278,
+      "w": 0.220312,
+      "h": 0.072222
+    },
+    "sapphire3d_overlay_tb_4t_s0_buzzed": {
+      "x": 0.688281,
+      "y": 0.706944,
+      "w": 0.220312,
+      "h": 0.055556
+    },
+    "sapphire3d_overlay_tb_4t_s1_buzzed": {
+      "x": 0.688281,
+      "y": 0.756944,
+      "w": 0.220312,
+      "h": 0.055556
+    },
+    "sapphire3d_overlay_tb_4t_s2_buzzed": {
+      "x": 0.688281,
+      "y": 0.806944,
+      "w": 0.220312,
+      "h": 0.055556
+    },
+    "sapphire3d_overlay_tb_4t_s3_buzzed": {
+      "x": 0.688281,
+      "y": 0.856944,
+      "w": 0.220312,
+      "h": 0.055556
+    },
+    "sapphire3d_overlay_tb_5t_s0_buzzed": {
+      "x": 0.625781,
+      "y": 0.706944,
+      "w": 0.142969,
+      "h": 0.072222
+    },
+    "sapphire3d_overlay_tb_5t_s1_buzzed": {
+      "x": 0.765625,
+      "y": 0.706944,
+      "w": 0.142969,
+      "h": 0.072222
+    },
+    "sapphire3d_overlay_tb_5t_s2_buzzed": {
+      "x": 0.625781,
+      "y": 0.773611,
+      "w": 0.142969,
+      "h": 0.072222
+    },
+    "sapphire3d_overlay_tb_5t_s3_buzzed": {
+      "x": 0.765625,
+      "y": 0.773611,
+      "w": 0.142969,
+      "h": 0.072222
+    },
+    "sapphire3d_overlay_tb_5t_s4_buzzed": {
+      "x": 0.625781,
+      "y": 0.840278,
+      "w": 0.142969,
+      "h": 0.072222
+    },
+    "sapphire3d_overlay_tb_6t_s0_buzzed": {
+      "x": 0.625781,
+      "y": 0.706944,
+      "w": 0.142969,
+      "h": 0.072222
+    },
+    "sapphire3d_overlay_tb_6t_s1_buzzed": {
+      "x": 0.765625,
+      "y": 0.706944,
+      "w": 0.142969,
+      "h": 0.072222
+    },
+    "sapphire3d_overlay_tb_6t_s2_buzzed": {
+      "x": 0.625781,
+      "y": 0.773611,
+      "w": 0.142969,
+      "h": 0.072222
+    },
+    "sapphire3d_overlay_tb_6t_s3_buzzed": {
+      "x": 0.765625,
+      "y": 0.773611,
+      "w": 0.142969,
+      "h": 0.072222
+    },
+    "sapphire3d_overlay_tb_6t_s4_buzzed": {
+      "x": 0.625781,
+      "y": 0.840278,
+      "w": 0.142969,
+      "h": 0.072222
+    },
+    "sapphire3d_overlay_tb_6t_s5_buzzed": {
+      "x": 0.765625,
+      "y": 0.840278,
+      "w": 0.142969,
+      "h": 0.072222
+    },
+    "crimson3d_overlay_tb_2t_s0_buzzed": {
+      "x": 0.096875,
+      "y": 0.686111,
+      "w": 0.347656,
+      "h": 0.052778
+    },
+    "crimson3d_overlay_tb_2t_s1_buzzed": {
+      "x": 0.440625,
+      "y": 0.686111,
+      "w": 0.347656,
+      "h": 0.052778
+    },
+    "crimson3d_overlay_tb_3t_s0_buzzed": {
+      "x": 0.096875,
+      "y": 0.686111,
+      "w": 0.232813,
+      "h": 0.052778
+    },
+    "crimson3d_overlay_tb_3t_s1_buzzed": {
+      "x": 0.325781,
+      "y": 0.686111,
+      "w": 0.232813,
+      "h": 0.052778
+    },
+    "crimson3d_overlay_tb_3t_s2_buzzed": {
+      "x": 0.555469,
+      "y": 0.686111,
+      "w": 0.232813,
+      "h": 0.052778
+    },
+    "crimson3d_overlay_tb_4t_s0_buzzed": {
+      "x": 0.096875,
+      "y": 0.686111,
+      "w": 0.175781,
+      "h": 0.052778
+    },
+    "crimson3d_overlay_tb_4t_s1_buzzed": {
+      "x": 0.26875,
+      "y": 0.686111,
+      "w": 0.175781,
+      "h": 0.052778
+    },
+    "crimson3d_overlay_tb_4t_s2_buzzed": {
+      "x": 0.440625,
+      "y": 0.686111,
+      "w": 0.175781,
+      "h": 0.052778
+    },
+    "crimson3d_overlay_tb_4t_s3_buzzed": {
+      "x": 0.613281,
+      "y": 0.686111,
+      "w": 0.175781,
+      "h": 0.052778
+    },
+    "crimson3d_overlay_tb_5t_s0_buzzed": {
+      "x": 0.096875,
+      "y": 0.686111,
+      "w": 0.141406,
+      "h": 0.052778
+    },
+    "crimson3d_overlay_tb_5t_s1_buzzed": {
+      "x": 0.234375,
+      "y": 0.686111,
+      "w": 0.141406,
+      "h": 0.052778
+    },
+    "crimson3d_overlay_tb_5t_s2_buzzed": {
+      "x": 0.371875,
+      "y": 0.686111,
+      "w": 0.141406,
+      "h": 0.052778
+    },
+    "crimson3d_overlay_tb_5t_s3_buzzed": {
+      "x": 0.509375,
+      "y": 0.686111,
+      "w": 0.141406,
+      "h": 0.052778
+    },
+    "crimson3d_overlay_tb_5t_s4_buzzed": {
+      "x": 0.647656,
+      "y": 0.686111,
+      "w": 0.141406,
+      "h": 0.052778
+    },
+    "crimson3d_overlay_tb_6t_s0_buzzed": {
+      "x": 0.096875,
+      "y": 0.686111,
+      "w": 0.117969,
+      "h": 0.052778
+    },
+    "crimson3d_overlay_tb_6t_s1_buzzed": {
+      "x": 0.210938,
+      "y": 0.686111,
+      "w": 0.117969,
+      "h": 0.052778
+    },
+    "crimson3d_overlay_tb_6t_s2_buzzed": {
+      "x": 0.325781,
+      "y": 0.686111,
+      "w": 0.117969,
+      "h": 0.052778
+    },
+    "crimson3d_overlay_tb_6t_s3_buzzed": {
+      "x": 0.440625,
+      "y": 0.686111,
+      "w": 0.117969,
+      "h": 0.052778
+    },
+    "crimson3d_overlay_tb_6t_s4_buzzed": {
+      "x": 0.555469,
+      "y": 0.686111,
+      "w": 0.117969,
+      "h": 0.052778
+    },
+    "crimson3d_overlay_tb_6t_s5_buzzed": {
+      "x": 0.670312,
+      "y": 0.686111,
+      "w": 0.117969,
+      "h": 0.052778
     }
   },
   "timers": {
@@ -985,6 +1465,30 @@
       "y": 0.916667,
       "w": 0.505469,
       "h": 0.008333
+    },
+    "sapphire3d_display_tb": {
+      "x": 0.201725,
+      "y": 0.79825,
+      "w": 0.59655,
+      "h": 0.010185
+    },
+    "crimson3d_display_tb": {
+      "x": 0.212637,
+      "y": 0.760287,
+      "w": 0.574725,
+      "h": 0.010185
+    },
+    "sapphire3d_overlay_tb": {
+      "x": 0.154667,
+      "y": 0.925944,
+      "w": 0.4615,
+      "h": 0.007407
+    },
+    "crimson3d_overlay_tb": {
+      "x": 0.183125,
+      "y": 0.924445,
+      "w": 0.63375,
+      "h": 0.007407
     }
   },
   "intros": {

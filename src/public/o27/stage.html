@@ -30,17 +30,29 @@
         }
         /* Strictly separate Display DOM from Overlay DOM so zero stray boxes leak across modes */
         body.mode-overlay #layoutFocus,
+        body.mode-overlay #layoutScore,
         body.mode-overlay #vdPackageOverlay {
             display: none !important;
         }
         body.mode-display #ovVD,
+        body.mode-display #ovKD,
         body.mode-display #ovVdPackage {
             display: none !important;
         }
-        /* Crisp dark-crimson text contrast on bright active team pill in Crimson 3D */
+        /* Crisp dark-crimson text contrast on bright active/buzzed team pill in Crimson 3D */
         body.theme-crimson3d .lf-bb-card.active .lf-bb-name,
-        body.theme-crimson3d .ov-score-chip.active .ov-chip-name {
+        body.theme-crimson3d .ls-card.active .card-name,
+        body.theme-crimson3d .ls-card.buzzed .card-name,
+        body.theme-crimson3d .lf-bb-card.buzzed .lf-bb-name,
+        body.theme-crimson3d .ov-score-chip.active .ov-chip-name,
+        body.theme-crimson3d .ov-score-chip.buzzed .ov-chip-name {
             color: #450a18 !important;
+            text-shadow: none !important;
+        }
+        body.theme-sapphire3d .ls-card.buzzed .card-name,
+        body.theme-sapphire3d .lf-bb-card.buzzed .lf-bb-name,
+        body.theme-sapphire3d .ov-score-chip.buzzed .ov-chip-name {
+            color: #0f172a !important;
             text-shadow: none !important;
         }
         #o27MediaStage {
@@ -78,6 +90,9 @@
         }
         #o27BuzzedSprite {
             z-index: 2;
+        }
+        body.theme-crimson3d.mode-display .o27-plate-sprite {
+            clip-path: inset(4px 4px 0 4px round 10px 10px 0 0);
         }
         /* Pixel-exact recessed 3D bottom timer beam (WebM fallback mode; Real 3D renders inside WebGL!) */
         #o27TimerBeamWrap {
@@ -142,14 +157,19 @@
         }
         /* NEVER show legacy misaligned DOM timer bars / stray blue circle in either 3D or WebM mode */
         html.o27-webm-on .lf-timers,
+        html.o27-webm-on .ls-timer-bar,
         html.o27-webm-on .ov-think-row,
+        html.o27-webm-on .ov-kd-timer,
         html.o3d-hud-on .lf-timers,
-        html.o3d-hud-on .ov-think-row {
+        html.o3d-hud-on .ls-timer-bar,
+        html.o3d-hud-on .ov-think-row,
+        html.o3d-hud-on .ov-kd-timer {
             opacity: 0 !important;
             pointer-events: none !important;
         }
         /* UNIFORM FIXED-WIDTH SCORE SOCKETS (2-6 teams, 3-4 digits centered, NEVER overflowing!) */
-        body.mode-display #mainContainer .lf-bb-score {
+        body.mode-display #mainContainer .lf-bb-score,
+        body.mode-display #mainContainer .ls-card .card-score {
             width: 92px !important;
             min-width: 92px !important;
             max-width: 92px !important;
@@ -160,7 +180,8 @@
             text-align: center !important;
             box-sizing: border-box !important;
         }
-        body.mode-display #mainContainer .lf-topbar.multi-row .lf-bb-score {
+        body.mode-display #mainContainer .lf-topbar.multi-row .lf-bb-score,
+        body.mode-display #mainContainer .ls-teams.multi-row .ls-card .card-score {
             width: 78px !important;
             min-width: 78px !important;
             max-width: 78px !important;
@@ -184,13 +205,15 @@
             max-width: 64px !important;
             padding: 0 2px !important;
         }
-        body.mode-display #mainContainer .lf-bb-score.score-4digit {
+        body.mode-display #mainContainer .lf-bb-score.score-4digit,
+        body.mode-display #mainContainer .ls-card .card-score.score-4digit {
             font-size: 26px !important;
             line-height: 1 !important;
             min-height: 44px !important;
             letter-spacing: -0.04em !important;
         }
-        body.mode-display #mainContainer .lf-topbar.multi-row .lf-bb-score.score-4digit {
+        body.mode-display #mainContainer .lf-topbar.multi-row .lf-bb-score.score-4digit,
+        body.mode-display #mainContainer .ls-teams.multi-row .ls-card .card-score.score-4digit {
             font-size: 20px !important;
             min-height: 30px !important;
         }
@@ -231,12 +254,20 @@
             text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7) !important;
         }
         /* Width-first responsive package pills: shrink width & gap while keeping full height, wrap to 2 rows only when 8+ */
-        [data-theme="sapphire3d"] body.mode-display .o3d-center-cap {
+        [data-theme="sapphire3d"] body.mode-display #layoutFocus .o3d-center-cap {
             width: 248px !important;
             max-width: 248px !important;
             min-width: 240px !important;
             box-sizing: border-box !important;
             overflow: hidden !important;
+        }
+        [data-theme="sapphire3d"] body.mode-display #layoutScore .o3d-center-cap {
+            width: auto !important;
+            min-width: 280px !important;
+            max-width: 460px !important;
+            padding: 0 32px !important;
+            box-sizing: border-box !important;
+            overflow: visible !important;
         }
         [data-theme="crimson3d"] body.mode-display .o3d-score-cap,
         [data-theme="crimson3d"] body.mode-overlay .o3d-score-cap {
@@ -381,9 +412,12 @@
         /* WebM Alpha mode: 100% IDENTICAL transparent slab/plate/chip rules as olympia3d-scene.js (ALL_SEL)
            using #mainContainer ID specificity so ZERO 2D CSS rectangles or black score boxes EVER override it! */
         html.o27-webm-on[data-theme] body #mainContainer .lf-topbar,
+        html.o27-webm-on[data-theme] body #mainContainer .ls-topbar,
         html.o27-webm-on[data-theme] body #mainContainer .lf-q-area,
+        html.o27-webm-on[data-theme] body #mainContainer .ls-question-area,
         html.o27-webm-on[data-theme] body #mainContainer .o3d-center-cap,
         html.o27-webm-on[data-theme] body #mainContainer .o3d-score-cap,
+        html.o27-webm-on[data-theme] body #mainContainer .o3d-shared-cap,
         html.o27-webm-on[data-theme] body #mainContainer .o3d-main-score-box,
         html.o27-webm-on[data-theme] body #mainContainer .ov-stage-main,
         html.o27-webm-on[data-theme] body #mainContainer .ov-qbox,
@@ -395,6 +429,12 @@
         html.o27-webm-on[data-theme] body #mainContainer .lf-bb-card .lf-bb-score,
         html.o27-webm-on[data-theme] body #mainContainer .lf-bb-card.active .lf-bb-score,
         html.o27-webm-on[data-theme] body #mainContainer .lf-bb-card.buzzed .lf-bb-score,
+        html.o27-webm-on[data-theme] body #mainContainer .ls-card,
+        html.o27-webm-on[data-theme] body #mainContainer .ls-card.active,
+        html.o27-webm-on[data-theme] body #mainContainer .ls-card.buzzed,
+        html.o27-webm-on[data-theme] body #mainContainer .ls-card .card-score,
+        html.o27-webm-on[data-theme] body #mainContainer .ls-card.active .card-score,
+        html.o27-webm-on[data-theme] body #mainContainer .ls-card.buzzed .card-score,
         html.o27-webm-on[data-theme] body #mainContainer .ov-score-chip,
         html.o27-webm-on[data-theme] body #mainContainer .ov-score-chip.active,
         html.o27-webm-on[data-theme] body #mainContainer .ov-score-chip.buzzed,
@@ -410,6 +450,8 @@
         }
         html.o27-webm-on[data-theme] body #mainContainer .lf-q-area::before,
         html.o27-webm-on[data-theme] body #mainContainer .lf-q-area::after,
+        html.o27-webm-on[data-theme] body #mainContainer .ls-question-area::before,
+        html.o27-webm-on[data-theme] body #mainContainer .ls-question-area::after,
         html.o27-webm-on[data-theme] body #mainContainer .ov-qbox::before,
         html.o27-webm-on[data-theme] body #mainContainer .ov-qbox::after,
         html.o27-webm-on[data-theme] body #mainContainer .o3d-main-score-box::before,
@@ -418,6 +460,8 @@
         html.o27-webm-on[data-theme] body .vd-pkg-card::after,
         html.o27-webm-on[data-theme] body #mainContainer .lf-bb-card::before,
         html.o27-webm-on[data-theme] body #mainContainer .lf-bb-card::after,
+        html.o27-webm-on[data-theme] body #mainContainer .ls-card::before,
+        html.o27-webm-on[data-theme] body #mainContainer .ls-card::after,
         html.o27-webm-on[data-theme] body #mainContainer .ov-score-chip::before,
         html.o27-webm-on[data-theme] body #mainContainer .ov-score-chip::after,
         html.o27-webm-on[data-theme] body #mainContainer .ov-shutter-door {
@@ -425,6 +469,7 @@
         }
         /* Keep score digits crisp inside 3D chamfered metallic sockets (zero black background) */
         html.o27-webm-on[data-theme] body .lf-bb-score,
+        html.o27-webm-on[data-theme] body .ls-card .card-score,
         html.o27-webm-on[data-theme] body .ov-chip-score {
             text-shadow: 0 2px 6px rgba(0, 0, 0, 0.72) !important;
         }
@@ -450,7 +495,9 @@
         html.o27-bake-canvas-only .ov-vd-pkg,
         html.o27-bake-canvas-only .o3d-hope-star-badge,
         html.o27-bake-canvas-only .lf-timers,
+        html.o27-bake-canvas-only .ls-timer-bar,
         html.o27-bake-canvas-only .ov-think-row,
+        html.o27-bake-canvas-only .ov-kd-timer,
         html.o27-bake-canvas-only .vd-pkg-dot,
         html.o27-bake-canvas-only #vdPkgTitle,
         html.o27-bake-canvas-only #o27IdleLogo {
@@ -586,6 +633,35 @@
     <!-- UNIFIED 1920x1080 SCALED CONTAINER (DISPLAY LED & OBS OVERLAY)   -->
     <!-- ================================================================ -->
     <div id="mainContainer" style="display:none;">
+        <!-- DISPLAY LED MODE DOM: EXACT OLYMPIA 27 #layoutScore (CÂU HỎI PHỤ) -->
+        <div id="layoutScore" class="layout" style="display:none;">
+            <div class="o3d-stage-shell">
+                <div class="o3d-stage-main">
+                    <div class="ls-topbar" id="lsTopbar">
+                        <div class="ls-topbar-left">
+                            <div class="ls-round-name" id="lsRoundName">CÂU HỎI PHỤ</div>
+                            <div class="ls-counter" id="lsCounter">Câu 1</div>
+                        </div>
+                        <div class="ls-teams" id="lsTeams"></div>
+                        <div class="o3d-shared-cap" id="lsSharedCap">CÂU HỎI PHỤ #1</div>
+                    </div>
+                    <div class="o3d-center-cap" id="lsCenterCap">CÂU HỎI PHỤ • CÂU 1</div>
+                    <div class="ls-question-area" id="lsQuestionArea" style="display:none;">
+                        <div class="ls-q-text" id="lsQText"></div>
+                        <img id="lsMedia" class="q-media" style="display:none;">
+                        <div class="ls-timer-bar"><div class="ls-timer-fill" id="lsTimerFill"></div><div class="timer-circle" id="lsTimerCircle"></div></div>
+                    </div>
+                </div>
+                <div class="o3d-score-column">
+                    <div class="o3d-score-cap" id="lsScoreCap">CÂU 1</div>
+                    <div class="o3d-main-score-box" id="lsMainScoreBox">
+                        <div class="o3d-main-score-pill" id="lsMainScorePill">CÂU HỎI PHỤ</div>
+                        <div class="o3d-main-score-val" id="lsMainScoreVal">—</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- DISPLAY LED MODE DOM (EXACT OLYMPIA 27 #layoutFocus) -->
         <div id="layoutFocus" class="layout">
             <div class="o3d-stage-shell">
@@ -630,6 +706,39 @@
 
                 <div class="o3d-hope-star-badge" id="lfHopeStar" style="display:none;" aria-label="Ngôi sao hy vọng">
                     <video src="/o27/shared/assets/hope_star.webm" autoplay loop muted playsinline></video>
+                </div>
+            </div>
+        </div>
+
+        <!-- OBS OVERLAY MODE DOM: EXACT OLYMPIA 27 #ovKD (CÂU HỎI PHỤ) -->
+        <div id="ovKD" class="ov-layout" style="display:none;">
+            <div class="ov-rail-wrap" id="ovKdRailWrap">
+                <div class="ov-stage-main">
+                    <div class="ov-scores-row" id="ovKdScores">
+                        <div class="ov-chips-grid" id="ovKdChipsGrid"></div>
+                        <div class="o3d-shared-cap" id="ovKdSharedCap">CÂU HỎI PHỤ #1</div>
+                        <div class="ov-kd-meta" style="display:none !important;">
+                            <span class="ov-kd-idx" id="ovKdIdx">Câu 1</span>
+                        </div>
+                        <div class="ov-shutter-door" id="ovKdShutter"></div>
+                    </div>
+                    <div class="ov-qbox" id="ovKdQBox">
+                        <div class="ov-qtext-row">
+                            <div class="ov-q-text" id="ovKdQText"></div>
+                            <img class="ov-q-media" id="ovKdQMedia" style="display:none;">
+                        </div>
+                        <div class="ov-kd-timer" id="ovKdTimer" style="display:none;">
+                            <div class="ov-kd-timer-fill" id="ovKdTimerFill"></div>
+                            <div class="timer-circle" id="ovKdTimerCircle"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="o3d-score-column">
+                    <div class="o3d-score-cap" id="ovKdScoreCap">CÂU 1</div>
+                    <div class="o3d-main-score-box" id="ovKdMainScoreBox">
+                        <div class="o3d-main-score-pill" id="ovKdMainScorePill" style="display:none !important;">CÂU HỎI PHỤ</div>
+                        <div class="o3d-main-score-val" id="ovKdMainScoreVal">—</div>
+                    </div>
                 </div>
             </div>
         </div>
