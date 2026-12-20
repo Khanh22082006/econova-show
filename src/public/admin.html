@@ -791,7 +791,7 @@
     <div id="hotkeyModalBackdrop" onclick="if(event.target===this) toggleHotkeyModal()">
         <div id="hotkeyModalCard">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                <h3 style="margin:0; color:#67e8f9;">⌨️ Phím tắt Điều khiển Nhanh</h3>
+                <h3 style="margin:0; color:#67e8f9;">Phím tắt Điều khiển Nhanh</h3>
                 <button type="button" class="sticky-btn" onclick="toggleHotkeyModal()">✕</button>
             </div>
             <div style="display:grid; grid-template-columns: auto 1fr; gap: 9px 14px; font-size:13px; align-items:center;">
@@ -809,15 +809,15 @@
         <!-- CLEAR LIVE GRAPHICS STATUS BAR (THỂ HIỆN RÕ TRẠNG THÁI ĐỒ HOẠ SÂN KHẤU) -->
         <div class="graphics-bar">
             <div class="graphics-bar-group">
-                <span class="eco-chip live-idle" id="stageGraphicsChip">📺 ĐỒ HOẠ LED: Đang chờ</span>
-                <span class="eco-chip" id="stageThemeChip" style="color:#a5b4fc;">🎨 Theme: V3</span>
+                <span class="eco-chip live-idle" id="stageGraphicsChip">ĐỒ HOẠ LED: Đang chờ</span>
+                <span class="eco-chip" id="stageThemeChip" style="color:#a5b4fc;">Theme: V3</span>
                 <div id="stickyMiniScores" class="graphics-bar-group"></div>
             </div>
             <div class="graphics-bar-group">
-                <button type="button" class="sticky-btn" onclick="openDisplayWindow('screen')" title="Mở nhanh Màn hình LED ở tab mới">📺 Mở LED</button>
-                <button type="button" class="sticky-btn" onclick="openDisplayWindow('overlay')" title="Mở nhanh OBS Overlay">🎬 OBS</button>
-                <button type="button" class="sticky-btn" onclick="toggleQRCode()" title="Bật/tắt mã QR trên LED">📱 QR</button>
-                <button type="button" class="sticky-btn" onclick="toggleOverallScoreboard()" title="Bật/tắt nhanh Bảng điểm tổng lên LED">🏆 Bật/Tắt BĐ Tổng</button>
+                <button type="button" class="sticky-btn" onclick="openDisplayWindow('screen')" title="Mở nhanh Màn hình LED ở tab mới">Mở LED</button>
+                <button type="button" class="sticky-btn" onclick="openDisplayWindow('overlay')" title="Mở nhanh OBS Overlay">OBS</button>
+                <button type="button" class="sticky-btn" onclick="toggleQRCode()" title="Bật/tắt mã QR trên LED">QR</button>
+                <button type="button" class="sticky-btn" onclick="toggleOverallScoreboard()" title="Bật/tắt nhanh Bảng điểm tổng lên LED">Bật/Tắt BĐ Tổng</button>
             </div>
         </div>
 
@@ -827,7 +827,7 @@
             <!-- CỘT TRÁI VÒNG 1: ĐỘI THI + ĐỒNG HỒ BROADCAST + CHẾ ĐỘ LED/OBS -->
             <div class="panel" style="display:flex; flex-direction:column; gap:10px;">
                 <h2 style="margin-bottom:0; display:flex; align-items:center; justify-content:space-between;">
-                    <span>🎙️ Điều hành Vòng 1 (Pitching &amp; Q&amp;A)</span>
+                    <span>Điều hành Vòng 1 (Pitching &amp; Q&amp;A)</span>
                     <button type="button" id="btnR1MarkFinished" class="sticky-btn" onclick="r1ToggleActiveFinished()" style="font-size:11.5px; padding:4px 10px;">✓ Đánh dấu Xong lượt</button>
                 </h2>
 
@@ -837,9 +837,9 @@
                 <!-- CHỌN GIAI ĐOẠN + CHỦ ĐỀ -->
                 <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
                     <div style="display:flex; gap:4px; background:var(--eco-sub); padding:3px; border-radius:8px; border:1px solid var(--eco-border);">
-                        <button type="button" class="sticky-btn r1-phase-btn" data-phase="pitching" onclick="r1SetPhase('pitching')" style="padding:5px 10px; font-size:11.5px;">🎤 Pitching</button>
-                        <button type="button" class="sticky-btn r1-phase-btn" data-phase="qa" onclick="r1SetPhase('qa')" style="padding:5px 10px; font-size:11.5px;">❓ Hỏi đáp BGK</button>
-                        <button type="button" class="sticky-btn r1-phase-btn" data-phase="prep" onclick="r1SetPhase('prep')" style="padding:5px 10px; font-size:11.5px;">⏳ Chuẩn bị</button>
+                        <button type="button" class="sticky-btn r1-phase-btn" data-phase="pitching" onclick="r1SetPhase('pitching')" style="padding:5px 10px; font-size:11.5px;">Pitching</button>
+                        <button type="button" class="sticky-btn r1-phase-btn" data-phase="qa" onclick="r1SetPhase('qa')" style="padding:5px 10px; font-size:11.5px;">Hỏi đáp BGK</button>
+                        <button type="button" class="sticky-btn r1-phase-btn" data-phase="prep" onclick="r1SetPhase('prep')" style="padding:5px 10px; font-size:11.5px;">Chuẩn bị</button>
                     </div>
                     <input type="text" id="r1TopicInput" placeholder="Tên đề tài / Dự án của đội (hiện trên LED)..." onchange="r1SaveTopic()" style="flex:1; min-width:160px; margin-bottom:0; padding:6px 10px; font-size:12.5px;">
                 </div>
@@ -872,36 +872,36 @@
 
                 <!-- PLAY / PAUSE / RESET + OVERTIME / SOUND -->
                 <div style="display: flex; gap: 7px;">
-                    <button class="btn-green" onclick="sendTimerAction('PLAY')" style="flex:1.2; padding:9px; font-weight:800;">▶ CHẠY</button>
-                    <button class="btn-yellow" onclick="sendTimerAction('PAUSE')" style="flex:1; padding:9px; font-weight:800;">⏸ DỪNG</button>
+                    <button class="btn-green" onclick="sendTimerAction('PLAY')" style="flex:1.2; padding:9px; font-weight:800;">CHẠY</button>
+                    <button class="btn-yellow" onclick="sendTimerAction('PAUSE')" style="flex:1; padding:9px; font-weight:800;">DỪNG</button>
                     <button class="btn-red" onclick="sendTimerAction('RESET')" style="flex:1; padding:9px; font-weight:800;">↺ ĐẶT LẠI</button>
                 </div>
 
                 <div style="display:flex; gap:14px; flex-wrap:wrap; align-items:center; font-size:12px; color:#cbd5e1;">
                     <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
-                        <input type="checkbox" id="r1AllowOvertime" checked onchange="r1UpdateFlag('allowOvertime', this.checked)"> ⏱ Đếm vượt giờ (+00:01)
+                        <input type="checkbox" id="r1AllowOvertime" checked onchange="r1UpdateFlag('allowOvertime', this.checked)">  Đếm vượt giờ (+00:01)
                     </label>
                     <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
-                        <input type="checkbox" id="r1SoundEnabled" checked onchange="r1UpdateFlag('soundEnabled', this.checked)"> 🔔 Chuông hết giờ
+                        <input type="checkbox" id="r1SoundEnabled" checked onchange="r1UpdateFlag('soundEnabled', this.checked)">  Chuông hết giờ
                     </label>
                 </div>
 
                 <!-- CHẾ ĐỘ HIỂN THỊ LÊN MÀN LED & OBS -->
                 <div style="background:var(--eco-sub); border:1px solid var(--eco-border); border-radius:9px; padding:8px 10px;">
-                    <div style="font-size:11px; font-weight:800; color:#94a3b8; margin-bottom:6px; text-transform:uppercase;">📺 Hiển thị Vòng 1 lên LED &amp; OBS Overlay</div>
+                    <div style="font-size:11px; font-weight:800; color:#94a3b8; margin-bottom:6px; text-transform:uppercase;"> Hiển thị Vòng 1 lên LED &amp; OBS Overlay</div>
                     <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:5px;">
-                        <button type="button" class="sticky-btn r1-mode-btn" data-mode="off" onclick="r1SetDisplayMode('off')" style="padding:6px 4px; font-size:11px;">🚫 Ẩn</button>
-                        <button type="button" class="sticky-btn r1-mode-btn" data-mode="hud" onclick="r1SetDisplayMode('hud')" style="padding:6px 4px; font-size:11px;">⏱ Góc HUD</button>
-                        <button type="button" class="sticky-btn r1-mode-btn" data-mode="stage" onclick="r1SetDisplayMode('stage')" style="padding:6px 4px; font-size:11px;">🏟️ Sân khấu</button>
-                        <button type="button" class="sticky-btn r1-mode-btn" data-mode="slide" onclick="r1SetDisplayMode('slide')" style="padding:6px 4px; font-size:11px;">📊 Slide+HUD</button>
+                        <button type="button" class="sticky-btn r1-mode-btn" data-mode="off" onclick="r1SetDisplayMode('off')" style="padding:6px 4px; font-size:11px;">Ẩn</button>
+                        <button type="button" class="sticky-btn r1-mode-btn" data-mode="hud" onclick="r1SetDisplayMode('hud')" style="padding:6px 4px; font-size:11px;">Góc HUD</button>
+                        <button type="button" class="sticky-btn r1-mode-btn" data-mode="stage" onclick="r1SetDisplayMode('stage')" style="padding:6px 4px; font-size:11px;">Sân khấu</button>
+                        <button type="button" class="sticky-btn r1-mode-btn" data-mode="slide" onclick="r1SetDisplayMode('slide')" style="padding:6px 4px; font-size:11px;">Slide+HUD</button>
                     </div>
                 </div>
 
                 <details class="eco-acc" style="margin-top:0;">
-                    <summary>🎨 Tùy chỉnh HUD góc &amp; Ẩn đồ hoạ Vòng 2 <span>▾</span></summary>
+                    <summary>Tùy chỉnh HUD góc &amp; Ẩn đồ hoạ Vòng 2 <span>▾</span></summary>
                     <div id="round2GraphicsToggleBar" style="background: rgba(244,63,94,0.1); border: 1px solid rgba(244,63,94,0.35); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
                         <div>
-                            <div style="font-size: 12px; font-weight: 800; color: #fda4af;">🎬 Ẩn đồ hoạ Vòng 2</div>
+                            <div style="font-size: 12px; font-weight: 800; color: #fda4af;"> Ẩn đồ hoạ Vòng 2</div>
                             <div id="round2GraphicsStatusText" style="font-size: 11px; color: #94a3b8;">Đang ẩn đồ hoạ</div>
                         </div>
                         <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
@@ -965,15 +965,15 @@
             <div style="display:flex; flex-direction:column; gap:10px;">
                 <div class="panel" id="pptControlPanel" style="display:flex; flex-direction:column; gap:8px;">
                     <h2 style="margin-bottom:0; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
-                        <span>📊 Trình chiếu Slide (PDF / Ảnh / PPT) <span style="font-size:11px; color:var(--eco-text-dim); font-weight:600;">← / →</span></span>
+                        <span>Trình chiếu Slide (PDF / Ảnh / PPT) <span style="font-size:11px; color:var(--eco-text-dim); font-weight:600;">← / →</span></span>
                         <div style="display:flex; gap:5px; align-items:center;">
                             <select id="r1DeckSelect" onchange="r1SwitchDeck(this.value)" style="width:auto; margin-bottom:0; padding:4px 8px; font-size:11.5px;">
-                                <option value="shared">🌐 Slide Dùng chung</option>
+                                <option value="shared">Slide Dùng chung</option>
                             </select>
                             <input type="file" id="r1SlideFileInput" accept=".pdf,image/png,image/jpeg,image/webp" multiple style="display:none;" onchange="handleR1SlideUpload(event)">
-                            <button type="button" class="btn-green" onclick="document.getElementById('r1SlideFileInput').click()" style="padding:5px 10px; font-size:11.5px;">📤 Tải PDF / Ảnh</button>
-                            <button type="button" class="btn-red" onclick="clearR1SlideDeck()" style="padding:5px 8px; font-size:11.5px;" title="Xoá bộ slide hiện tại">🗑️</button>
-                            <button type="button" id="btn-ppt-preview" class="sticky-btn" onclick="togglePPTPreview()" style="padding:5px 8px; font-size:11px;" title="Chia sẻ cửa sổ PowerPoint cục bộ">🖥️ PPT</button>
+                            <button type="button" class="btn-green" onclick="document.getElementById('r1SlideFileInput').click()" style="padding:5px 10px; font-size:11.5px;">Tải PDF / Ảnh</button>
+                            <button type="button" class="btn-red" onclick="clearR1SlideDeck()" style="padding:5px 8px; font-size:11.5px;" title="Xoá bộ slide hiện tại"></button>
+                            <button type="button" id="btn-ppt-preview" class="sticky-btn" onclick="togglePPTPreview()" style="padding:5px 8px; font-size:11px;" title="Chia sẻ cửa sổ PowerPoint cục bộ">PPT</button>
                         </div>
                     </h2>
 
@@ -986,7 +986,7 @@
                             <img id="r1LiveSlideImg" alt="Current Slide" style="display:none; width:100%; height:100%; object-fit:contain;">
                             <video id="ppt-preview" autoplay playsinline muted style="display:none; width:100%; height:100%; object-fit:contain;"></video>
                             <div id="ppt-preview-placeholder" style="position:absolute; color:var(--eco-text-dim); font-size:12px; text-align:center; padding:10px; pointer-events:none;">
-                                Bấm <b>📤 Tải PDF / Ảnh</b> để chiếu thẳng lên LED<br><span style="font-size:11px; opacity:0.8;">(Hỗ trợ tách trang PDF HD hoặc chọn nhiều ảnh slide)</span>
+                                Bấm <b> Tải PDF / Ảnh</b> để chiếu thẳng lên LED<br><span style="font-size:11px; opacity:0.8;">(Hỗ trợ tách trang PDF HD hoặc chọn nhiều ảnh slide)</span>
                             </div>
                         </div>
                         <div style="display:flex; flex-direction:column; gap:6px;">
@@ -1001,16 +1001,16 @@
                     </div>
 
                     <div style="display: flex; gap: 6px;">
-                        <button class="btn-primary" onclick="pptPrev()" style="flex: 1; padding: 8px; font-weight:800;">◀ PREV SLIDE</button>
-                        <button class="btn-primary" onclick="pptNext()" style="flex: 1; padding: 8px; font-weight:800;">NEXT SLIDE ▶</button>
-                        <button class="btn-yellow" onclick="showSlidePicker()" style="white-space:nowrap; padding: 8px 12px; font-weight:800;">📑 Lưới Slide</button>
+                        <button class="btn-primary" onclick="pptPrev()" style="flex: 1; padding: 8px; font-weight:800;">PREV SLIDE</button>
+                        <button class="btn-primary" onclick="pptNext()" style="flex: 1; padding: 8px; font-weight:800;">NEXT SLIDE </button>
+                        <button class="btn-yellow" onclick="showSlidePicker()" style="white-space:nowrap; padding: 8px 12px; font-weight:800;">Lưới Slide</button>
                     </div>
 
                     <!-- EDITABLE SPEAKER NOTES ĐỒNG BỘ SANG MC -->
                     <div>
                         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-                            <label style="color: #fcd34d; font-size:11.5px; font-weight:700; margin:0;">📝 Ghi chú MC / Speaker Notes (Slide hiện tại)</label>
-                            <button type="button" class="sticky-btn" onclick="saveCurrentSlideNotes()" style="padding:3px 9px; font-size:11px;">💾 Lưu sang MC</button>
+                            <label style="color: #fcd34d; font-size:11.5px; font-weight:700; margin:0;">Ghi chú MC / Speaker Notes (Slide hiện tại)</label>
+                            <button type="button" class="sticky-btn" onclick="saveCurrentSlideNotes()" style="padding:3px 9px; font-size:11px;">Lưu sang MC</button>
                         </div>
                         <textarea id="pptNotesArea" onblur="saveCurrentSlideNotes(true)" style="min-height: 54px; max-height: 84px; resize: vertical; margin-bottom:0; font-size:12px;" placeholder="Gõ lời dẫn MC / ghi chú cho slide này (tự đồng bộ sang màn hình MC)..."></textarea>
                     </div>
@@ -1019,10 +1019,10 @@
                 <!-- CHẤM ĐIỂM BGK VÒNG 1 -->
                 <div class="panel" style="padding:10px 12px;">
                     <h2 style="margin-bottom:8px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
-                        <span>🎯 Chấm điểm BGK Vòng 1</span>
+                        <span>Chấm điểm BGK Vòng 1</span>
                         <div style="display:flex; gap:5px;">
-                            <button type="button" class="btn-green" onclick="r1ApplyAllScores()" style="padding:4px 10px; font-size:11.5px;">✅ Cập nhật BĐ Tổng</button>
-                            <button type="button" class="sticky-btn" onclick="toggleOverallScoreboard()" style="padding:4px 9px; font-size:11.5px;">🏆 BĐ Tổng LED</button>
+                            <button type="button" class="btn-green" onclick="r1ApplyAllScores()" style="padding:4px 10px; font-size:11.5px;">Cập nhật BĐ Tổng</button>
+                            <button type="button" class="sticky-btn" onclick="toggleOverallScoreboard()" style="padding:4px 9px; font-size:11.5px;">BĐ Tổng LED</button>
                         </div>
                     </h2>
                     <div id="r1ScoreTable" style="display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap:6px;"></div>
@@ -1055,54 +1055,54 @@
         <div class="eco-drawer-backdrop" id="drawerPrep" onclick="if(event.target===this) closeAdminDrawers()">
             <div class="eco-drawer-panel">
                 <div class="eco-drawer-header">
-                    <strong style="font-size:15px; color:#f8fafc;">📁 Chuẩn bị — Bộ đề Excel, Video &amp; Đội thi</strong>
+                    <strong style="font-size:15px; color:#f8fafc;">Chuẩn bị — Bộ đề Excel, Video &amp; Đội thi</strong>
                     <button type="button" class="sticky-btn" onclick="closeAdminDrawers()">✕ Đóng</button>
                 </div>
                 <div class="eco-drawer-body">
         <!-- 1. TÊN ĐỘI -->
         <div class="panel">
-            <h2 data-i18n="adm_teams_title">👥 1. Thông tin các đội thi</h2>
+            <h2 data-i18n="adm_teams_title">1. Thông tin các đội thi</h2>
             <div class="grid" id="teamInputsContainer">
                 <!-- Dynamically filled by renderTeamInputs -->
             </div>
-            <button class="btn-blue" style="width: auto; padding: 10px 20px; margin-top: 10px;" onclick="saveTeamNames()" data-i18n="adm_teams_save">💾 LƯU THÔNG TIN ĐỘI</button>
+            <button class="btn-blue" style="width: auto; padding: 10px 20px; margin-top: 10px;" onclick="saveTeamNames()" data-i18n="adm_teams_save">LƯU THÔNG TIN ĐỘI</button>
         </div>
 
         <!-- 2. NGÂN HÀNG CÂU HỎI -->
         <div class="panel setup-only-panel">
-            <h2 data-i18n="adm_bank_title">📁 2. Ngân hàng câu hỏi</h2>
+            <h2 data-i18n="adm_bank_title">2. Ngân hàng câu hỏi</h2>
             <div class="control-row">
                 <div style="flex: 2;">
-                    <label style="color:#67e8f9;" data-i18n="adm_bank_import">📥 Nhập đề linh hoạt (.xlsx / .xls / .csv / .json — tự nhận diện mọi bố cục):</label>
+                    <label style="color:#67e8f9;" data-i18n="adm_bank_import">Nhập đề linh hoạt (.xlsx / .xls / .csv / .json — tự nhận diện mọi bố cục):</label>
                     <div style="display: flex; flex-wrap: wrap; gap: 7px; margin-top: 4px;">
-                        <button type="button" class="btn-green" onclick="document.getElementById('excelFile').click()" data-i18n="adm_bank_load">📥 NẠP FILE ĐỀ (EXCEL/CSV/JSON)</button>
+                        <button type="button" class="btn-green" onclick="document.getElementById('excelFile').click()" data-i18n="adm_bank_load">NẠP FILE ĐỀ (EXCEL/CSV/JSON)</button>
                         <input type="file" id="excelFile" accept=".xlsx,.xls,.csv,.tsv,.json" style="display:none;" onchange="loadExcel()">
-                        <button type="button" class="btn-orange" onclick="openBankEditModal()">✏️ CHỈNH SỬA NGÂN HÀNG ĐỀ</button>
-                        <button type="button" class="btn-secondary" onclick="exportCurrentBankToXlsx()" title="Xuất bộ đề hiện tại ra file Excel (.xlsx)">📤 Xuất Đề (.xlsx)</button>
+                        <button type="button" class="btn-orange" onclick="openBankEditModal()">CHỈNH SỬA NGÂN HÀNG ĐỀ</button>
+                        <button type="button" class="btn-secondary" onclick="exportCurrentBankToXlsx()" title="Xuất bộ đề hiện tại ra file Excel (.xlsx)">Xuất Đề (.xlsx)</button>
                         <input type="file" id="batchVideoFilesInput" accept="video/mp4,video/webm,video/ogg,video/quicktime" multiple style="display:none;" onchange="handleBatchUploadVideos(event)">
-                        <button type="button" class="btn-purple" onclick="document.getElementById('batchVideoFilesInput').click()">📁 TẢI VIDEO (.MP4)</button>
+                        <button type="button" class="btn-purple" onclick="document.getElementById('batchVideoFilesInput').click()">TẢI VIDEO (.MP4)</button>
                     </div>
                     <div style="display: flex; flex-wrap: wrap; gap: 7px; margin-top: 7px; align-items: center;">
-                        <span style="font-size:11.5px; color:var(--eco-text-dim);">📥 Tải bộ đề có sẵn:</span>
-                        <a href="/templates/ECONOVA_Bo_De_Khoi_Phuc_36_Cau.xlsx" download style="text-decoration:none; padding:4px 10px; border-radius:8px; font-size:11.5px; font-weight:700; background:rgba(16,185,129,0.16); border:1px solid rgba(16,185,129,0.45); color:#6ee7b7;">♻️ Bộ Đề 36 Câu Econova (.xlsx)</a>
-                        <a href="/templates/ECONOVA_Mau_De_Thi_Linh_Hoat.xlsx" download style="text-decoration:none; padding:4px 10px; border-radius:8px; font-size:11.5px; font-weight:700; background:rgba(6,182,212,0.15); border:1px solid rgba(6,182,212,0.45); color:#67e8f9;">📄 File Mẫu 3 Sheet (.xlsx)</a>
+                        <span style="font-size:11.5px; color:var(--eco-text-dim);">Tải bộ đề có sẵn:</span>
+                        <a href="/templates/ECONOVA_Bo_De_Khoi_Phuc_36_Cau.xlsx" download style="text-decoration:none; padding:4px 10px; border-radius:8px; font-size:11.5px; font-weight:700; background:rgba(16,185,129,0.16); border:1px solid rgba(16,185,129,0.45); color:#6ee7b7;">Bộ Đề 36 Câu Econova (.xlsx)</a>
+                        <a href="/templates/ECONOVA_Mau_De_Thi_Linh_Hoat.xlsx" download style="text-decoration:none; padding:4px 10px; border-radius:8px; font-size:11.5px; font-weight:700; background:rgba(6,182,212,0.15); border:1px solid rgba(6,182,212,0.45); color:#67e8f9;">File Mẫu 3 Sheet (.xlsx)</a>
                     </div>
                     
                     <div id="localVideoSyncAlert" style="display: none; margin-top: 15px; padding: 15px; background: rgba(255, 71, 87, 0.2); border: 2px dashed #ff4757; border-radius: 8px;">
-                        <strong style="color: #ff6b81; font-size: 15px; display: block; margin-bottom: 8px;">⚠️ Phát hiện <span id="localVideoCountText"></span> Video đang sử dụng đường dẫn Local (Ổ đĩa máy tính)!</strong>
+                        <strong style="color: #ff6b81; font-size: 15px; display: block; margin-bottom: 8px;">Phát hiện <span id="localVideoCountText"></span> Video đang sử dụng đường dẫn Local (Ổ đĩa máy tính)!</strong>
                         <div style="color: #dfe4ea; font-size: 13px; margin-bottom: 12px; line-height: 1.5;">
                             <ul style="margin: 0; padding-left: 20px;">
                                 <li>Hệ thống hỗ trợ <b>tự động quét sâu vào tất cả thư mục con</b> và <b>lưu nhiều thư mục khác nhau</b>.</li>
                                 <li>Vui lòng cấp quyền bằng cách <b>bấm nút bên dưới để chọn thư mục chứa video</b> (hoặc thư mục cha chứa các thư mục con).</li>
-                                <li><b style="color: #00d2d3;">💡 BẠN CÓ BIẾT:</b> Thao tác chọn này chỉ cần làm <b>1 lần duy nhất</b>! Mọi bộ đề sẵn có hay tải mới sau này đều được <b>tự động quét và tải lên ngầm 100%</b>.</li>
+                                <li><b style="color: #00d2d3;"> BẠN CÓ BIẾT:</b> Thao tác chọn này chỉ cần làm <b>1 lần duy nhất</b>! Mọi bộ đề sẵn có hay tải mới sau này đều được <b>tự động quét và tải lên ngầm 100%</b>.</li>
                             </ul>
                         </div>
                         <input type="file" id="localVideoFolderInput" webkitdirectory directory multiple style="display:none;" onchange="handleSyncLocalVideosFolder(event)">
                         <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
-                            <button class="btn-red" onclick="grantVideoDirectoryPermission()" style="padding: 10px 15px; font-size: 14px; font-weight: bold; background: #ff4757; color: white; border: none; border-radius: 6px; cursor: pointer; box-shadow: 0 0 15px rgba(255,71,87,0.4);">📁 CẤP QUYỀN / THÊM THƯ MỤC VIDEO</button>
-                            <button type="button" onclick="autoResolveServerVideos(true)" style="padding: 10px 14px; font-size: 13px; font-weight: bold; background: #0abde3; color: white; border: none; border-radius: 6px; cursor: pointer;">🔄 KẾT NỐI VIDEO CÓ SẴN TRÊN SERVER</button>
-                            <button type="button" onclick="clearMissingLocalVideoPaths()" style="padding: 10px 14px; font-size: 13px; font-weight: bold; background: #f39c12; color: white; border: none; border-radius: 6px; cursor: pointer;">🧹 DÙNG CÂU HỎI KHÔNG VIDEO</button>
-                            <button type="button" onclick="dismissLocalVideoAlert()" style="padding: 10px 14px; font-size: 13px; font-weight: bold; background: #576574; color: white; border: none; border-radius: 6px; cursor: pointer;">🔘 BỎ QUA CẢNH BÁO</button>
+                            <button class="btn-red" onclick="grantVideoDirectoryPermission()" style="padding: 10px 15px; font-size: 14px; font-weight: bold; background: #ff4757; color: white; border: none; border-radius: 6px; cursor: pointer; box-shadow: 0 0 15px rgba(255,71,87,0.4);">CẤP QUYỀN / THÊM THƯ MỤC VIDEO</button>
+                            <button type="button" onclick="autoResolveServerVideos(true)" style="padding: 10px 14px; font-size: 13px; font-weight: bold; background: #0abde3; color: white; border: none; border-radius: 6px; cursor: pointer;">KẾT NỐI VIDEO CÓ SẴN TRÊN SERVER</button>
+                            <button type="button" onclick="clearMissingLocalVideoPaths()" style="padding: 10px 14px; font-size: 13px; font-weight: bold; background: #f39c12; color: white; border: none; border-radius: 6px; cursor: pointer;">DÙNG CÂU HỎI KHÔNG VIDEO</button>
+                            <button type="button" onclick="dismissLocalVideoAlert()" style="padding: 10px 14px; font-size: 13px; font-weight: bold; background: #576574; color: white; border: none; border-radius: 6px; cursor: pointer;">BỎ QUA CẢNH BÁO</button>
                         </div>
                         <div id="grantedFoldersList" style="margin-top: 10px; font-size: 13px; color: #48dbfb; font-weight: 500;"></div>
                         <div id="localVideoSyncStatus" style="margin-top: 10px; font-size: 13px; font-weight: bold; color: #feca57;"></div>
@@ -1112,7 +1112,7 @@
             <div id="excelStatus" style="margin-bottom: 20px; font-size: 14px; color: #a4b0be;"><span data-i18n="adm_bank_empty">Chưa tải file.</span></div>
             <div class="control-row">
                 <div>
-                    <label data-i18n="adm_bank_save_to">💾 Lưu bộ đề hiện tại vào thư mục:</label>
+                    <label data-i18n="adm_bank_save_to">Lưu bộ đề hiện tại vào thư mục:</label>
                     <select id="saveSlot">
                         <option value="1" data-i18n="adm_bank_slot_1">Đề 1</option><option value="2" data-i18n="adm_bank_slot_2">Đề 2</option><option value="3" data-i18n="adm_bank_slot_3">Đề 3</option>
                         <option value="4" data-i18n="adm_bank_slot_4">Đề 4</option><option value="5" data-i18n="adm_bank_slot_5">Đề 5</option><option value="6" data-i18n="adm_bank_slot_6">Đề 6</option>
@@ -1123,11 +1123,11 @@
                     <input type="text" id="saveName" placeholder="Tên bộ đề (VD: Vòng chung kết)" data-i18n="adm_bank_save_name">
                 </div>
                 <div>
-                    <button class="btn-orange" onclick="saveToSlot()" data-i18n="adm_bank_save_btn">💾 LƯU</button>
+                    <button class="btn-orange" onclick="saveToSlot()" data-i18n="adm_bank_save_btn">LƯU</button>
                 </div>
             </div>
             <div>
-                <label style="color:#feca57;" data-i18n="adm_bank_load_from">📂 Tải bộ đề đã lưu:</label>
+                <label style="color:#feca57;" data-i18n="adm_bank_load_from">Tải bộ đề đã lưu:</label>
                 <div class="slot-grid" id="slotGrid"></div>
             </div>
         </div>
@@ -1139,7 +1139,7 @@
         <div class="live-left-stack">
         <!-- 3. CÀI ĐẶT CÂU HỎI TIẾP THEO -->
         <div class="panel">
-            <h2 data-i18n="adm_qset_title">🎯 3. Cài đặt câu hỏi tiếp theo</h2>
+            <h2 data-i18n="adm_qset_title">3. Cài đặt câu hỏi tiếp theo</h2>
             
             <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
                 <label data-i18n="adm_qset_main" style="white-space:nowrap; margin:0;">Đội chính:</label>
@@ -1153,27 +1153,27 @@
             <div id="qSelectionContainer"></div>
 
             <div style="display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap;" id="qSelectionActions">
-                <button class="btn-orange" id="btnToggleHopeStar1" style="flex: 1;" onclick="toggleHopeStar()" data-i18n="adm_hopestar">⭐ NS HY VỌNG</button>
-                <button class="btn-purple" style="flex: 1;" onclick="socket.emit('playSound', 'on_stage')">🎤 LÊN SÂN KHẤU</button>
-                <button class="btn-blue" style="flex: 1;" id="btnOpenQ" onclick="setQuestion()" data-i18n="adm_open_q">🚀 MỞ CÂU HỎI</button>
-                <button class="btn-green" id="btnShowOverlayGrid" style="flex: 1;" onclick="socket.emit('showOverlayGrid')" data-i18n="adm_grid_show">🟢 MỞ GÓI ĐIỂM</button>
-                <button class="btn-secondary" id="btnHideOverlayGrid" style="flex: 1; display: none;" onclick="socket.emit('hideOverlayGrid')" data-i18n="adm_grid_hide">🔴 ĐÓNG GÓI ĐIỂM</button>
+                <button class="btn-orange" id="btnToggleHopeStar1" style="flex: 1;" onclick="toggleHopeStar()" data-i18n="adm_hopestar">NS HY VỌNG</button>
+                <button class="btn-purple" style="flex: 1;" onclick="socket.emit('playSound', 'on_stage')">LÊN SÂN KHẤU</button>
+                <button class="btn-blue" style="flex: 1;" id="btnOpenQ" onclick="setQuestion()" data-i18n="adm_open_q">MỞ CÂU HỎI</button>
+                <button class="btn-green" id="btnShowOverlayGrid" style="flex: 1;" onclick="socket.emit('showOverlayGrid')" data-i18n="adm_grid_show">MỞ GÓI ĐIỂM</button>
+                <button class="btn-secondary" id="btnHideOverlayGrid" style="flex: 1; display: none;" onclick="socket.emit('hideOverlayGrid')" data-i18n="adm_grid_hide">ĐÓNG GÓI ĐIỂM</button>
             </div>
         </div>
 
         <!-- 5. BẢNG ĐIỂM & CHỈNH THỦ CÔNG (SIÊU GỌN NGAY DƯỚI MỤC 3) -->
         <div class="panel compact-score-panel">
             <div class="compact-score-header">
-                <h2 data-i18n="adm_sec5">📊 5. Bảng điểm &amp; Chỉnh thủ công</h2>
+                <h2 data-i18n="adm_sec5">5. Bảng điểm &amp; Chỉnh thủ công</h2>
                 <div class="compact-score-actions">
-                    <button class="btn-secondary" onclick="openAdminDrawer('prep')" title="Mở Bộ đề & Đội">📁 Bộ đề</button>
-                    <button class="btn-secondary" onclick="exportMatchHistory()" title="Xuất lịch sử trận đấu JSON">📥 JSON</button>
-                    <button class="btn-danger-ghost" onclick="resetGame()" data-i18n="adm_reset">⚠️ Reset</button>
+                    <button class="btn-secondary" onclick="openAdminDrawer('prep')" title="Mở Bộ đề & Đội">Bộ đề</button>
+                    <button class="btn-secondary" onclick="exportMatchHistory()" title="Xuất lịch sử trận đấu JSON">JSON</button>
+                    <button class="btn-danger-ghost" onclick="resetGame()" data-i18n="adm_reset">Reset</button>
                 </div>
             </div>
             <div class="compact-score-grid" id="team-container"></div>
             <details class="eco-acc" style="margin-top: 4px; padding: 4px 8px;">
-                <summary>📜 Lịch sử cộng / trừ điểm (Undo) <span>▾</span></summary>
+                <summary>Lịch sử cộng / trừ điểm (Undo) <span>▾</span></summary>
                 <div id="scoreLogContainer" style="max-height: 120px; overflow-y: auto; background: rgba(4,7,14,0.6); padding: 6px 8px; border-radius: 6px; font-size: 12px;">
                     <div style="color: #94a3b8; font-style: italic;">Chưa có lịch sử điểm số.</div>
                 </div>
@@ -1183,28 +1183,28 @@
 
         <!-- 4. ĐIỀU KHIỂN LUỒNG & LƯỢT CHƠI -->
         <div class="panel">
-            <h2 data-i18n="adm_flow_control">⚡ 4. Điều khiển luồng chơi</h2>
+            <h2 data-i18n="adm_flow_control">4. Điều khiển luồng chơi</h2>
             <div style="background: var(--eco-sub); border: 1px solid var(--eco-border); padding: 8px 10px; border-radius: 9px; margin-bottom: 8px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                    <strong style="color:#fcd34d; font-size:12px;" data-i18n="adm_turn_order">📋 Thứ tự lượt chơi:</strong>
-                    <button class="btn-secondary" onclick="socket.emit('forceUpdateTurnOrder')" style="padding: 3px 8px; font-size: 11px;">🔄 Cập nhật Lượt</button>
+                    <strong style="color:#fcd34d; font-size:12px;" data-i18n="adm_turn_order">Thứ tự lượt chơi:</strong>
+                    <button class="btn-secondary" onclick="socket.emit('forceUpdateTurnOrder')" style="padding: 3px 8px; font-size: 11px;">Cập nhật Lượt</button>
                 </div>
                 <div class="turn-list" id="turnList" style="margin-bottom: 6px;"></div>
                 <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--eco-border); padding-top: 6px;">
-                    <strong style="color:#67e8f9; font-size:12px;"><span data-i18n="adm_current_q">📺 Câu hỏi:</span> <span id="adminQMetaInfo" style="color:#fdba74;"></span></strong> 
-                    <button class="btn-secondary" onclick="openEditQuestionModal()" style="padding: 3px 8px; font-size: 11px;">✏️ Sửa nội dung</button>
+                    <strong style="color:#67e8f9; font-size:12px;"><span data-i18n="adm_current_q">Câu hỏi:</span> <span id="adminQMetaInfo" style="color:#fdba74;"></span></strong> 
+                    <button class="btn-secondary" onclick="openEditQuestionModal()" style="padding: 3px 8px; font-size: 11px;">Sửa nội dung</button>
                 </div>
             </div>
 
             <div id="actionPanel" style="display: none; border-top: 1px solid var(--eco-border); padding-top: 8px;">
                 <div id="adminQA" style="position: relative;">
-                    <strong style="color:#67e8f9; display:block; margin-bottom: 4px; font-size:12px;"><span data-i18n="adm_current_q">📝 Câu hỏi đang hiển thị:</span> <span id="adminQMetaInfoInner" style="color:#fdba74;"></span></strong> 
+                    <strong style="color:#67e8f9; display:block; margin-bottom: 4px; font-size:12px;"><span data-i18n="adm_current_q">Câu hỏi đang hiển thị:</span> <span id="adminQMetaInfoInner" style="color:#fdba74;"></span></strong> 
                     <div id="adminQText" style="margin-bottom: 8px;"></div>
-                    <strong style="color:#5eead4; display:block; margin-bottom: 4px; font-size:12px;" data-i18n="adm_ans">💡 Đáp án:</strong> 
+                    <strong style="color:#5eead4; display:block; margin-bottom: 4px; font-size:12px;" data-i18n="adm_ans">Đáp án:</strong> 
                     <div id="adminAText" style="margin-bottom: 8px;"></div>
                     
                     <div id="adminVideoSection" style="display: none; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 8px;">
-                        <strong style="color:#ff9f43; display:block; margin-bottom: 10px;"><span data-i18n="adm_video">🎥 Đường dẫn Video (URL/File Cục bộ/Youtube):</span></strong>
+                        <strong style="color:#ff9f43; display:block; margin-bottom: 10px;"><span data-i18n="adm_video">Đường dẫn Video (URL/File Cục bộ/Youtube):</span></strong>
                         <div style="margin-bottom: 15px; font-size: 14px; color: #fff; background: rgba(0,0,0,0.4); padding: 10px; border-radius: 6px; border: 1px solid #576574;">
                             <span>Trạng thái: </span>
                             <strong id="adminVideoStatusText" style="color: #e74c3c;">Chưa có video</strong>
@@ -1301,34 +1301,34 @@
             document.body.removeChild(a);
             URL.revokeObjectURL(jsonUrl);
 
-            alert('✅ Đã xuất và lưu trữ toàn bộ lịch sử trận đấu thành công!');
+            alert('Đã xuất và lưu trữ toàn bộ lịch sử trận đấu thành công!');
         }
 
     </script>
                         <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
-                            <button class="btn-purple" style="width:auto; padding: 8px 16px; font-size: 14px;" onclick="playVideo()" data-i18n="adm_play">▶️ PHÁT VIDEO</button>
-                            <button class="btn-red" style="width:auto; padding: 8px 16px; font-size: 14px;" onclick="closeVideo()" data-i18n="adm_close">❌ ĐÓNG VIDEO</button>
+                            <button class="btn-purple" style="width:auto; padding: 8px 16px; font-size: 14px;" onclick="playVideo()" data-i18n="adm_play">PHÁT VIDEO</button>
+                            <button class="btn-red" style="width:auto; padding: 8px 16px; font-size: 14px;" onclick="closeVideo()" data-i18n="adm_close">ĐÓNG VIDEO</button>
                         </div>
                     </div>
 
                     <div style="margin-top: 15px; border-top: 1px solid #576574; padding-top: 15px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
-                        <strong style="color:#0abde3; white-space: nowrap;" data-i18n="adm_timer">⏱ Đếm ngược:</strong>
+                        <strong style="color:#0abde3; white-space: nowrap;" data-i18n="adm_timer">Đếm ngược:</strong>
                         <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
                             <div id="adminQuestionTimerOverlay" style="font-size: 18px; font-weight: bold; color: #ff4757; display: none; background: rgba(0,0,0,0.5); padding: 5px 15px; border-radius: 8px;">00:00</div>
-                            <button class="btn-orange" onclick="startCountdown(10)" data-i18n="adm_cd_10" title="Đếm ngược 10 giây">⏱ 10S</button>
-                            <button class="btn-blue" onclick="startCountdown(15)" data-i18n="adm_cd_15" title="Đếm ngược 15 giây">⏱ 15S</button>
-                            <button class="btn-purple" onclick="startCountdown(20)" data-i18n="adm_cd_20" title="Đếm ngược 20 giây">⏱ 20S</button>
-                            <button class="btn-green" onclick="startCountdown(30)" data-i18n="adm_cd_30" title="Đếm ngược 30 giây">⏱ 30S</button>
+                            <button class="btn-orange" onclick="startCountdown(10)" data-i18n="adm_cd_10" title="Đếm ngược 10 giây">10S</button>
+                            <button class="btn-blue" onclick="startCountdown(15)" data-i18n="adm_cd_15" title="Đếm ngược 15 giây">15S</button>
+                            <button class="btn-purple" onclick="startCountdown(20)" data-i18n="adm_cd_20" title="Đếm ngược 20 giây">20S</button>
+                            <button class="btn-green" onclick="startCountdown(30)" data-i18n="adm_cd_30" title="Đếm ngược 30 giây">30S</button>
                         </div>
                     </div>
-                    <button id="btnCloseQuestionBtn" class="btn-secondary" style="margin-top: 10px; width: 100%; border: 1px solid #576574; background: #2f3542;" onclick="closeQuestion()" data-i18n="adm_back">🔙 ĐÓNG CÂU HỎI & TRỞ VỀ BẢNG CHỌN</button>
+                    <button id="btnCloseQuestionBtn" class="btn-secondary" style="margin-top: 10px; width: 100%; border: 1px solid #576574; background: #2f3542;" onclick="closeQuestion()" data-i18n="adm_back">ĐÓNG CÂU HỎI & TRỞ VỀ BẢNG CHỌN</button>
                 </div>
                 
                 <div id="mainTeamActions" style="margin-top: 15px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
                     <h3 data-i18n="adm_team_act" style="margin: 0; white-space: nowrap; font-size: 16px;">Đội chính:</h3>
                     <div style="display: flex; gap: 10px; flex: 1;">
-                        <button class="btn-green" style="flex: 1;" onclick="correctMainTeam()" data-i18n="adm_correct">✅ ĐÚNG</button>
-                        <button class="btn-red" style="flex: 1;" onclick="startBuzzer()" data-i18n="adm_wrong_main">🚨 SAI → MỞ CHUÔNG 5S</button>
+                        <button class="btn-green" style="flex: 1;" onclick="correctMainTeam()" data-i18n="adm_correct">ĐÚNG</button>
+                        <button class="btn-red" style="flex: 1;" onclick="startBuzzer()" data-i18n="adm_wrong_main">SAI → MỞ CHUÔNG 5S</button>
                     </div>
                 </div>
 
@@ -1336,8 +1336,8 @@
                     <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
                         <h3 style="margin: 0; white-space: nowrap; font-size: 16px;"><span data-i18n="adm_buzzed">Đội giành quyền:</span> <span id="buzzedTeamName" style="color: #ff9f43;">-</span></h3>
                         <div style="display: flex; gap: 10px; flex: 1;">
-                            <button class="btn-green" style="flex: 1;" onclick="correctBuzzedTeam()" data-i18n="adm_correct">✅ ĐÚNG</button>
-                            <button class="btn-red" style="flex: 1;" onclick="wrongBuzzedTeam()" data-i18n="adm_wrong_buzz">❌ SAI</button>
+                            <button class="btn-green" style="flex: 1;" onclick="correctBuzzedTeam()" data-i18n="adm_correct">ĐÚNG</button>
+                            <button class="btn-red" style="flex: 1;" onclick="wrongBuzzedTeam()" data-i18n="adm_wrong_buzz">SAI</button>
                         </div>
                     </div>
                     <div id="buzzTimeTableContainer" style="margin-top: 20px; display: none;">
@@ -1364,18 +1364,18 @@
         <div class="eco-drawer-backdrop" id="drawerScoreboard" onclick="if(event.target===this) closeAdminDrawers()">
             <div class="eco-drawer-panel">
                 <div class="eco-drawer-header">
-                    <strong style="font-size:15px; color:#f8fafc;">🏆 Bảng Điểm Tổng Hợp &amp; Preview Đồ Hoạ LED</strong>
+                    <strong style="font-size:15px; color:#f8fafc;">Bảng Điểm Tổng Hợp &amp; Preview Đồ Hoạ LED</strong>
                     <button type="button" class="sticky-btn" onclick="closeAdminDrawers()">✕ Đóng</button>
                 </div>
                 <div class="eco-drawer-body">
         <!-- 6. BẢNG ĐIỂM TỔNG HỢP -->
         <div class="panel">
-            <h2 data-i18n="adm_sb_main_title">🏆 6. Bảng Điểm Tổng Hợp (Màn hình chính)</h2>
+            <h2 data-i18n="adm_sb_main_title">6. Bảng Điểm Tổng Hợp (Màn hình chính)</h2>
             
             <!-- Nút bật/tắt + nền -->
             <div style="display: flex; gap: 15px; align-items: stretch; margin-bottom: 15px;">
                 <button class="btn-primary" id="btnToggleOverallScoreboard" onclick="toggleOverallScoreboard()" style="flex: 1; padding: 15px; font-size: 16px;">
-                    <span data-i18n="adm_sb_show">👁️ HIỂN THỊ BẢNG ĐIỂM TỔNG LÊN MÀN HÌNH</span>
+                    <span data-i18n="adm_sb_show">HIỂN THỊ BẢNG ĐIỂM TỔNG LÊN MÀN HÌNH</span>
                 </button>
                 <div style="flex: 1; background: #1e1e2f; padding: 15px; border-radius: 8px;">
                     <label style="color:#0abde3;" data-i18n="adm_sb_bg">Thay đổi hình nền Bảng Điểm (Tùy chọn):</label><br>
@@ -1387,7 +1387,7 @@
             <div style="background: #1e1e2f; padding: 15px; border-radius: 8px; margin-bottom: 15px;">
                 <div style="display: flex; gap: 20px; flex-wrap: wrap;">
                     <div style="flex: 2; min-width: 200px;">
-                        <label style="color: #0abde3;" data-i18n="adm_sb_title_inp">📝 Tiêu đề Bảng Điểm (để trống = không hiển thị):</label>
+                        <label style="color: #0abde3;" data-i18n="adm_sb_title_inp">Tiêu đề Bảng Điểm (để trống = không hiển thị):</label>
                         <input type="text" id="settingScoreboardTitle" placeholder="VD: KẾT QUẢ CHUNG CUỘC" data-i18n="adm_sb_title_ph" oninput="applySettings()" style="margin-top: 5px;">
                     </div>
                     <div style="flex: 1; min-width: 120px;">
@@ -1402,15 +1402,15 @@
                 <hr style="border-color: #576574; margin: 15px 0;">
                 <div style="display: flex; gap: 20px; flex-wrap: wrap;">
                     <div style="flex: 1; min-width: 120px;">
-                        <label style="color:#ff9f43;"><span data-i18n="adm_sb_size">📷 Cỡ ảnh chung (</span><span id="lblAvatarSize">100</span>%):</label>
+                        <label style="color:#ff9f43;"><span data-i18n="adm_sb_size">Cỡ ảnh chung (</span><span id="lblAvatarSize">100</span>%):</label>
                         <input type="range" id="settingAvatarSize" min="40" max="200" value="100" style="width:100%" oninput="document.getElementById('lblAvatarSize').innerText=this.value">
                     </div>
                     <div style="flex: 1; min-width: 120px;">
-                        <label style="color:#ff9f43;"><span data-i18n="adm_sb_overlap">⬇️ Che tên chung (</span><span id="lblAvatarOverlap">10</span>%):</label>
+                        <label style="color:#ff9f43;"><span data-i18n="adm_sb_overlap">Che tên chung (</span><span id="lblAvatarOverlap">10</span>%):</label>
                         <input type="range" id="settingAvatarOverlap" min="10" max="50" value="10" style="width:100%" oninput="document.getElementById('lblAvatarOverlap').innerText=this.value">
                     </div>
                     <div style="flex: 1; min-width: 120px;">
-                        <label style="color:#ff9f43;"><span data-i18n="adm_sb_offsetx">↔️ Lệch ngang chung (</span><span id="lblAvatarOffsetX">0</span>%):</label>
+                        <label style="color:#ff9f43;"><span data-i18n="adm_sb_offsetx">Lệch ngang chung (</span><span id="lblAvatarOffsetX">0</span>%):</label>
                         <input type="range" id="settingAvatarOffsetX" min="-100" max="100" value="0" style="width:100%" oninput="document.getElementById('lblAvatarOffsetX').innerText=this.value">
                     </div>
                     <div style="flex: 1; min-width: 120px; display: flex; align-items: flex-end;">
@@ -1443,7 +1443,7 @@
 
             <!-- Mini preview bảng điểm -->
             <div style="background: var(--eco-sub); padding: 10px; border-radius: 9px; border: 1px solid var(--eco-border);">
-                <strong style="color: #5eead4; font-size: 12.5px;" data-i18n="adm_sb_preview">👁 Preview Đồ Hoạ Bảng Điểm (16:9):</strong>
+                <strong style="color: #5eead4; font-size: 12.5px;" data-i18n="adm_sb_preview">Preview Đồ Hoạ Bảng Điểm (16:9):</strong>
                 <div id="scoreboardMiniPreview" style="margin-top: 8px; width: 100%; max-width: 640px; aspect-ratio: 16/9; background: #040f21 url('/Themes/Background/B1.png') center/cover no-repeat; border-radius: 8px; display: none; overflow: hidden; position: relative; align-items: flex-end; justify-content: space-around; border: 1px solid var(--eco-border);">
                     <!-- Filled dynamically -->
                 </div>
@@ -1505,9 +1505,10 @@
                 <div class="panel" style="margin:0; display:flex; flex-direction:column; gap:8px;">
                     <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
                         <h2 style="margin:0; border:none; padding:0; font-size:13.5px; color:#e2e8f0;">Ngân hàng câu hỏi phụ <span id="tbBankCountBadge" style="color:#67e8f9; font-weight:700;">(12)</span></h2>
-                        <div style="display:flex; gap:6px;">
+                        <div style="display:flex; gap:6px; flex-wrap:wrap;">
                             <button type="button" class="audio-mini-btn" onclick="tbToggleAddForm()">+ Thêm câu</button>
-                            <button type="button" class="audio-mini-btn" onclick="tbResetDefaultBank()" title="Khôi phục bộ 12 câu Kinh tế & Số liệu mặc định">Nạp bộ mặc định</button>
+                            <button type="button" class="audio-mini-btn" onclick="tbToggleImportForm()">Nhập Excel / Text</button>
+                            <button type="button" class="audio-mini-btn" onclick="tbResetDefaultBank()" title="Khôi phục bộ 12 câu Kinh tế &amp; Số liệu mặc định">Nạp bộ mặc định</button>
                         </div>
                     </div>
 
@@ -1517,6 +1518,26 @@
                             <input type="text" id="tbNewAInput" placeholder="Đáp án và giải thích ngắn..." style="flex:1.6; min-width:160px; margin:0; padding:6px 9px; font-size:12.5px;">
                             <input type="text" id="tbNewTopicInput" placeholder="Chủ đề (VD: Số liệu)" style="flex:0.8; min-width:110px; margin:0; padding:6px 9px; font-size:12.5px;">
                             <button type="button" class="btn-green" style="width:auto; padding:6px 14px; font-size:12px;" onclick="tbAddQuickQuestion()">Lưu câu</button>
+                        </div>
+                    </div>
+
+                    <div id="tbImportFormWrap" style="display:none; background:rgba(8,12,22,0.85); border:1px solid rgba(56,189,248,0.28); border-radius:10px; padding:10px; flex-direction:column; gap:8px;">
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                            <span style="font-size:12px; font-weight:700; color:#e2e8f0;">Nhập từ file Excel (.xlsx/.csv) hoặc dán từng dòng (Câu hỏi | Đáp án | Chủ đề)</span>
+                            <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer;" class="audio-mini-btn trigger">
+                                <span>Chọn file Excel / CSV</span>
+                                <input type="file" id="tbImportFileInput" accept=".xlsx,.xls,.csv,.txt" style="display:none;" onchange="tbHandleImportFile(event)">
+                            </label>
+                        </div>
+                        <textarea id="tbImportTextInput" rows="3" placeholder="Mỗi dòng 1 câu theo mẫu:&#10;Câu hỏi 1 | Đáp án 1 | Kinh tế vĩ mô&#10;Câu hỏi 2 | Đáp án 2 | Số liệu" style="width:100%; margin:0; padding:7px 9px; font-size:12px; resize:vertical;"></textarea>
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                            <label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; color:#cbd5e1; margin:0;">
+                                <input type="checkbox" id="tbImportReplaceChk" style="width:auto; margin:0;"> Thay thế toàn bộ bộ câu hiện tại
+                            </label>
+                            <div style="display:flex; gap:6px;">
+                                <button type="button" class="audio-mini-btn" onclick="tbToggleImportForm()">Đóng</button>
+                                <button type="button" class="btn-green" style="width:auto; padding:6px 14px; font-size:12px;" onclick="tbImportFromText()">Nhập vào ngân hàng</button>
+                            </div>
                         </div>
                     </div>
 
@@ -1567,14 +1588,18 @@
                         </button>
                     </div>
 
-                    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
-                        <button type="button" id="tbBtnCorrect" class="btn-blue btn-icon-label" style="padding:13px 12px; font-size:14px; font-weight:800; background:linear-gradient(135deg,#059669,#10b981);" onclick="tbJudgeCorrect()">
+                    <div style="display:grid; grid-template-columns: 1.15fr 1fr 1.05fr; gap:8px;">
+                        <button type="button" id="tbBtnCorrect" class="btn-blue btn-icon-label" style="padding:13px 10px; font-size:13.5px; font-weight:800; background:linear-gradient(135deg,#059669,#10b981);" onclick="tbJudgeCorrect()">
                             <svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="20 6 9 17 4 12"/></svg>
                             <span>Đúng — Chiến thắng</span>
                         </button>
-                        <button type="button" id="tbBtnWrong" class="btn-red btn-icon-label" style="padding:13px 12px; font-size:14px; font-weight:800;" onclick="tbJudgeWrong()">
+                        <button type="button" id="tbBtnWrong" class="btn-red btn-icon-label" style="padding:13px 10px; font-size:13.5px; font-weight:800;" onclick="tbJudgeWrong()">
                             <svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                            <span>Sai — Loại câu này</span>
+                            <span>Sai — Tạm dừng</span>
+                        </button>
+                        <button type="button" id="tbBtnWrongResume" class="btn-orange btn-icon-label" style="padding:13px 10px; font-size:13px; font-weight:800;" onclick="tbJudgeWrongAndResume()" title="Loại đội vừa bấm và tự chạy tiếp đồng hồ sau 0.85 giây">
+                            <svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+                            <span>Sai &amp; Chạy tiếp</span>
                         </button>
                     </div>
 
@@ -1583,7 +1608,7 @@
                             <span>Mở câu phụ tiếp theo</span>
                             <svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
                         </button>
-                        <button type="button" class="btn-secondary" style="width:auto; padding:10px 14px; font-size:12.5px;" onclick="tbShowFaceOffOnly()">Hiện màn hình đối đầu</button>
+                        <button type="button" class="btn-secondary" style="width:auto; padding:10px 14px; font-size:12.5px;" onclick="tbShowFaceOffOnly()">Về nền chờ</button>
                     </div>
                 </div>
             </div>
@@ -1595,49 +1620,49 @@
         <!-- DẢI TRÊN: LINK PHÒNG THI & THIẾT BỊ -->
         <div class="panel settings-span-full">
             <h2>
-                <span data-i18n="adm_network_title">📡 Link Phòng Thi &amp; Thiết Bị Kết Nối</span>
+                <span data-i18n="adm_network_title">Link Phòng Thi &amp; Thiết Bị Kết Nối</span>
                 <span style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                     <span class="eco-chip" style="color:#5eead4;">PIN: <strong id="lblRoomPIN">-</strong></span>
                     <button class="btn-purple" type="button" onclick="enterTieBreakWorkspace(true)" style="padding: 4px 10px; font-size: 11px;">Mở Câu hỏi phụ (Tổng duyệt)</button>
-                    <button class="btn-yellow" id="btnToggleQR" onclick="toggleQRCode()" style="padding: 4px 10px; font-size: 11px;">📱 Bật/Tắt QR LED</button>
-                    <button class="btn-danger-ghost" id="btnDeleteRoom" onclick="deleteCurrentRoom()" style="padding: 4px 10px; font-size: 11px;">🗑️ Gỡ phòng</button>
+                    <button class="btn-yellow" id="btnToggleQR" onclick="toggleQRCode()" style="padding: 4px 10px; font-size: 11px;">Bật/Tắt QR LED</button>
+                    <button class="btn-danger-ghost" id="btnDeleteRoom" onclick="deleteCurrentRoom()" style="padding: 4px 10px; font-size: 11px;">Gỡ phòng</button>
                 </span>
             </h2>
 
             <div class="quick-links-grid">
                 <div class="quick-link-card">
-                    <div class="ql-title">📱 Thí Sinh</div>
+                    <div class="ql-title"> Thí Sinh</div>
                     <div class="ql-actions">
-                        <button type="button" class="btn-secondary" onclick="copySingleRoleLink('contestant')">📋 Copy</button>
-                        <button type="button" class="btn-primary" onclick="openDisplayWindow('contestant')">↗ Mở</button>
+                        <button type="button" class="btn-secondary" onclick="copySingleRoleLink('contestant')">Copy</button>
+                        <button type="button" class="btn-primary" onclick="openDisplayWindow('contestant')">Mở</button>
                     </div>
                 </div>
                 <div class="quick-link-card">
-                    <div class="ql-title">🎙️ Màn MC</div>
+                    <div class="ql-title"> Màn MC</div>
                     <div class="ql-actions">
-                        <button type="button" class="btn-secondary" onclick="copySingleRoleLink('mc')">📋 Copy</button>
-                        <button type="button" class="btn-primary" onclick="openDisplayWindow('mc')">↗ Mở</button>
+                        <button type="button" class="btn-secondary" onclick="copySingleRoleLink('mc')">Copy</button>
+                        <button type="button" class="btn-primary" onclick="openDisplayWindow('mc')">Mở</button>
                     </div>
                 </div>
                 <div class="quick-link-card">
-                    <div class="ql-title">📺 Màn Hình LED</div>
+                    <div class="ql-title"> Màn Hình LED</div>
                     <div class="ql-actions">
-                        <button type="button" class="btn-secondary" onclick="copySingleRoleLink('screen')">📋 Copy</button>
-                        <button type="button" class="btn-primary" onclick="openDisplayWindow('screen')">↗ Mở</button>
+                        <button type="button" class="btn-secondary" onclick="copySingleRoleLink('screen')">Copy</button>
+                        <button type="button" class="btn-primary" onclick="openDisplayWindow('screen')">Mở</button>
                     </div>
                 </div>
                 <div class="quick-link-card">
-                    <div class="ql-title">🎬 OBS Overlay</div>
+                    <div class="ql-title"> OBS Overlay</div>
                     <div class="ql-actions">
-                        <button type="button" class="btn-secondary" onclick="copySingleRoleLink('overlay')">📋 Copy</button>
-                        <button type="button" class="btn-primary" onclick="openDisplayWindow('overlay')">↗ Mở</button>
+                        <button type="button" class="btn-secondary" onclick="copySingleRoleLink('overlay')">Copy</button>
+                        <button type="button" class="btn-primary" onclick="openDisplayWindow('overlay')">Mở</button>
                     </div>
                 </div>
                 <div class="quick-link-card">
-                    <div class="ql-title">🏆 Bảng Điểm</div>
+                    <div class="ql-title"> Bảng Điểm</div>
                     <div class="ql-actions">
-                        <button type="button" class="btn-secondary" onclick="copySingleRoleLink('scoreboard')">📋 Copy</button>
-                        <button type="button" class="btn-primary" onclick="openDisplayWindow('scoreboard')">↗ Mở</button>
+                        <button type="button" class="btn-secondary" onclick="copySingleRoleLink('scoreboard')">Copy</button>
+                        <button type="button" class="btn-primary" onclick="openDisplayWindow('scoreboard')">Mở</button>
                     </div>
                 </div>
             </div>
@@ -1645,20 +1670,20 @@
             <div class="net-bottom-row">
                 <div id="teamDevicesGrid" class="device-grid"></div>
                 <div class="role-badges-row">
-                    <div class="role-badge-box" id="devMC">🎙️ MC: <span class="dev-badge badge-offline">Offline</span></div>
-                    <div class="role-badge-box" id="devScreen">📺 LED: <span class="dev-badge badge-offline">Offline</span></div>
-                    <div class="role-badge-box" id="devOverlay">🎬 OBS: <span class="dev-badge badge-offline">Offline</span></div>
-                    <div class="role-badge-box" id="devScoreboard">📊 Bảng: <span class="dev-badge badge-offline">Offline</span></div>
+                    <div class="role-badge-box" id="devMC"> MC: <span class="dev-badge badge-offline">Offline</span></div>
+                    <div class="role-badge-box" id="devScreen"> LED: <span class="dev-badge badge-offline">Offline</span></div>
+                    <div class="role-badge-box" id="devOverlay"> OBS: <span class="dev-badge badge-offline">Offline</span></div>
+                    <div class="role-badge-box" id="devScoreboard"> Bảng: <span class="dev-badge badge-offline">Offline</span></div>
                 </div>
             </div>
 
             <details class="eco-acc" id="lanVpnDetails">
-                <summary>🌐 Chế độ LAN / Radmin VPN (Chạy Offline Desktop) <span>▾</span></summary>
+                <summary>Chế độ LAN / Radmin VPN (Chạy Offline Desktop) <span>▾</span></summary>
                 <div id="localIpsArea">
-                    <div id="localIpsList" style="background: rgba(0,0,0,0.3); padding: 6px 8px; border-radius: 6px; font-size: 12px; margin-bottom: 6px;">⏳ Đang tải IP...</div>
+                    <div id="localIpsList" style="background: rgba(0,0,0,0.3); padding: 6px 8px; border-radius: 6px; font-size: 12px; margin-bottom: 6px;"> Đang tải IP...</div>
                 </div>
                 <div id="serverLinkArea" style="display: none; font-size: 12px; word-break: break-all;">
-                    ✅ Link: <b id="lblLongUrl" style="color: #fcd34d;">-</b>
+                     Link: <b id="lblLongUrl" style="color: #fcd34d;">-</b>
                     <div id="serverWarningArea" style="display: none;"></div>
                 </div>
                 <div id="serverErrorArea" style="color: #fda4af; font-size: 12px; display: none;"></div>
@@ -1668,16 +1693,16 @@
         <!-- CỘT 1: ĐỒ HOẠ (THEMES) + LUẬT CHƠI -->
         <div class="settings-col-stack">
             <div class="panel">
-                <h3 style="color:#67e8f9;" data-i18n="adm_sec6">🎨 Cài đặt Đồ hoạ (Themes)</h3>
+                <h3 style="color:#67e8f9;" data-i18n="adm_sec6">Cài đặt Đồ hoạ (Themes)</h3>
                 <div class="compact-2col">
                     <div>
                         <label data-i18n="adm_theme">Giao diện (Theme):</label>
                         <select id="settingTheme" onchange="applySettings()">
-                            <option value="default" data-i18n="adm_theme_classic">🌌 Vũ trụ Cổ điển</option>
-                            <option value="ascend_2026" data-i18n="adm_theme_ascend">🔷 Pha lê Xanh Hiện đại</option>
-                            <option value="v3" data-i18n="adm_theme_v3">⚡ Cánh Bay Chuyển cảnh</option>
-                            <option value="o27_sapphire" data-i18n="adm_theme_sapphire3d">💎 Khối 3D Titan Xanh</option>
-                            <option value="o27_crimson" data-i18n="adm_theme_crimson3d">🔥 Khối 3D Thép Đỏ</option>
+                            <option value="default" data-i18n="adm_theme_classic">Vũ trụ Cổ điển</option>
+                            <option value="ascend_2026" data-i18n="adm_theme_ascend">Pha lê Xanh Hiện đại</option>
+                            <option value="v3" data-i18n="adm_theme_v3">Cánh Bay Chuyển cảnh</option>
+                            <option value="o27_sapphire" data-i18n="adm_theme_sapphire3d">Khối 3D Titan Xanh</option>
+                            <option value="o27_crimson" data-i18n="adm_theme_crimson3d">Khối 3D Thép Đỏ</option>
                         </select>
                     </div>
                     <div>
@@ -1699,14 +1724,14 @@
                     </div>
                 </div>
                 <div id="v4SettingsBox" style="margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--eco-border);">
-                    <label style="color:#7dd3fc;">🎬 Chế độ hiển thị Khối 3D (Real-time 60fps / WebM Alpha):</label>
+                    <label style="color:#7dd3fc;">Chế độ hiển thị Khối 3D (Real-time 60fps / WebM Alpha):</label>
                     <select id="settingV4EngineMode" onchange="applySettings()" style="margin-bottom: 5px;">
                         <option value="auto">Tự động (Ưu tiên 3D thật 60fps — dự phòng WebM Alpha)</option>
                         <option value="realtime3d">Ép chạy 3D Real-time (WebGL 60fps)</option>
                         <option value="webm_alpha">Ép chạy WebM Alpha (Siêu nhẹ, máy không GPU)</option>
                     </select>
                     <details class="eco-acc" style="margin-top: 3px;">
-                        <summary>🎞️ Tuỳ chỉnh clip WebM Alpha riêng <span>▾</span></summary>
+                        <summary>Tuỳ chỉnh clip WebM Alpha riêng <span>▾</span></summary>
                         <div style="font-size: 11px; color: var(--eco-text-dim); margin-bottom: 6px;">
                             Mặc định đã tích hợp sẵn bộ WebM Alpha xuất trực tiếp từ 2 theme 3D. Bạn có thể tải file <code>.webm</code> (VP9 có kênh Alpha) để thay thế từng lớp:
                         </div>
@@ -1717,7 +1742,7 @@
             </div>
 
             <div class="panel">
-                <h3 style="color:#fda4af;" data-i18n="adm_game_rules">⚖️ Cài đặt Luật chơi</h3>
+                <h3 style="color:#fda4af;" data-i18n="adm_game_rules">Cài đặt Luật chơi</h3>
                 <div class="compact-2col">
                     <div>
                         <label style="color:#fda4af;" data-i18n="adm_team_cnt">Số đội thi:</label>
@@ -1759,7 +1784,7 @@
 
         <!-- CỘT 2: CHỐNG GIAN LẬN & CHUÔNG -->
         <div class="panel">
-            <h3 style="color:#fcd34d;" data-i18n="adm_ac_title">🛡️ Chống gian lận (Anti-Cheat) &amp; Chuông</h3>
+            <h3 style="color:#fcd34d;" data-i18n="adm_ac_title">Chống gian lận (Anti-Cheat) &amp; Chuông</h3>
             <label style="color:#fcd34d;" data-i18n="adm_ac_status">Trạng thái Anti-Cheat:</label>
             <select id="settingAntiCheat" onchange="applySettings()">
                 <option value="0" data-i18n="adm_ac_off">TẮT (Chế độ Test)</option>
@@ -1768,7 +1793,7 @@
             <div id="antiCheatStats" style="margin: 4px 0 8px; font-size: 11.5px; color: #5eead4; background: var(--eco-sub); padding: 6px 8px; border-radius: 7px; border: 1px solid var(--eco-border);"></div>
 
             <div style="border-top: 1px solid var(--eco-border); padding-top: 8px;">
-                <label style="color:#fcd34d;">⏱ Độ trễ hiển thị chuông (ms):</label>
+                <label style="color:#fcd34d;">Độ trễ hiển thị chuông (ms):</label>
                 <div style="display: flex; align-items: center; gap: 7px; margin-top: 3px;">
                     <input type="range" id="settingBuzzerDelaySlider" min="0" max="3000" step="100" value="500" oninput="document.getElementById('settingBuzzerDelay').value = this.value; applySettings()" style="flex: 1; margin-bottom:0;">
                     <input type="number" id="settingBuzzerDelay" value="500" min="0" max="5000" step="100" oninput="document.getElementById('settingBuzzerDelaySlider').value = this.value; applySettings()" style="width: 68px; text-align: right; margin-bottom:0;">
@@ -1785,12 +1810,12 @@
 
         <!-- CỘT 3: TÙY CHỈNH FONT CHỮ -->
         <div class="panel">
-            <h3 style="color:#fdba74;" data-i18n="adm_font_title">🔤 Tùy chỉnh Font chữ</h3>
+            <h3 style="color:#fdba74;" data-i18n="adm_font_title">Tùy chỉnh Font chữ</h3>
             <div class="font-tools-row">
-                <button type="button" class="btn-orange" onclick="scanLocalMachineFonts()">🔍 Quét Font Máy</button>
+                <button type="button" class="btn-orange" onclick="scanLocalMachineFonts()">Quét Font Máy</button>
                 <input type="file" id="fontUploadFileInput" accept=".ttf,.otf,.woff,.woff2" style="display:none;" onchange="handleUploadFontFile(event)">
-                <button type="button" class="btn-green" onclick="document.getElementById('fontUploadFileInput').click()">📤 Tải File Font</button>
-                <button type="button" class="btn-secondary" onclick="promptCustomFontName()">✏️ Nhập tên</button>
+                <button type="button" class="btn-green" onclick="document.getElementById('fontUploadFileInput').click()">Tải File Font</button>
+                <button type="button" class="btn-secondary" onclick="promptCustomFontName()">Nhập tên</button>
             </div>
 
             <label style="display:flex; align-items:center; gap:7px; color:#fdba74; margin-bottom: 7px; cursor:pointer; background: var(--eco-sub); padding: 6px 8px; border-radius: 7px; border: 1px solid var(--eco-border);">
@@ -1860,8 +1885,8 @@
         window.alert = function(msg) {
             const text = (msg === undefined || msg === null) ? '' : String(msg);
             if (typeof showAdminToast === 'function') {
-                const isErr = /lỗi|thất bại|không thể|sai|chưa|cảnh báo|⚠️|❌/i.test(text);
-                const isOk = /thành công|đã lưu|đã xuất|✅/i.test(text);
+                const isErr = /lỗi|thất bại|không thể|sai|chưa|cảnh báo||/i.test(text);
+                const isOk = /thành công|đã lưu|đã xuất|/i.test(text);
                 showAdminToast(text, isErr ? 'error' : (isOk ? 'success' : 'info'), 4500);
             } else {
                 _nativeBrowserAlert(text);
@@ -1918,7 +1943,7 @@
             const url = buildRoleUrl(role, true);
             try {
                 await navigator.clipboard.writeText(url);
-                if (typeof showAdminToast === 'function') showAdminToast(`📋 Đã copy link ${role.toUpperCase()}: ${url}`, 'success', 2800);
+                if (typeof showAdminToast === 'function') showAdminToast(`Đã copy link ${role.toUpperCase()}: ${url}`, 'success', 2800);
             } catch (e) {
                 _nativeBrowserAlert(url);
             }
@@ -1938,16 +1963,16 @@
             const pin = (currentState && currentState.roomPIN) || adminRoomPin || '';
             const text = [
                 `=== ECONOVA SHOW - PHÒNG PIN: ${pin || 'LAN OFFLINE'} ===`,
-                desktopLanAdminPin ? `🔐 Mã PIN Admin/MC LAN: ${desktopLanAdminPin}` : null,
-                `📱 Thí sinh: ${buildRoleUrl('contestant', true)}`,
-                `🎙️ MC Dashboard: ${buildRoleUrl('mc', true)}`,
-                `📺 Màn hình LED: ${buildRoleUrl('screen', true)}`,
-                `🎬 OBS Overlay (1920x1080): ${buildRoleUrl('overlay', true)}`,
-                `🏆 Bảng điểm riêng: ${buildRoleUrl('scoreboard', true)}`
+                desktopLanAdminPin ? `Mã PIN Admin/MC LAN: ${desktopLanAdminPin}` : null,
+                ` Thí sinh: ${buildRoleUrl('contestant', true)}`,
+                ` MC Dashboard: ${buildRoleUrl('mc', true)}`,
+                ` Màn hình LED: ${buildRoleUrl('screen', true)}`,
+                ` OBS Overlay (1920x1080): ${buildRoleUrl('overlay', true)}`,
+                ` Bảng điểm riêng: ${buildRoleUrl('scoreboard', true)}`
             ].filter(Boolean).join('\n');
             try {
                 await navigator.clipboard.writeText(text);
-                if (typeof showAdminToast === 'function') showAdminToast('🔗 Đã sao chép toàn bộ đường dẫn phòng thi!', 'success', 3500);
+                if (typeof showAdminToast === 'function') showAdminToast('Đã sao chép toàn bộ đường dẫn phòng thi!', 'success', 3500);
             } catch (e) {
                 _nativeBrowserAlert(text);
             }
@@ -1970,29 +1995,29 @@
             const themeChip = document.getElementById('stageThemeChip');
             if (themeChip && state.settings) {
                 const th = state.settings.theme || 'v3';
-                const thName = th === 'o27_sapphire' ? '💎 Khối 3D Titan Xanh'
-                    : (th === 'o27_crimson' ? '🔥 Khối 3D Thép Đỏ'
-                    : (th === 'v3' ? '⚡ Cánh Bay Chuyển cảnh'
-                    : (th === 'ascend_2026' ? '🔷 Pha lê Xanh Hiện đại' : '🌌 Vũ trụ Cổ điển')));
-                themeChip.textContent = `🎨 ${thName}`;
+                const thName = th === 'o27_sapphire' ? 'Khối 3D Titan Xanh'
+                    : (th === 'o27_crimson' ? 'Khối 3D Thép Đỏ'
+                    : (th === 'v3' ? 'Cánh Bay Chuyển cảnh'
+                    : (th === 'ascend_2026' ? 'Pha lê Xanh Hiện đại' : 'Vũ trụ Cổ điển')));
+                themeChip.textContent = ` ${thName}`;
             }
             if (chip) {
-                let text = '📺 LED: Đang chờ (Idle)';
+                let text = 'LED: Đang chờ (Idle)';
                 let cls = 'eco-chip live-idle';
                 if (state.settings && state.settings.hideRound2Graphics) {
-                    text = '🙈 LED: Đang ẩn Đồ hoạ V2';
+                    text = 'LED: Đang ẩn Đồ hoạ V2';
                     cls = 'eco-chip live-hidden';
                 } else if (state.showOverallScoreboard) {
-                    text = '🏆 LED: Đang bật Bảng Điểm Tổng';
+                    text = 'LED: Đang bật Bảng Điểm Tổng';
                     cls = 'eco-chip live-scoreboard';
                 } else if (state.isGridVisibleOnOverlay || state.pendingPackage) {
-                    text = '🟢 LED: Đang mở Lưới Gói Điểm';
+                    text = 'LED: Đang mở Lưới Gói Điểm';
                     cls = 'eco-chip live-grid';
                 } else if (state.currentQuestion && state.currentQuestion.active) {
                     const pts = state.currentQuestion.points || 0;
                     text = state.currentQuestion.isHidden
-                        ? `📦 LED: Đã chốt gói (${pts}đ — chờ mở câu)`
-                        : `🎯 LED: Đang hiện Câu hỏi ${pts}đ${state.buzzedTeam ? ' · 🔔 CÓ CHUÔNG!' : ''}`;
+                        ? `LED: Đã chốt gói (${pts}đ — chờ mở câu)`
+                        : `LED: Đang hiện Câu hỏi ${pts}đ${state.buzzedTeam ? ' ·  CÓ CHUÔNG!' : ''}`;
                     cls = 'eco-chip live-question';
                 }
                 chip.textContent = text;
@@ -2081,13 +2106,13 @@
                     let releaseBtn = '';
                     
                     if (t.online) {
-                        statusBadge = '<span class="dev-badge badge-online">🟢 Đang online</span>';
-                        releaseBtn = `<button class="btn-release" onclick="releaseTeam(${t.id})" title="Ngắt máy hiện tại để thí sinh vào máy khác">🔄 Đổi máy</button>`;
+                        statusBadge = '<span class="dev-badge badge-online">Đang online</span>';
+                        releaseBtn = `<button class="btn-release" onclick="releaseTeam(${t.id})" title="Ngắt máy hiện tại để thí sinh vào máy khác">Đổi máy</button>`;
                     } else if (t.claimed) {
-                        statusBadge = '<span class="dev-badge badge-claimed">🟡 Đã nhận (mất mạng)</span>';
-                        releaseBtn = `<button class="btn-release" onclick="releaseTeam(${t.id})" title="Giải phóng đội để vào lại">🔄 Reset</button>`;
+                        statusBadge = '<span class="dev-badge badge-claimed">Đã nhận (mất mạng)</span>';
+                        releaseBtn = `<button class="btn-release" onclick="releaseTeam(${t.id})" title="Giải phóng đội để vào lại">Reset</button>`;
                     } else {
-                        statusBadge = '<span class="dev-badge badge-offline">⚪ Chưa vào</span>';
+                        statusBadge = '<span class="dev-badge badge-offline">Chưa vào</span>';
                     }
 
                     container.innerHTML += `
@@ -2109,13 +2134,13 @@
             const setRoleBadge = (elId, isOnline, label) => {
                 const el = document.getElementById(elId);
                 if (el) {
-                    el.innerHTML = `${label}: <span class="dev-badge ${isOnline ? 'badge-online' : 'badge-offline'}">${isOnline ? '🟢 Online' : 'Offline'}</span>`;
+                    el.innerHTML = `${label}: <span class="dev-badge ${isOnline ? 'badge-online' : 'badge-offline'}">${isOnline ? 'Online' : 'Offline'}</span>`;
                 }
             };
-            setRoleBadge('devMC', info.mc, '🎙️ MC');
-            setRoleBadge('devScreen', info.screen, '📺 LED');
-            setRoleBadge('devOverlay', info.overlay, '🎬 OBS');
-            setRoleBadge('devScoreboard', info.scoreboard, '📊 Bảng');
+            setRoleBadge('devMC', info.mc, ' MC');
+            setRoleBadge('devScreen', info.screen, ' LED');
+            setRoleBadge('devOverlay', info.overlay, ' OBS');
+            setRoleBadge('devScoreboard', info.scoreboard, ' Bảng');
         }
 
         socket.on('deviceStatusUpdate', (info) => {
@@ -2190,7 +2215,7 @@
                         }).catch(e => console.warn(e));
                     }
                     if (showToast) {
-                        showAdminToast('🎬 Đã tự động kết nối ' + resolvedCount + ' video có sẵn trên Server!', 'success', 4000);
+                        showAdminToast('Đã tự động kết nối ' + resolvedCount + ' video có sẵn trên Server!', 'success', 4000);
                     }
                     return true;
                 }
@@ -2273,7 +2298,7 @@
             const handles = await getAllSavedDirectoryHandles();
             if (handles.length > 0) {
                 const names = handles.map(h => `<b>${h.name}</b>`).join(', ');
-                container.innerHTML = `📂 <i>Thư mục đã cấp quyền:</i> ${names} (Tự động quét cả thư mục con)`;
+                container.innerHTML = ` <i>Thư mục đã cấp quyền:</i> ${names} (Tự động quét cả thư mục con)`;
             } else {
                 container.innerHTML = '';
             }
@@ -2310,18 +2335,18 @@
             }
             
             if (matchedFiles.length === 0) {
-                if (statusEl) statusEl.innerHTML = `<span style="color:#ff4757">❌ Không tìm thấy video nào trong thư mục khớp với danh sách cần đồng bộ!</span>`;
+                if (statusEl) statusEl.innerHTML = `<span style="color:#ff4757">Không tìm thấy video nào trong thư mục khớp với danh sách cần đồng bộ!</span>`;
                 return;
             }
             
-            if (statusEl) statusEl.innerHTML = `<span>⏳ Đang tải lên 0/${matchedFiles.length} video...</span>`;
+            if (statusEl) statusEl.innerHTML = `<span>Đang tải lên 0/${matchedFiles.length} video...</span>`;
             let successCount = 0;
             
             for (let i = 0; i < matchedFiles.length; i++) {
                 const file = matchedFiles[i];
                 saveVideoToCache(file.name, file);
                 try {
-                    if (statusEl) statusEl.innerHTML = `<span>⏳ Đang tải lên ${i+1}/${matchedFiles.length}: ${file.name}...</span>`;
+                    if (statusEl) statusEl.innerHTML = `<span>Đang tải lên ${i+1}/${matchedFiles.length}: ${file.name}...</span>`;
                     const res = await fetch('/api/video/upload_raw?filename=' + encodeURIComponent(file.name), {
                         method: 'POST',
                         headers: getAdminAuthHeaders({ 'Content-Type': file.type || 'video/mp4' }),
@@ -2348,7 +2373,7 @@
                 }
             }
             
-            if (statusEl) statusEl.innerHTML = `<span style="color:#10ac84">✅ Đã đồng bộ thành công ${successCount}/${matchedFiles.length} video!</span>`;
+            if (statusEl) statusEl.innerHTML = `<span style="color:#10ac84">Đã đồng bộ thành công ${successCount}/${matchedFiles.length} video!</span>`;
             saveQuestionBankToLocalStorage(localStorage.getItem('econova_questionBankName'), localStorage.getItem('econova_activeBankSlot'));
             checkLocalVideosNeeded();
             event.target.value = '';
@@ -2698,7 +2723,7 @@
             }
             const allTeamsFinished = isAllTeamsFinishedClient(currentState);
             if (allTeamsFinished) {
-                html = `<div class="all-finished-banner">🏁 Tất cả các đội đã hoàn thành lượt thi! Bấm <b>"↺ Mở lại"</b> ở Mục 4 (nếu cần thi lại) hoặc <b>RESET GAME</b> để bắt đầu vòng mới.</div>` + html;
+                html = `<div class="all-finished-banner"> Tất cả các đội đã hoàn thành lượt thi! Bấm <b>"↺ Mở lại"</b> ở Mục 4 (nếu cần thi lại) hoặc <b>RESET GAME</b> để bắt đầu vòng mới.</div>` + html;
             }
             container.innerHTML = html;
             
@@ -2718,22 +2743,22 @@
                 const isLastPkgQ = hasLockedPkg && pkgCount >= totalPkgQ;
                 const nextBtnLabel = hasLockedPkg
                     ? (pkgCount === 0
-                        ? `🚀 MỞ CÂU 1 (0/${totalPkgQ})`
-                        : (isLastPkgQ ? `🏁 KẾT THÚC LƯỢT (${pkgCount}/${totalPkgQ})` : `🚀 MỞ CÂU TIẾP THEO (${pkgCount}/${totalPkgQ})`))
-                    : '🚀 CHUYỂN CÂU';
+                        ? `MỞ CÂU 1 (0/${totalPkgQ})`
+                        : (isLastPkgQ ? `KẾT THÚC LƯỢT (${pkgCount}/${totalPkgQ})` : `MỞ CÂU TIẾP THEO (${pkgCount}/${totalPkgQ})`))
+                    : 'CHUYỂN CÂU';
                 const lockBtnDisabled = hasLockedPkg || allTeamsFinished;
-                const lockBtnLabel = hasLockedPkg ? '🔒 ĐÃ CHỐT GÓI' : (allTeamsFinished ? '🏁 ĐÃ XONG TẤT CẢ LƯỢT' : 'CHỐT GÓI CÂU HỎI');
+                const lockBtnLabel = hasLockedPkg ? 'ĐÃ CHỐT GÓI' : (allTeamsFinished ? 'ĐÃ XONG TẤT CẢ LƯỢT' : 'CHỐT GÓI CÂU HỎI');
 
                 actions.innerHTML = `
                     <div style="display: flex; gap: 10px; width: 100%; margin-bottom: 5px;">
-                        <button class="btn-orange" id="btnToggleHopeStar2" style="flex: 1;" onclick="toggleHopeStar()" data-i18n="adm_hopestar">⭐ BẬT NS HY VỌNG</button>
-                        <button class="btn-purple" style="flex: 1;" onclick="socket.emit('playSound', 'on_stage')">🎤 LÊN SÂN KHẤU</button>
-                        <button class="btn-green" id="btnShowOverlayGrid" style="flex: 1;" onclick="socket.emit('showOverlayGrid')" data-i18n="adm_grid_show">🟢 MỞ GÓI ĐIỂM</button>
-                        <button class="btn-secondary" id="btnHideOverlayGrid" style="flex: 1; display: none; background: #576574;" onclick="socket.emit('hideOverlayGrid')" data-i18n="adm_grid_hide">🔴 ĐÓNG GÓI ĐIỂM</button>
+                        <button class="btn-orange" id="btnToggleHopeStar2" style="flex: 1;" onclick="toggleHopeStar()" data-i18n="adm_hopestar">BẬT NS HY VỌNG</button>
+                        <button class="btn-purple" style="flex: 1;" onclick="socket.emit('playSound', 'on_stage')">LÊN SÂN KHẤU</button>
+                        <button class="btn-green" id="btnShowOverlayGrid" style="flex: 1;" onclick="socket.emit('showOverlayGrid')" data-i18n="adm_grid_show">MỞ GÓI ĐIỂM</button>
+                        <button class="btn-secondary" id="btnHideOverlayGrid" style="flex: 1; display: none; background: #576574;" onclick="socket.emit('hideOverlayGrid')" data-i18n="adm_grid_hide">ĐÓNG GÓI ĐIỂM</button>
                     </div>
                     <div style="display: flex; gap: 10px; width: 100%;">
                         ${mode == 1 ? `
-                            <button class="btn-blue" style="flex: 1; ${allTeamsFinished ? 'opacity:0.45; cursor:not-allowed;' : ''}" id="btnOpenQ" onclick="setQuestion()" ${allTeamsFinished ? 'disabled' : ''} data-i18n="adm_open_q">${allTeamsFinished ? '🏁 ĐÃ XONG TẤT CẢ LƯỢT' : '🚀 MỞ CÂU HỎI'}</button>
+                            <button class="btn-blue" style="flex: 1; ${allTeamsFinished ? 'opacity:0.45; cursor:not-allowed;' : ''}" id="btnOpenQ" onclick="setQuestion()" ${allTeamsFinished ? 'disabled' : ''} data-i18n="adm_open_q">${allTeamsFinished ? 'ĐÃ XONG TẤT CẢ LƯỢT' : 'MỞ CÂU HỎI'}</button>
                         ` : `
                             <button class="btn-primary" style="flex: 1.5; background: ${hasLockedPkg ? (isLastPkgQ ? '#f59e0b' : '#2ecc71') : '#9b59b6'}; font-weight: bold; ${!hasLockedPkg ? 'opacity:0.5; cursor:not-allowed;' : ''}" onclick="nextQuestionInPackage()" ${!hasLockedPkg ? 'disabled' : ''}>${nextBtnLabel}</button>
                             <button class="btn-danger" style="flex: 1; background: #e74c3c; color: white; border: none; padding: 10px; border-radius: 5px; font-weight: bold; cursor: pointer; ${!hasLockedPkg ? 'opacity:0.45; cursor:not-allowed;' : ''}" onclick="cancelLockedPackage()" ${!hasLockedPkg ? 'disabled' : ''}>HUỶ GÓI</button>
@@ -2903,20 +2928,20 @@
             const usedList = Array.isArray(state.hopeStarUsedTeams) ? state.hopeStarUsedTeams : [];
             const alreadyUsed = activeTeamId && usedList.includes(activeTeamId);
 
-            let label = '⭐ BẬT NS HY VỌNG';
+            let label = 'BẬT NS HY VỌNG';
             let bg = '#e67e22';
             let disabled = false;
 
             if (hopeStarOn) {
-                label = state.hopeStarPendingNext ? '⭐ TẮT NS HY VỌNG (CHỜ CÂU SAU)' : '⭐ TẮT NS HY VỌNG';
+                label = state.hopeStarPendingNext ? 'TẮT NS HY VỌNG (CHỜ CÂU SAU)' : 'TẮT NS HY VỌNG';
                 bg = state.hopeStarPendingNext ? '#d97706' : '#e74c3c';
                 disabled = false;
             } else if (allFinished) {
-                label = '⭐ NS HY VỌNG';
+                label = 'NS HY VỌNG';
                 bg = '#475569';
                 disabled = true;
             } else if (alreadyUsed) {
-                label = '⭐ ĐÃ DÙNG NS HY VỌNG';
+                label = 'ĐÃ DÙNG NS HY VỌNG';
                 bg = '#475569';
                 disabled = true;
             }
@@ -2935,7 +2960,7 @@
 
         function lockPackage() {
             if (isAllTeamsFinishedClient(currentState)) {
-                showAdminToast('🏁 Tất cả các đội đã hoàn thành lượt thi! Dùng "↺ Mở lại" hoặc "Reset Game".', 'warning', 3800);
+                showAdminToast('Tất cả các đội đã hoàn thành lượt thi! Dùng "↺ Mở lại" hoặc "Reset Game".', 'warning', 3800);
                 return;
             }
             const teamSelect = document.getElementById('mainTeam');
@@ -2946,11 +2971,11 @@
                 if (currentState && currentState.turnOrder && currentState.turnOrder.length > 0) {
                     teamId = currentState.turnOrder[0];
                 } else {
-                    showAdminToast('🏁 Không còn đội nào chưa chơi!', 'warning', 3500);
+                    showAdminToast('Không còn đội nào chưa chơi!', 'warning', 3500);
                     return;
                 }
             } else if (isTeamFinishedClient(currentState, teamId)) {
-                showAdminToast('⛔ Đội này đã hoàn thành lượt thi! Đã tự chuyển về Tự động theo Lượt.', 'error', 3800);
+                showAdminToast('Đội này đã hoàn thành lượt thi! Đã tự chuyển về Tự động theo Lượt.', 'error', 3800);
                 if (teamSelect) teamSelect.value = '-1';
                 return;
             }
@@ -2982,7 +3007,7 @@
             
             const statusInd = document.getElementById('statusIndicator');
             if (statusInd) {
-                statusInd.innerText = '🔒 ĐÃ CHỐT GÓI CÂU HỎI — BẤM "MỞ CÂU TIẾP THEO" ĐỂ MỞ';
+                statusInd.innerText = 'ĐÃ CHỐT GÓI CÂU HỎI — BẤM "MỞ CÂU TIẾP THEO" ĐỂ MỞ';
                 statusInd.style.background = '#e67e22';
             }
             
@@ -3045,13 +3070,13 @@
             const isCurrentlyOn = Boolean(currentState && currentState.currentQuestion && currentState.currentQuestion.isHopeStar);
             if (!isCurrentlyOn) {
                 if (isAllTeamsFinishedClient(currentState)) {
-                    showAdminToast('🏁 Tất cả các đội đã hoàn thành lượt thi!', 'warning', 3200);
+                    showAdminToast('Tất cả các đội đã hoàn thành lượt thi!', 'warning', 3200);
                     return;
                 }
                 const targetTeamId = getEffectiveUpcomingTeamId(currentState);
                 const usedList = (currentState && Array.isArray(currentState.hopeStarUsedTeams)) ? currentState.hopeStarUsedTeams : [];
                 if (targetTeamId && usedList.includes(targetTeamId)) {
-                    showAdminToast('⭐ Đội này đã sử dụng Ngôi sao Hy vọng trong lượt thi!', 'warning', 3500);
+                    showAdminToast('Đội này đã sử dụng Ngôi sao Hy vọng trong lượt thi!', 'warning', 3500);
                     return;
                 }
             }
@@ -3142,13 +3167,13 @@
         function setQuestion() {
             try {
                 if (isAllTeamsFinishedClient(currentState)) {
-                    showAdminToast('🏁 Tất cả các đội đã hoàn thành lượt thi! Dùng "↺ Mở lại" hoặc "Reset Game".', 'warning', 3800);
+                    showAdminToast('Tất cả các đội đã hoàn thành lượt thi! Dùng "↺ Mở lại" hoặc "Reset Game".', 'warning', 3800);
                     return;
                 }
                 const mainSel = document.getElementById('mainTeam');
                 let teamId = mainSel ? parseInt(mainSel.value, 10) : -1;
                 if (teamId > 0 && isTeamFinishedClient(currentState, teamId)) {
-                    showAdminToast('⛔ Đội này đã hoàn thành lượt thi! Đã tự chuyển về Tự động theo Lượt.', 'error', 3800);
+                    showAdminToast('Đội này đã hoàn thành lượt thi! Đã tự chuyển về Tự động theo Lượt.', 'error', 3800);
                     if (mainSel) mainSel.value = '-1';
                     return;
                 }
@@ -3238,12 +3263,12 @@
             const toast = document.createElement('div');
             toast.className = `admin-toast ${type}`;
             const iconMap = {
-                success: '✅',
-                warning: '⚠️',
-                error: '❌',
-                info: '💡'
+                success: '',
+                warning: '',
+                error: '',
+                info: ''
             };
-            toast.innerHTML = `<span style="font-size:18px;">${iconMap[type] || '💡'}</span> <span>${msg}</span>`;
+            toast.innerHTML = `<span style="font-size:18px;">${iconMap[type] || ''}</span> <span>${msg}</span>`;
             container.appendChild(toast);
             setTimeout(() => {
                 toast.style.opacity = '0';
@@ -3392,7 +3417,7 @@
                         window.activeVideoDirHandles = window.activeVideoDirHandles.filter(h => h.name !== dirHandle.name);
                         window.activeVideoDirHandles.push(dirHandle);
                         await saveVideoDirectoryHandle(dirHandle);
-                        showAdminToast(`📁 Đã cấp quyền thư mục "${dirHandle.name}". Đang tự động quét & tải lên video...`, 'success', 4000);
+                        showAdminToast(`Đã cấp quyền thư mục "${dirHandle.name}". Đang tự động quét & tải lên video...`, 'success', 4000);
                         updateGrantedFoldersUI();
                         autoSyncLocalVideosWithHandles();
                         return;
@@ -3433,7 +3458,7 @@
 
             isAutoSyncingVideos = true;
             const statusEl = document.getElementById('localVideoSyncStatus');
-            if (statusEl) statusEl.innerHTML = `<span>⏳ Đang tự động quét ${neededMap.size} video từ các thư mục đã cấp quyền...</span>`;
+            if (statusEl) statusEl.innerHTML = `<span>Đang tự động quét ${neededMap.size} video từ các thư mục đã cấp quyền...</span>`;
 
             let successCount = 0;
             for (const [lowerName, data] of neededMap) {
@@ -3466,10 +3491,10 @@
 
             if (successCount > 0) {
                 saveQuestionBankToLocalStorage(localStorage.getItem('econova_questionBankName'), localStorage.getItem('econova_activeBankSlot'));
-                showAdminToast(`🎬 Đã tự động nạp & sẵn sàng ${successCount}/${neededMap.size} video!`, 'success', 4000);
+                showAdminToast(`Đã tự động nạp & sẵn sàng ${successCount}/${neededMap.size} video!`, 'success', 4000);
                 checkLocalVideosNeeded();
             } else if (statusEl) {
-                statusEl.innerHTML = `<span style="color:#feca57">⚠️ Đã quét các thư mục đã cấp quyền nhưng chưa tìm thấy các video còn lại. Bạn có thể bấm "Cấp quyền / Thêm thư mục video" để chọn thêm.</span>`;
+                statusEl.innerHTML = `<span style="color:#feca57">Đã quét các thư mục đã cấp quyền nhưng chưa tìm thấy các video còn lại. Bạn có thể bấm "Cấp quyền / Thêm thư mục video" để chọn thêm.</span>`;
             }
         }
 
@@ -3548,7 +3573,7 @@
                         
                         // 2. If not in cache, search all saved directory handles recursively
                         if (!videoBlob) {
-                            if (vInput) vInput.value = `⏳ Đang quét tìm "${baseName}" trong các thư mục đã cấp quyền...`;
+                            if (vInput) vInput.value = `Đang quét tìm "${baseName}" trong các thư mục đã cấp quyền...`;
                             const foundFile = await searchAllSavedDirectoryHandles(baseName);
                             if (foundFile) {
                                 videoBlob = foundFile;
@@ -3558,7 +3583,7 @@
 
                         // 3. If found from cache or directories, upload & play seamlessly
                         if (videoBlob) {
-                            if (vInput) vInput.value = `⏳ Đang tự động ${isLocalUrl ? 'tải lên' : 'khôi phục'} video ${baseName}...`;
+                            if (vInput) vInput.value = `Đang tự động ${isLocalUrl ? 'tải lên' : 'khôi phục'} video ${baseName}...`;
                             const res = await fetch('/api/video/upload_raw?filename=' + encodeURIComponent(baseName), {
                                 method: 'POST',
                                 headers: getAdminAuthHeaders({ 'Content-Type': videoBlob.type || 'video/mp4' }),
@@ -3571,7 +3596,7 @@
                                 saveVideoToCache(data.url.split('/').pop(), videoBlob);
                                 socket.emit('updateCurrentQuestionVideo', { vid: data.url });
                                 socket.emit('playVideo', data.url);
-                                showAdminToast(`🎬 Đang phát video: ${baseName}`, 'success', 3000);
+                                showAdminToast(`Đang phát video: ${baseName}`, 'success', 3000);
                                 return;
                             }
                         }
@@ -3581,9 +3606,9 @@
                         if (isLocalUrl) {
                             try {
                                 await navigator.clipboard.writeText(url);
-                                showAdminToast(`📋 Đã copy đường dẫn. Hãy chọn file "${baseName}" (hoặc bấm "Cấp quyền thư mục" để tự động)`, 'info', 5000);
+                                showAdminToast(`Đã copy đường dẫn. Hãy chọn file "${baseName}" (hoặc bấm "Cấp quyền thư mục" để tự động)`, 'info', 5000);
                             } catch(err) {
-                                showAdminToast(`📁 Vui lòng chọn file video "${baseName}"`, 'warning', 4000);
+                                showAdminToast(`Vui lòng chọn file video "${baseName}"`, 'warning', 4000);
                             }
                         }
                         document.getElementById('videoUploadInput').click();
@@ -3606,7 +3631,7 @@
             saveVideoToCache(file.name, file);
             
             const vInput = document.getElementById('adminVideoUrlInput');
-            if (vInput) vInput.value = `⏳ Đang tải lên video ${file.name} (${(file.size / (1024*1024)).toFixed(1)}MB)...`;
+            if (vInput) vInput.value = `Đang tải lên video ${file.name} (${(file.size / (1024*1024)).toFixed(1)}MB)...`;
             
             const xhr = new XMLHttpRequest();
             xhr.open('POST', '/api/video/upload_raw?filename=' + encodeURIComponent(file.name), true);
@@ -3619,7 +3644,7 @@
             xhr.upload.onprogress = function(e) {
                 if (e.lengthComputable) {
                     const pct = Math.round((e.loaded / e.total) * 100);
-                    if (vInput) vInput.value = `⏳ Đang tải lên: ${pct}% (${file.name})`;
+                    if (vInput) vInput.value = `Đang tải lên: ${pct}% (${file.name})`;
                 }
             };
             
@@ -3660,13 +3685,13 @@
             let successCount = 0;
             let total = files.length;
             
-            if (statusEl) statusEl.innerHTML = `<span style="color:#feca57">⏳ Đang tải lên 0/${total} video...</span>`;
+            if (statusEl) statusEl.innerHTML = `<span style="color:#feca57">Đang tải lên 0/${total} video...</span>`;
             
             for (let i = 0; i < files.length; i++) {
                 const file = files[i];
                 saveVideoToCache(file.name, file);
                 try {
-                    if (statusEl) statusEl.innerHTML = `<span style="color:#feca57">⏳ Đang tải lên ${i+1}/${total}: ${file.name}...</span>`;
+                    if (statusEl) statusEl.innerHTML = `<span style="color:#feca57">Đang tải lên ${i+1}/${total}: ${file.name}...</span>`;
                     const res = await fetch('/api/video/upload_raw?filename=' + encodeURIComponent(file.name), {
                         method: 'POST',
                         headers: getAdminAuthHeaders({ 'Content-Type': file.type || 'video/mp4' }),
@@ -3718,8 +3743,8 @@
                 }).catch(e => console.warn(e));
             }
             if (typeof checkLocalVideosNeeded === 'function') checkLocalVideosNeeded();
-            if (statusEl) statusEl.innerHTML = `<span style="color:#10ac84">✅ Đã tải lên ${successCount}/${total} video thành công vào server!</span>`;
-            alert(`✅ Đã tải lên ${successCount}/${total} video thành công! Các câu hỏi khớp tên video đã được tự động liên kết.`);
+            if (statusEl) statusEl.innerHTML = `<span style="color:#10ac84">Đã tải lên ${successCount}/${total} video thành công vào server!</span>`;
+            alert(`Đã tải lên ${successCount}/${total} video thành công! Các câu hỏi khớp tên video đã được tự động liên kết.`);
             event.target.value = '';
         }
 
@@ -3849,7 +3874,7 @@
                 const combined = Array.from(new Set([...currentList, ...localNames])).sort((a, b) => a.localeCompare(b));
                 _fontsCache = combined;
                 populateFontSelects(combined, window.currentState && window.currentState.settings);
-                alert(`✅ Đã quét thành công ${localNames.length} font từ máy của bạn và thêm vào danh sách chọn!`);
+                alert(`Đã quét thành công ${localNames.length} font từ máy của bạn và thêm vào danh sách chọn!`);
             } catch (err) {
                 if (err.name === 'NotAllowedError') {
                     alert('Bạn đã từ chối quyền truy cập font từ máy.');
@@ -3912,7 +3937,7 @@
                 teamSel.value = clean;
                 applySettings();
             }
-            alert(`✅ Đã thêm font "${clean}" vào danh sách chọn!`);
+            alert(`Đã thêm font "${clean}" vào danh sách chọn!`);
         }
 
         // Initial load — triggered after socket connects and state arrives
@@ -4001,16 +4026,16 @@
                 deckKey: pptActiveDeckKey,
                 notes: textarea.value || ''
             });
-            if (!silent) showAdminToast(`💾 Đã lưu ghi chú Slide ${pptCurrentSlide} sang MC!`, 'success', 1800);
+            if (!silent) showAdminToast(`Đã lưu ghi chú Slide ${pptCurrentSlide} sang MC!`, 'success', 1800);
         }
 
         function renderR1DeckSelector(teams) {
             const sel = document.getElementById('r1DeckSelect');
             if (!sel) return;
             const list = Array.isArray(teams) ? teams : ((currentState && currentState.teams) || []);
-            const opts = [{ key: 'shared', label: '🌐 Slide Dùng chung' }];
+            const opts = [{ key: 'shared', label: 'Slide Dùng chung' }];
             list.forEach(t => {
-                opts.push({ key: `team_${t.id}`, label: `👥 ${t.name}` });
+                opts.push({ key: `team_${t.id}`, label: ` ${t.name}` });
             });
             const html = opts.map(o => {
                 const meta = pptDecksMeta && pptDecksMeta[o.key];
@@ -4047,14 +4072,14 @@
                         return;
                     }
                     window.pdfjsLib.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.js';
-                    showProg(`⏳ Đang đọc file PDF "${pdfFile.name}"...`);
+                    showProg(` Đang đọc file PDF "${pdfFile.name}"...`);
                     const buf = await pdfFile.arrayBuffer();
                     const pdf = await window.pdfjsLib.getDocument({ data: buf }).promise;
                     const pageCount = Math.min(pdf.numPages, 80);
                     const canvas = document.createElement('canvas');
                     const ctx = canvas.getContext('2d');
                     for (let p = 1; p <= pageCount; p++) {
-                        showProg(`⏳ Đang xuất trang ${p} / ${pageCount} chuẩn HD...`);
+                        showProg(` Đang xuất trang ${p} / ${pageCount} chuẩn HD...`);
                         const page = await pdf.getPage(p);
                         const baseVp = page.getViewport({ scale: 1 });
                         const scale = Math.min(1280 / baseVp.width, 720 / baseVp.height, 2.0);
@@ -4079,7 +4104,7 @@
                     const canvas = document.createElement('canvas');
                     const ctx = canvas.getContext('2d');
                     for (let i = 0; i < imgFiles.length; i++) {
-                        showProg(`⏳ Đang tối ưu ảnh ${i + 1} / ${imgFiles.length}...`);
+                        showProg(` Đang tối ưu ảnh ${i + 1} / ${imgFiles.length}...`);
                         const dataUrl = await new Promise((resolve, reject) => {
                             const r = new FileReader();
                             r.onload = () => resolve(r.result);
@@ -4101,7 +4126,7 @@
                     }
                 }
 
-                showProg(`☁️ Đang tải ${slideDataUrls.length} slide lên máy chủ phòng...`);
+                showProg(` Đang tải ${slideDataUrls.length} slide lên máy chủ phòng...`);
                 const res = await fetch('/api/slides/upload', {
                     method: 'POST',
                     headers: getAdminAuthHeaders({ 'Content-Type': 'application/json' }),
@@ -4118,7 +4143,7 @@
                     showAlert(out.message || 'Tải lên bộ slide thất bại!');
                     return;
                 }
-                showAdminToast(`✅ Đã nạp ${slideDataUrls.length} slide (${deckName}) — bật "Slide+HUD" để chiếu lên LED!`, 'success', 3200);
+                showAdminToast(`Đã nạp ${slideDataUrls.length} slide (${deckName}) — bật "Slide+HUD" để chiếu lên LED!`, 'success', 3200);
             } catch (err) {
                 showProg('');
                 showAlert('Lỗi xử lý file Slide: ' + (err.message || err));
@@ -4133,7 +4158,7 @@
                     headers: getAdminAuthHeaders()
                 });
                 const out = await res.json();
-                if (out.success) showAdminToast('🗑️ Đã xoá bộ slide!', 'info', 2000);
+                if (out.success) showAdminToast('Đã xoá bộ slide!', 'info', 2000);
             } catch (err) {
                 showAlert('Lỗi xoá slide: ' + err.message);
             }
@@ -4165,7 +4190,7 @@
                     const dn = status.deckName ? ` — ${status.deckName}` : '';
                     st.innerHTML = `Slide <b style="color:#38bdf8">${pptCurrentSlide}</b> / ${pptTotalSlides}<span style="opacity:0.75">${dn}</span>`;
                 } else {
-                    st.innerHTML = '<span style="color:#94a3b8">Chưa có bộ Slide (bấm 📤 Tải PDF / Ảnh)</span>';
+                    st.innerHTML = '<span style="color:#94a3b8">Chưa có bộ Slide (bấm  Tải PDF / Ảnh)</span>';
                 }
             }
 
@@ -4296,7 +4321,7 @@
                 
                 if (placeholder) placeholder.style.display = 'block';
                 if (btn) {
-                    btn.innerHTML = '🔴 KẾT NỐI MÀN HÌNH PPT';
+                    btn.innerHTML = 'KẾT NỐI MÀN HÌNH PPT';
                     btn.className = 'btn-green';
                 }
                 return;
@@ -4304,7 +4329,7 @@
 
             try {
                 if (btn) {
-                    btn.innerHTML = '⏳ ĐANG TẢI BỘ NHỚ ĐỆM PPT...';
+                    btn.innerHTML = 'ĐANG TẢI BỘ NHỚ ĐỆM PPT...';
                     btn.className = 'btn-red';
                 }
 
@@ -4315,7 +4340,7 @@
                     setTimeout(resolve, 5000); // 5s timeout
                 });
 
-                if (btn) btn.innerHTML = '🖥️ CHỌN MÀN HÌNH TRÌNH CHIẾU...';
+                if (btn) btn.innerHTML = 'CHỌN MÀN HÌNH TRÌNH CHIẾU...';
 
                 // Kết nối mới
                 const stream = await navigator.mediaDevices.getDisplayMedia({
@@ -4331,7 +4356,7 @@
                     videoElement.srcObject = stream;
                     if (placeholder) placeholder.style.display = 'none';
                     if (btn) {
-                        btn.innerHTML = '⏹ NGẮT PREVIEW';
+                        btn.innerHTML = 'NGẮT PREVIEW';
                         btn.className = 'btn-red';
                     }
                     
@@ -4339,7 +4364,7 @@
                         currentPPTStream = null;
                         if (placeholder) placeholder.style.display = 'block';
                         if (btn) {
-                            btn.innerHTML = '🔴 KẾT NỐI MÀN HÌNH PPT';
+                            btn.innerHTML = 'KẾT NỐI MÀN HÌNH PPT';
                             btn.className = 'btn-green';
                         }
                     });
@@ -4439,7 +4464,7 @@
         }
         function r1ApplyAllScores() {
             socket.emit('round1:applyScores', {});
-            showAdminToast('✅ Đã cập nhật điểm Vòng 1 vào Bảng điểm Tổng (không cộng trùng)!', 'success', 2600);
+            showAdminToast('Đã cập nhật điểm Vòng 1 vào Bảng điểm Tổng (không cộng trùng)!', 'success', 2600);
         }
 
         function renderAdminR1ClockTick() {
@@ -4681,10 +4706,10 @@
                 return `<div style="display:flex; align-items:center; justify-content:space-between; gap:6px; padding:4px 6px; background:rgba(4,7,14,0.45); border-radius:6px; border:1px solid var(--eco-border);">
                     <div style="min-width:0; flex:1;">
                         <div style="font-weight:700; color:#e2e8f0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${item.label}</div>
-                        <div style="font-size:10px; color:${hasCustom ? '#5eead4' : '#94a3b8'};">${hasCustom ? '✅ Đang dùng clip tuỳ chỉnh' : 'Mặc định (3D Baked)'}</div>
+                        <div style="font-size:10px; color:${hasCustom ? '#5eead4' : '#94a3b8'};">${hasCustom ? 'Đang dùng clip tuỳ chỉnh' : 'Mặc định (3D Baked)'}</div>
                     </div>
                     <input type="file" id="v4File_${item.key}" accept="video/webm,.webm" style="display:none;" onchange="uploadV4MediaSlot('${item.key}', this)">
-                    <button type="button" class="btn-blue" style="padding:3px 7px; font-size:10.5px;" onclick="document.getElementById('v4File_${item.key}').click()">⬆ Tải</button>
+                    <button type="button" class="btn-blue" style="padding:3px 7px; font-size:10.5px;" onclick="document.getElementById('v4File_${item.key}').click()">Tải</button>
                     ${hasCustom ? `<button type="button" class="btn-secondary" style="padding:3px 6px; font-size:10.5px;" onclick="resetV4MediaSlot('${item.key}')" title="Về mặc định">↺</button>` : ''}
                 </div>`;
             }).join('');
@@ -4694,12 +4719,12 @@
             const file = inputEl && inputEl.files && inputEl.files[0];
             if (!file) return;
             if (!file.name.toLowerCase().endsWith('.webm')) {
-                showAdminToast('⚠️ Vui lòng chọn file .webm (VP9 Alpha)!', 'warning', 3500);
+                showAdminToast('Vui lòng chọn file .webm (VP9 Alpha)!', 'warning', 3500);
                 inputEl.value = '';
                 return;
             }
             try {
-                showAdminToast(`⏳ Đang tải clip WebM cho [${slot}]...`, 'info', 2500);
+                showAdminToast(`Đang tải clip WebM cho [${slot}]...`, 'info', 2500);
                 const pin = getAdminRoomPin();
                 const headers = typeof getAdminAuthHeaders === 'function' ? getAdminAuthHeaders() : {};
                 const res = await fetch(`/api/v4/media/upload?slot=${encodeURIComponent(slot)}&filename=${encodeURIComponent(file.name)}&pin=${encodeURIComponent(pin)}`, {
@@ -4709,9 +4734,9 @@
                 });
                 const data = await res.json();
                 if (!res.ok || !data.success) throw new Error(data.message || 'Upload thất bại');
-                showAdminToast(`✅ Đã cập nhật clip WebM Alpha [${slot}]!`, 'success', 3000);
+                showAdminToast(`Đã cập nhật clip WebM Alpha [${slot}]!`, 'success', 3000);
             } catch (err) {
-                showAdminToast('❌ Lỗi tải WebM: ' + err.message, 'error', 4000);
+                showAdminToast('Lỗi tải WebM: ' + err.message, 'error', 4000);
             } finally {
                 inputEl.value = '';
             }
@@ -4730,7 +4755,7 @@
                 if (!res.ok || !data.success) throw new Error(data.message || 'Reset thất bại');
                 showAdminToast(slot ? `↺ Đã khôi phục mặc định cho [${slot}]` : '↺ Đã khôi phục toàn bộ 7 clip V4 mặc định!', 'info', 2800);
             } catch (err) {
-                showAdminToast('❌ Lỗi khôi phục WebM: ' + err.message, 'error', 4000);
+                showAdminToast('Lỗi khôi phục WebM: ' + err.message, 'error', 4000);
             }
         }
 
@@ -5081,7 +5106,7 @@
                             <input type="range" id="teamOverlap${team.id}" min="10" max="50" value="${team.avatarOverlap || 10}" style="width:100%" oninput="document.getElementById('lblTeamOverlap${team.id}').innerText=this.value" onchange="saveTeamAvatarSettings(${team.id})">
                             <label style="color:#0abde3;">${window.t("adm_ts_offsetx", currentGlobalLang)}<span id="lblTeamOffsetX${team.id}">${team.avatarOffsetX || 0}</span>%):</label>
                             <input type="range" id="teamOffsetX${team.id}" min="-100" max="100" value="${team.avatarOffsetX || 0}" style="width:100%" oninput="document.getElementById('lblTeamOffsetX${team.id}').innerText=this.value" onchange="saveTeamAvatarSettings(${team.id})">
-                            <label style="color:#ff9f43; display:block; margin-top:10px; font-weight:bold;">📷 Đổi ảnh đại diện:</label>
+                            <label style="color:#ff9f43; display:block; margin-top:10px; font-weight:bold;">Đổi ảnh đại diện:</label>
                             <input type="file" accept="image/png, image/jpeg" style="font-size: 11px; margin-top: 3px; color: #a4b0be; width: 100%;" onchange="uploadTeamAvatar(event, ${team.id})">
                         </div>
                     `;
@@ -5121,7 +5146,7 @@
                 const nextUpTeam = state.turnOrder.length > 0 ? state.teams.find(t => t.id === state.turnOrder[0]) : null;
                 const autoLabel = nextUpTeam
                     ? `-- Tự động theo Lượt (Tiếp: ${nextUpTeam.name}) --`
-                    : '🏁 Tất cả các đội đã thi xong';
+                    : 'Tất cả các đội đã thi xong';
 
                 if (mainSel.options.length - 1 !== state.teams.length || (mainSel.options[0] && mainSel.options[0].value !== '-1')) {
                     mainSel.innerHTML = `<option value="-1">${autoLabel}</option>`;
@@ -5214,7 +5239,7 @@
             const isZeroOfN = Boolean(!q.active && state.lockedPackage && state.lockedPackage.currentIndex === -1);
             if (isZeroOfN) {
                 const totalQ = (state.lockedPackage.questions && state.lockedPackage.questions.length) || 3;
-                document.getElementById('adminQText').innerText = `📦 Đã chốt gói (0/${totalQ}) — Chưa mở câu nào. Bấm "🚀 MỞ CÂU 1 (0/${totalQ})" để bắt đầu.`;
+                document.getElementById('adminQText').innerText = `Đã chốt gói (0/${totalQ}) — Chưa mở câu nào. Bấm " MỞ CÂU 1 (0/${totalQ})" để bắt đầu.`;
                 document.getElementById('adminAText').innerText = '—';
             } else {
                 document.getElementById('adminQText').innerText = q.text || t("adm_empty", language);
@@ -5411,7 +5436,7 @@
                 if (buzzTimeEl) {
                     let bTimeNum = state.buzzTimes ? state.buzzTimes[team.id] : undefined;
                     if (typeof bTimeNum === 'number') {
-                        buzzTimeEl.innerHTML = `⏱ ${(bTimeNum / 1000).toFixed(3)}s`;
+                        buzzTimeEl.innerHTML = ` ${(bTimeNum / 1000).toFixed(3)}s`;
                         buzzTimeEl.style.color = '#feca57';
                         buzzTimeEl.style.fontWeight = 'bold';
                     } else {
@@ -5739,13 +5764,13 @@
             if (!list) return;
             let html = '';
             if (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
-                html += `<div style="margin-bottom:8px; color:#0abde3;">🌐 <b>Web Host:</b> <a href="${window.location.origin}" target="_blank" style="color:#0abde3; text-decoration:underline;"><b>${window.location.origin}</b></a></div>`;
+                html += `<div style="margin-bottom:8px; color:#0abde3;"> <b>Web Host:</b> <a href="${window.location.origin}" target="_blank" style="color:#0abde3; text-decoration:underline;"><b>${window.location.origin}</b></a></div>`;
             }
             if (latestLanIps.length > 0) {
-                html += latestLanIps.map(ip => `<div style="margin-bottom:5px; color:#10ac84;">👉 <b>http://${ip}:39281</b></div>`).join('');
+                html += latestLanIps.map(ip => `<div style="margin-bottom:5px; color:#10ac84;"> <b>http://${ip}:39281</b></div>`).join('');
             }
             if (desktopLanAdminPin) {
-                html += `<div style="margin-top:6px; padding-top:6px; border-top:1px dashed rgba(255,255,255,0.15); color:#fbbf24;">🔐 <b>Mã PIN Admin/MC LAN:</b> <code style="font-size:13px; color:#fff; background:rgba(0,0,0,0.4); padding:2px 6px; border-radius:4px;">${desktopLanAdminPin}</code></div>`;
+                html += `<div style="margin-top:6px; padding-top:6px; border-top:1px dashed rgba(255,255,255,0.15); color:#fbbf24;"> <b>Mã PIN Admin/MC LAN:</b> <code style="font-size:13px; color:#fff; background:rgba(0,0,0,0.4); padding:2px 6px; border-radius:4px;">${desktopLanAdminPin}</code></div>`;
             }
             if (!html) {
                 html = `<span style="color:#ff4757;">${t('adm_ip_none', currentGlobalLang)}</span>`;
@@ -5780,7 +5805,7 @@
 
                 if (warningArea) {
                     if (data.warning) {
-                        warningArea.innerText = "⚠️ " + data.warning;
+                        warningArea.innerText = " " + data.warning;
                         warningArea.style.display = 'block';
                     } else {
                         warningArea.style.display = 'none';
@@ -5965,7 +5990,7 @@
             document.body.removeChild(a);
             URL.revokeObjectURL(jsonUrl);
 
-            alert('✅ Đã xuất và lưu trữ toàn bộ lịch sử trận đấu thành công!');
+            alert('Đã xuất và lưu trữ toàn bộ lịch sử trận đấu thành công!');
         }
 
     </script>
@@ -5975,8 +6000,8 @@
         <div style="background: #2f3542; padding: 25px; border-radius: 10px; border: 2px solid #576574; max-width: 400px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
             <h3 id="customModalText" style="margin-top: 0; color: #feca57; font-size: 18px; line-height: 1.5; font-weight: normal;" data-i18n="adm_modal_title">Thông báo</h3>
             <div style="display: flex; gap: 15px; margin-top: 25px;">
-                <button class="btn-green" id="customModalOk" style="flex: 1; padding: 12px; font-size: 16px;" data-i18n="adm_modal_ok">✅ ĐỒNG Ý</button>
-                <button class="btn-red" id="customModalCancel" style="flex: 1; padding: 12px; font-size: 16px;" data-i18n="adm_modal_cancel">❌ HỦY</button>
+                <button class="btn-green" id="customModalOk" style="flex: 1; padding: 12px; font-size: 16px;" data-i18n="adm_modal_ok">ĐỒNG Ý</button>
+                <button class="btn-red" id="customModalCancel" style="flex: 1; padding: 12px; font-size: 16px;" data-i18n="adm_modal_cancel">HỦY</button>
             </div>
         </div>
     </div>
@@ -5998,10 +6023,10 @@
     <div id="slidePickerModal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 9999; justify-content: center; align-items: center;">
         <div style="background: #2f3542; padding: 20px; border-radius: 10px; width: 90%; max-width: 1000px; height: 80vh; display: flex; flex-direction: column;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
-                <h2 style="margin: 0; color: #fff;">📑 Chọn Slide để Nhảy đến (Jump)</h2>
+                <h2 style="margin: 0; color: #fff;">Chọn Slide để Nhảy đến (Jump)</h2>
                 <div>
-                    <button class="btn-green" onclick="pptRefreshThumbs()" style="margin-right: 10px;">🔄 Làm mới lưới ảnh</button>
-                    <button class="btn-red" onclick="document.getElementById('slidePickerModal').style.display='none'">❌ ĐÓNG</button>
+                    <button class="btn-green" onclick="pptRefreshThumbs()" style="margin-right: 10px;">Làm mới lưới ảnh</button>
+                    <button class="btn-red" onclick="document.getElementById('slidePickerModal').style.display='none'">ĐÓNG</button>
                 </div>
             </div>
             <div id="slidePickerList" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px; overflow-y: auto; flex: 1; padding: 10px; background: #1e272e; border-radius: 8px;">
@@ -6013,7 +6038,7 @@
     <script>
         function showSlidePicker() {
             if (pptTotalSlides === 0) {
-                showAlert('Chưa có bộ Slide nào! Hãy bấm nút "📤 Tải PDF / Ảnh" để tải bộ slide lên trước.');
+                showAlert('Chưa có bộ Slide nào! Hãy bấm nút " Tải PDF / Ảnh" để tải bộ slide lên trước.');
                 return;
             }
             const modal = document.getElementById('slidePickerModal');
@@ -6123,7 +6148,7 @@
             document.body.removeChild(a);
             URL.revokeObjectURL(jsonUrl);
 
-            alert('✅ Đã xuất và lưu trữ toàn bộ lịch sử trận đấu thành công!');
+            alert('Đã xuất và lưu trữ toàn bộ lịch sử trận đấu thành công!');
         }
 
     </script>
@@ -6211,7 +6236,7 @@
             document.body.removeChild(a);
             URL.revokeObjectURL(jsonUrl);
 
-            alert('✅ Đã xuất và lưu trữ toàn bộ lịch sử trận đấu thành công!');
+            alert('Đã xuất và lưu trữ toàn bộ lịch sử trận đấu thành công!');
         }
 
     </script>
@@ -6768,7 +6793,111 @@
         function tbPause() { socket.emit('tieBreakPauseTimer'); }
         function tbResetCurrentTimer() { socket.emit('tieBreakResetTimer'); }
         function tbJudgeCorrect() { socket.emit('tieBreakJudgeCorrect'); }
+        let tbEditingIndex = -1;
+        function tbToggleImportForm() {
+            const el = document.getElementById('tbImportFormWrap');
+            if (!el) return;
+            el.style.display = (el.style.display === 'none' || !el.style.display) ? 'flex' : 'none';
+        }
+        function tbParseTextLines(rawText) {
+            const lines = String(rawText || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+            const items = [];
+            for (const line of lines) {
+                const parts = line.includes('|') ? line.split('|') : (line.includes('\t') ? line.split('\t') : [line]);
+                const q = (parts[0] || '').trim();
+                const a = (parts[1] || '').trim();
+                const topic = (parts[2] || '').trim() || 'Nhập ngoài';
+                if (q) items.push({ q, a, topic });
+            }
+            return items;
+        }
+        function tbImportFromText() {
+            const ta = document.getElementById('tbImportTextInput');
+            const rep = Boolean(document.getElementById('tbImportReplaceChk')?.checked);
+            const items = tbParseTextLines(ta ? ta.value : '');
+            if (items.length === 0) {
+                showAdminToast('Chưa có dòng câu hỏi hợp lệ để nhập.', 'warning', 2800);
+                return;
+            }
+            socket.emit('tieBreakImportQuestions', { items, replace: rep });
+            if (ta) ta.value = '';
+            tbToggleImportForm();
+            showAdminToast(`Đã nhập ${items.length} câu hỏi phụ.`, 'success', 2600);
+        }
+        function tbHandleImportFile(ev) {
+            const file = ev && ev.target && ev.target.files && ev.target.files[0];
+            if (!file) return;
+            const rep = Boolean(document.getElementById('tbImportReplaceChk')?.checked);
+            const ext = (file.name.split('.').pop() || '').toLowerCase();
+            if (ext === 'txt' || ext === 'csv') {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const items = tbParseTextLines(reader.result || '');
+                    if (items.length === 0) { showAdminToast('File không có câu hỏi hợp lệ.', 'warning', 2800); return; }
+                    socket.emit('tieBreakImportQuestions', { items, replace: rep });
+                    tbToggleImportForm();
+                    showAdminToast(`Đã nhập ${items.length} câu từ ${file.name}.`, 'success', 2600);
+                };
+                reader.readAsText(file, 'utf-8');
+            } else if (typeof XLSX !== 'undefined') {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+                        const ws = wb.Sheets[wb.SheetNames[0]];
+                        const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+                        const items = [];
+                        rows.forEach((r, rIdx) => {
+                            if (!Array.isArray(r) || r.length === 0) return;
+                            const c0 = String(r[0] || '').trim();
+                            const c1 = String(r[1] || '').trim();
+                            const c2 = String(r[2] || '').trim();
+                            if (!c0) return;
+                            if (rIdx === 0 && /^(câu hỏi|question|stt|nội dung)/i.test(c0)) return;
+                            if (/^\d+$/.test(c0) && c1) {
+                                items.push({ q: c1, a: c2, topic: String(r[3] || '').trim() || 'Excel' });
+                            } else {
+                                items.push({ q: c0, a: c1, topic: c2 || 'Excel' });
+                            }
+                        });
+                        if (items.length === 0) { showAdminToast('Không tìm thấy câu hỏi trong file Excel.', 'warning', 2800); return; }
+                        socket.emit('tieBreakImportQuestions', { items, replace: rep });
+                        tbToggleImportForm();
+                        showAdminToast(`Đã nhập ${items.length} câu từ ${file.name}.`, 'success', 2600);
+                    } catch (err) {
+                        showAdminToast('Lỗi đọc file Excel: ' + err.message, 'error', 3200);
+                    }
+                };
+                reader.readAsArrayBuffer(file);
+            } else {
+                showAdminToast('Thư viện đọc Excel chưa sẵn sàng — hãy dán trực tiếp vào ô văn bản.', 'warning', 3200);
+            }
+            ev.target.value = '';
+        }
+        function tbStartEditQuestion(idx) {
+            tbEditingIndex = idx;
+            if (currentState) syncTieBreakUI(currentState);
+        }
+        function tbCancelEditQuestion() {
+            tbEditingIndex = -1;
+            if (currentState) syncTieBreakUI(currentState);
+        }
+        function tbSaveEditQuestion(idx) {
+            const qEl = document.getElementById('tbEditQ_' + idx);
+            const aEl = document.getElementById('tbEditA_' + idx);
+            const tEl = document.getElementById('tbEditT_' + idx);
+            const qVal = qEl ? qEl.value.trim() : '';
+            if (!qVal) { showAdminToast('Nội dung câu hỏi không được để trống.', 'warning', 2500); return; }
+            socket.emit('tieBreakUpdateQuestion', {
+                index: idx,
+                q: qVal,
+                a: aEl ? aEl.value.trim() : '',
+                topic: tEl ? tEl.value.trim() : ''
+            });
+            tbEditingIndex = -1;
+        }
         function tbJudgeWrong() { socket.emit('tieBreakJudgeWrong', { autoResume: false }); }
+        function tbJudgeWrongAndResume() { socket.emit('tieBreakJudgeWrong', { autoResume: true }); }
         function tbExitMode() {
             manualTieBreakUnlocked = false;
             socket.emit('tieBreakExit');
@@ -6951,9 +7080,11 @@
             }
             const cBtn = document.getElementById('tbBtnCorrect');
             const wBtn = document.getElementById('tbBtnWrong');
+            const wrBtn = document.getElementById('tbBtnWrongResume');
             const hasBuzz = state.buzzedTeam != null && tb.active && !tb.winnerTeamId;
             if (cBtn) { cBtn.disabled = !hasBuzz; cBtn.style.opacity = hasBuzz ? '1' : '0.42'; }
             if (wBtn) { wBtn.disabled = !hasBuzz; wBtn.style.opacity = hasBuzz ? '1' : '0.42'; }
+            if (wrBtn) { wrBtn.disabled = !hasBuzz; wrBtn.style.opacity = hasBuzz ? '1' : '0.42'; }
 
             const durSel = document.getElementById('tbDurationSelect');
             if (durSel && document.activeElement !== durSel) durSel.value = String(Math.round(totalMs / 1000));
@@ -6974,19 +7105,37 @@
                 } else {
                     qListEl.innerHTML = list.map((item, idx) => {
                         const isCur = isQOpen && q.idx === idx;
+                        const safeQ = String(item.q || '').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+                        const safeA = String(item.a || '').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+                        const safeT = String(item.topic || '').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+                        if (tbEditingIndex === idx) {
+                            return `<div class="tb-q-item active-q" style="flex-direction:column; align-items:stretch; gap:6px;">
+                                <div style="font-size:11px; font-weight:800; color:#67e8f9;">Sửa Câu ${idx+1}</div>
+                                <textarea id="tbEditQ_${idx}" rows="2" style="width:100%; margin:0; padding:6px 8px; font-size:12px;">${safeQ}</textarea>
+                                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                                    <input type="text" id="tbEditA_${idx}" value="${safeA}" placeholder="Đáp án..." style="flex:1.5; min-width:140px; margin:0; padding:5px 8px; font-size:12px;">
+                                    <input type="text" id="tbEditT_${idx}" value="${safeT}" placeholder="Chủ đề" style="flex:0.7; min-width:90px; margin:0; padding:5px 8px; font-size:12px;">
+                                    <button type="button" class="audio-mini-btn trigger" onclick="tbSaveEditQuestion(${idx})">Lưu</button>
+                                    <button type="button" class="audio-mini-btn" onclick="tbCancelEditQuestion()">Hủy</button>
+                                </div>
+                            </div>`;
+                        }
                         return `<div class="tb-q-item ${item.used ? 'used' : ''} ${isCur ? 'active-q' : ''}">
                             <div style="min-width:0; flex:1;">
                                 <div style="display:flex; align-items:center; gap:6px; margin-bottom:3px; flex-wrap:wrap;">
                                     <span style="font-size:11px; font-weight:800; color:#67e8f9;">Câu ${idx+1}</span>
-                                    ${item.topic ? `<span style="font-size:10.5px; padding:1px 7px; border-radius:99px; background:rgba(148,163,184,0.16); color:#cbd5e1; font-weight:600;">${item.topic}</span>` : ''}
+                                    ${item.topic ? `<span style="font-size:10.5px; padding:1px 7px; border-radius:99px; background:rgba(148,163,184,0.16); color:#cbd5e1; font-weight:600;">${safeT}</span>` : ''}
                                     ${item.used ? '<span style="font-size:10.5px; color:#94a3b8;">(Đã mở)</span>' : ''}
                                 </div>
-                                <div style="font-size:12.5px; font-weight:600; color:#f1f5f9; line-height:1.38;">${item.q}</div>
-                                <div style="font-size:11.5px; color:#6ee7b7; margin-top:3px;">Đáp án: ${item.a || '—'}</div>
+                                <div style="font-size:12.5px; font-weight:600; color:#f1f5f9; line-height:1.38;">${safeQ}</div>
+                                <div style="font-size:11.5px; color:#6ee7b7; margin-top:3px;">Đáp án: ${safeA || '—'}</div>
                             </div>
                             <div style="display:flex; flex-direction:column; gap:5px; flex-shrink:0;">
                                 <button type="button" class="audio-mini-btn trigger" onclick="tbOpenQuestionByIndex(${idx})">Mở câu</button>
-                                <button type="button" class="audio-mini-btn stop" onclick="tbDeleteQuestion(${idx})" title="Xóa">${SVG_TRASH}</button>
+                                <div style="display:flex; gap:4px;">
+                                    <button type="button" class="audio-mini-btn" onclick="tbStartEditQuestion(${idx})" title="Sửa nhanh">Sửa</button>
+                                    <button type="button" class="audio-mini-btn stop" onclick="tbDeleteQuestion(${idx})" title="Xóa">${SVG_TRASH}</button>
+                                </div>
                             </div>
                         </div>`;
                     }).join('');

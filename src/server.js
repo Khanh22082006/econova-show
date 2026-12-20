@@ -3006,13 +3006,12 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         playSoundInRoom(socket, 'open_question');
     });
 
-    socket.on('tieBreakStartTimer', () => {
-        const state = getActiveState(socket);
+    function runStartOrResumeTieBreakTimer(socket, state) {
         ensureTurnRuleArrays(state);
         const tb = state.tieBreak;
         if (!tb.active || !state.currentQuestion || !state.currentQuestion.active) return;
 
-        const roomPin = socket.currentRoomPin || state.roomPIN || null;
+        const roomPin = (socket && socket.currentRoomPin) || state.roomPIN || null;
         clearTieBreakTimerForRoom(roomPin);
 
         const totalMs = tb.durationMs || 15000;
@@ -3053,7 +3052,7 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
             io.emit('openBuzzer', tbPayload);
             io.emit('startTieBreakCountdown', tbPayload);
         }
-        broadcastState(socket);
+        broadcastState(socket, 'updateState', state);
 
         const key = roomPin || '__DEFAULT__';
         roomTieBreakTimers.set(key, setTimeout(() => {
@@ -3067,6 +3066,44 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
             else io.emit('lockBuzzer');
             broadcastState(null, 'updateState', state);
         }, remMs));
+    }
+
+    socket.on('tieBreakStartTimer', () => {
+        const state = getActiveState(socket);
+        runStartOrResumeTieBreakTimer(socket, state);
+    });
+
+    socket.on('tieBreakUpdateQuestion', (data) => {
+        const state = getActiveState(socket);
+        ensureTurnRuleArrays(state);
+        if (!data || typeof data.index !== 'number') return;
+        const item = state.tieBreak.questions[data.index];
+        if (!item) return;
+        if (typeof data.q === 'string' && data.q.trim()) item.q = data.q.trim();
+        if (typeof data.a === 'string') item.a = data.a.trim();
+        if (typeof data.topic === 'string') item.topic = data.topic.trim() || 'Câu hỏi phụ';
+        broadcastState(socket);
+    });
+
+    socket.on('tieBreakImportQuestions', (data) => {
+        const state = getActiveState(socket);
+        ensureTurnRuleArrays(state);
+        if (!data || !Array.isArray(data.items) || data.items.length === 0) return;
+        const cleaned = data.items
+            .filter(it => it && typeof it.q === 'string' && it.q.trim())
+            .map(it => ({
+                q: it.q.trim(),
+                a: typeof it.a === 'string' ? it.a.trim() : '',
+                topic: typeof it.topic === 'string' && it.topic.trim() ? it.topic.trim() : 'Nhập ngoài',
+                used: false
+            }));
+        if (cleaned.length === 0) return;
+        if (data.replace) {
+            state.tieBreak.questions = cleaned;
+        } else {
+            state.tieBreak.questions.push(...cleaned);
+        }
+        broadcastState(socket);
     });
 
     socket.on('tieBreakPauseTimer', () => {
@@ -3133,12 +3170,12 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         broadcastState(socket);
         playSoundInRoom(socket, 'wrong');
 
-        // Nếu Admin bật autoResume và vẫn còn đội đủ điều kiện & còn thời gian -> tự chạy tiếp sau 900ms!
+        // Nếu Admin bấm "Sai & Chạy tiếp" và vẫn còn đội đủ điều kiện & còn thời gian -> tự chạy tiếp sau 850ms!
         const remainingElig = tb.eligibleTeamIds.filter(id => !tb.eliminatedTeamIds.includes(Number(id)));
         if (data && data.autoResume && remainingElig.length > 0 && tb.remainingMs > 200) {
             setTimeout(() => {
-                if (state.tieBreak && state.tieBreak.active && state.buzzedTeam === null && !state.currentQuestion.resolved) {
-                    socket.emit('tieBreakAutoResumeHint');
+                if (state.tieBreak && state.tieBreak.active && state.buzzedTeam === null && state.currentQuestion && state.currentQuestion.active && !state.currentQuestion.resolved) {
+                    runStartOrResumeTieBreakTimer(socket, state);
                 }
             }, 850);
         }

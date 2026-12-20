@@ -1008,3 +1008,10 @@ html.o3d-hud-on #ovTT .lm-timer-bar-container {
 #ovSettingsBtn:hover {
     opacity: 0.9 !important;
 }
+
+/* Tie-Break eliminated team dimming (5A) */
+.ov-score-chip.tb-eliminated {
+    opacity: 0.36 !important;
+    filter: grayscale(0.8) brightness(0.72);
+    transition: opacity 0.25s ease, filter 0.25s ease;
+}

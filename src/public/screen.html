@@ -491,14 +491,18 @@
         font-display: swap;
     }
 
+        .team-card.tb-eliminated,
+        .player-poly.tb-eliminated {
+            opacity: 0.36 !important;
+            filter: grayscale(0.8) brightness(0.72);
+            transition: opacity 0.25s ease, filter 0.25s ease;
+        }
     </style>
     <script src="qrcode.min.js"></script>
     <script src="/shared.js"></script>
     <script src="/app.js"></script>
     <link rel="stylesheet" href="/o27/o27_host.css">
     <script src="/o27/o27_host.js" defer></script>
-    <link rel="stylesheet" href="/tiebreak_stage.css?v=1">
-    <script src="/tiebreak_stage.js?v=1" defer></script>
 </head>
 <body class="default main-screen">
     <div id="qrCodeOverlay" onclick="this.style.display='none'">
@@ -1138,18 +1142,15 @@
                 const elapsedMs = data.elapsedMs || 0;
                 const startProg = Math.max(0, Math.min(0.99, elapsedMs / totalMs));
                 playTieBreakCountdownAudio(elapsedMs, totalMs);
-                if (window.EconovaTieBreakStage) window.EconovaTieBreakStage.onStartCountdown(data);
-                if (window.EconovaO27) window.EconovaO27.onStartCountdown(remSec, true, startProg);
+                runCountdownBar(remSec, true, startProg);
             });
             socket.on('pauseCountdown', () => {
                 pauseTieBreakAudio();
                 stopCountdownAudio();
-                if (window.EconovaTieBreakStage) window.EconovaTieBreakStage.onPauseCountdown();
             });
             socket.on('stopCountdown', () => {
                 stopTieBreakAudio();
                 stopCountdownAudio();
-                if (window.EconovaTieBreakStage) window.EconovaTieBreakStage.onStopCountdown();
             });
         }
 
@@ -1512,20 +1513,22 @@
             if (activeCircleAsc) activeCircleAsc.classList.remove('active-pulse');
         }
 
-        function runCountdownBar(seconds, isBuzzer) {
-            if (window.EconovaO27) window.EconovaO27.onStartCountdown(seconds, Boolean(isBuzzer));
+        function runCountdownBar(seconds, isBuzzer, startProgress = 0) {
+            const startProg = Math.max(0, Math.min(0.99, Number(startProgress) || 0));
+            const initialPct = startProg * 100;
+            if (window.EconovaO27) window.EconovaO27.onStartCountdown(seconds, Boolean(isBuzzer), startProg);
             var els = getTimerEls();
             if (els.c) els.c.style.display = (els.c.id === 'timerContainerDefault' || els.c.id === 'timerContainerV3') ? 'flex' : 'block';
             if (els.b) {
                 els.b.style.transition = 'none';
-                els.b.style.width = '0%';
+                els.b.style.width = initialPct + '%';
                 els.b.offsetHeight; // trigger reflow
                 els.b.style.transition = 'width 0.05s linear';
                 els.b.classList.remove('warning');
                 if (els.b.id !== 'timerBarV3') els.b.style.background = isBuzzer ? 'linear-gradient(90deg, #d97706, #fbbf24)' : '';
                 var handle = els.b.querySelector('#timerHandleV3');
                 if (handle) {
-                    handle.style.display = 'none';
+                    handle.style.display = initialPct > 0 ? 'block' : 'none';
                     handle.style.animation = 'pulse-timer-v3 0.6s infinite alternate';
                     handle.style.animationPlayState = 'running';
                 }
@@ -1534,19 +1537,19 @@
             if (ind) {
                 ind.style.display = 'block';
                 ind.style.transition = 'none';
-                ind.style.left = '0%';
+                ind.style.left = initialPct + '%';
                 ind.offsetHeight; // trigger reflow
                 ind.style.transition = 'left 0.05s linear';
                 ind.classList.add('active-pulse');
             }
             
             var startTime = Date.now();
-            var duration = (parseInt(seconds, 10) || 5) * 1000;
+            var duration = Math.max(150, (Number(seconds) || 5) * 1000);
             
             clearInterval(timerInterval);
             timerInterval = setInterval(() => {
                 var elapsed = Date.now() - startTime;
-                var percent = (elapsed / duration) * 100;
+                var percent = initialPct + (elapsed / duration) * (100 - initialPct);
                 var remaining = duration - elapsed;
                 
                 if (els.b) {
@@ -1771,23 +1774,34 @@
             if (window.EconovaO27) {
                 window.EconovaO27.handleState(state);
             }
-            if (window.EconovaTieBreakStage) {
-                window.EconovaTieBreakStage.handleState(state);
-            }
+
+            var tbState = state.tieBreak || {};
+            var isTBQuestion = Boolean(tbState.active && state.currentQuestion && state.currentQuestion.active && state.currentQuestion.isTieBreak);
+            var tbEligIds = isTBQuestion && Array.isArray(tbState.eligibleTeamIds) ? tbState.eligibleTeamIds.map(Number) : [];
+            var tbElimIds = isTBQuestion && Array.isArray(tbState.eliminatedTeamIds) ? tbState.eliminatedTeamIds.map(Number) : [];
+            var displayTeams = (isTBQuestion && tbEligIds.length > 0)
+                ? state.teams.filter(t => tbEligIds.includes(Number(t.id)))
+                : state.teams;
+            if (!displayTeams || displayTeams.length === 0) displayTeams = state.teams;
 
             var html = '';
-            state.teams.forEach(team => {
+            displayTeams.forEach(team => {
                 var isMain = false;
-                if (state.currentQuestion && state.currentQuestion.active) {
-                    isMain = (state.currentQuestion.mainTeamId === team.id);
-                } else {
-                    isMain = (state.turnOrder && state.turnOrder.length > 0 && state.turnOrder[0] === team.id);
+                if (!isTBQuestion) {
+                    if (state.currentQuestion && state.currentQuestion.active) {
+                        isMain = (state.currentQuestion.mainTeamId === team.id);
+                    } else {
+                        isMain = (state.turnOrder && state.turnOrder.length > 0 && state.turnOrder[0] === team.id);
+                    }
                 }
                 
-                var isBuzzed = state.buzzedTeam === team.id;
+                var isWinnerTB = isTBQuestion && tbState.winnerTeamId != null && Number(tbState.winnerTeamId) === Number(team.id);
+                var isBuzzed = (state.buzzedTeam === team.id) || isWinnerTB;
+                var isElimTB = isTBQuestion && tbElimIds.includes(Number(team.id));
                 var classes = 'team-card';
                 if (isMain) classes += ' is-main';
                 if (isBuzzed) classes += ' buzzed';
+                if (isElimTB) classes += ' tb-eliminated';
                 
                 var teamNameDisplay = team.name;
 
@@ -2223,11 +2237,18 @@
                 
                 if (q.active) {
                     if (defQPoints && currentTheme === 'default') {
-                        var isMode1 = Boolean((state.lockedPackage && state.lockedPackage.mode === 1) || (state.pendingPackage && state.pendingPackage.mode === 1));
-                        defQPoints.style.display = isMode1 ? 'block' : 'none';
-                        defQPoints.textContent = ptsVal ? `${ptsVal} ${textPts}` : '';
+                        if (q.isTieBreak) {
+                            defQPoints.style.display = 'block';
+                            defQPoints.textContent = `CÂU HỎI PHỤ #${q.tieBreakNumber || 1}`;
+                        } else {
+                            var isMode1 = Boolean((state.lockedPackage && state.lockedPackage.mode === 1) || (state.pendingPackage && state.pendingPackage.mode === 1));
+                            defQPoints.style.display = isMode1 ? 'block' : 'none';
+                            defQPoints.textContent = ptsVal ? `${ptsVal} ${textPts}` : '';
+                        }
                     }
-                    if (ascQPoints && currentTheme === 'ascend_2026') ascQPoints.textContent = ptsVal ? `${ptsVal} ${textPts}` : '';
+                    if (ascQPoints && currentTheme === 'ascend_2026') {
+                        ascQPoints.textContent = q.isTieBreak ? `CÂU HỎI PHỤ #${q.tieBreakNumber || 1}` : (ptsVal ? `${ptsVal} ${textPts}` : '');
+                    }
                 } else {
                     if (defQPoints) defQPoints.textContent = '';
                     if (ascQPoints) ascQPoints.textContent = '';
@@ -2271,11 +2292,13 @@
                             return `<div class="ascend-pts-chip${isActive ? ' active-pts' : ''}" style="background:${isActive ? 'linear-gradient(135deg, #5bd4ff 0%, #24b0ff 100%)' : 'rgba(255,255,255,0.85)'}; color:${isActive ? '#07131f' : '#000000'}; width:${chipWidthPercent}; flex:0 0 ${chipWidthPercent}; max-width:${chipWidthPercent};">${label}</div>`;
                         }).join('');
                     } else {
-                        var labelText = ptsVal ? `${ptsVal} ${textPts}` : '';
+                        var labelText = (q && q.active && q.isTieBreak)
+                            ? `CÂU HỎI PHỤ #${q.tieBreakNumber || 1}`
+                            : (ptsVal ? `${ptsVal} ${textPts}` : '');
                         if (labelText) {
                             ascendPtsBox.style.display = 'flex';
                             ascendPtsBox.style.setProperty('--ascend-chip-count', '1');
-                            ascendPtsBox.innerHTML = `<div class="ascend-pts-chip active-pts" style="background:linear-gradient(135deg, #5bd4ff 0%, #24b0ff 100%); color:#07131f; width:100%; height:100%; font-size:24px; font-weight:900; display:flex; align-items:center; justify-content:center; flex: 1 1 100%; max-width: 100%;">${labelText}</div>`;
+                            ascendPtsBox.innerHTML = `<div class="ascend-pts-chip active-pts" style="background:linear-gradient(135deg, #5bd4ff 0%, #24b0ff 100%); color:#07131f; width:100%; height:100%; font-size:${q && q.isTieBreak ? '15px' : '24px'}; padding:0 8px; box-sizing:border-box; font-weight:900; display:flex; align-items:center; justify-content:center; flex: 1 1 100%; max-width: 100%; white-space:nowrap;">${labelText}</div>`;
                         } else {
                             ascendPtsBox.style.display = 'none';
                             ascendPtsBox.style.setProperty('--ascend-chip-count', '1');
@@ -2438,7 +2461,7 @@
                 if (ascendQArea) ascendQArea.style.setProperty('display', 'none', 'important');
                 if (ascendQBox) ascendQBox.style.setProperty('display', 'none', 'important');
                 
-                if (state.lockedPackage != null) {
+                if (state.lockedPackage != null || (qObj && qObj.active && qObj.isTieBreak)) {
                     if (defScoreboard) defScoreboard.style.setProperty('display', 'flex', 'important');
                     if (displayState === 1) {
                         if (defQArea) defQArea.style.setProperty('display', 'none', 'important');
@@ -3280,7 +3303,7 @@ document.addEventListener('DOMContentLoaded', () => {
         var isMode1 = state.settings ? (parseSafeSelectionMode(state.settings.questionSelectionMode) === 1) : true;
         if (state.lockedPackage) isMode1 = (state.lockedPackage.mode === 1);
 
-        if (state.lockedPackage) {
+        if (state.lockedPackage || (q && q.active && q.isTieBreak)) {
             computedMachineState = 2;
             clearTimeout(window.v3TransitionTimeout);
             window.v3TransitionTimeout = null;
@@ -3565,32 +3588,46 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!tv) return;
 
         var topBar = tv.querySelector('.o-top-bar');
-        if (topBar && state.teams) {
-            var pCount = state.teams.length;
+        var v3Tb = state.tieBreak || {};
+        var isV3TB = Boolean(v3Tb.active && state.currentQuestion && state.currentQuestion.active && state.currentQuestion.isTieBreak);
+        var v3EligIds = isV3TB && Array.isArray(v3Tb.eligibleTeamIds) ? v3Tb.eligibleTeamIds.map(Number) : [];
+        var v3ElimIds = isV3TB && Array.isArray(v3Tb.eliminatedTeamIds) ? v3Tb.eliminatedTeamIds.map(Number) : [];
+        var v3Teams = (isV3TB && v3EligIds.length > 0 && state.teams)
+            ? state.teams.filter(t => v3EligIds.includes(Number(t.id)))
+            : (state.teams || []);
+        if (v3Teams.length === 0 && state.teams) v3Teams = state.teams;
+
+        if (topBar && v3Teams.length > 0) {
+            var pCount = v3Teams.length;
             var pBoxSlant = actual_S * (topH / gH); 
             var pTopHtml = '';
             
             var mainTeamId = null;
-            if (state.currentQuestion && state.currentQuestion.active) {
-                mainTeamId = state.currentQuestion.mainTeamId;
-            } else if (state.turnOrder && state.turnOrder.length > 0) {
-                mainTeamId = state.turnOrder[0];
+            if (!isV3TB) {
+                if (state.currentQuestion && state.currentQuestion.active) {
+                    mainTeamId = state.currentQuestion.mainTeamId;
+                } else if (state.turnOrder && state.turnOrder.length > 0) {
+                    mainTeamId = state.turnOrder[0];
+                }
             }
             
             var separatorsHtml = '';
-            var numTeams = state.teams.length;
+            var numTeams = v3Teams.length;
             var topBarWidthVal = gW - scoreW + actual_S - (pad + actual_S/2) + pBoxSlant;
             var W_item = (topBarWidthVal + (numTeams - 1) * pBoxSlant) / numTeams;
             var skewDeg = Math.atan(pBoxSlant / topH) * 180 / Math.PI;
 
-            state.teams.forEach((team, i) => {
+            v3Teams.forEach((team, i) => {
                 var style = `clip-path: polygon(${pBoxSlant}px 0, 100% 0, calc(100% - ${pBoxSlant}px) 100%, 0 100%); margin-left: ${i===0?'0':(-pBoxSlant+'px')}`;
                 
                 var isActive = team.id === mainTeamId;
-                var isBuzzed = state.buzzedTeam === team.id;
+                var isWinTB = isV3TB && v3Tb.winnerTeamId != null && Number(v3Tb.winnerTeamId) === Number(team.id);
+                var isBuzzed = (state.buzzedTeam === team.id) || isWinTB;
+                var isElim = isV3TB && v3ElimIds.includes(Number(team.id));
                 var polyClasses = 'player-poly';
                 if (isActive) polyClasses += ' t-active';
                 if (isBuzzed) polyClasses += ' t-buzzed';
+                if (isElim) polyClasses += ' tb-eliminated';
                 
                 if (isActive) {
                     pTopHtml += `<div class="${polyClasses}" style="${style}"><span class="v3-player-inner" style="display:inline-block; white-space:nowrap; transform-origin:center center;">${team.name}</span></div>`;
@@ -3750,6 +3787,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     </div>`;
                 });
                 ptsHtml = rowsHtml;
+            } else if (isV3TB) {
+                var tbDispText = 'CÂU PHỤ #' + ((state.currentQuestion && state.currentQuestion.tieBreakNumber) || 1);
+                ptsHtml += `<div class="pack-poly active" style="clip-path: polygon(${boxSlant}px 0, 100% 0, calc(100% - ${boxSlant}px) 100%, 0 100%); background: linear-gradient(135deg, #0ea5e9, #1d4ed8); color: #ffffff; width: ${packW}px; max-width: ${packW}px; flex: 0 0 ${packW}px; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 900; height: 100%; box-sizing: border-box;">${tbDispText}</div>`;
             } else if (mode === 1) {
                 var activeQPoints = 10;
                 var activeQIdx = 1;
@@ -3784,9 +3824,11 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             // Key: for Mode 2/3 uses points list; for Mode 1 includes current question to detect changes
             var cqSnap = state.currentQuestion;
-            var structKey = (p && p.questions)
-                ? p.questions.map(q => q.points).join(',')
-                : ('mode1_' + (cqSnap && cqSnap.active ? cqSnap.points + '_' + cqSnap.idx : 'idle'));
+            var structKey = isV3TB
+                ? ('tb_' + ((cqSnap && cqSnap.tieBreakNumber) || 1))
+                : ((p && p.questions)
+                    ? p.questions.map(q => q.points).join(',')
+                    : ('mode1_' + (cqSnap && cqSnap.active ? cqSnap.points + '_' + cqSnap.idx : 'idle')));
             var needRebuild = (pointsArea.getAttribute('data-struct') !== structKey);
 
             if (needRebuild) {
@@ -3929,14 +3971,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
         var scoreMain = document.getElementById('v3ActiveScore');
         if (scoreMain) {
-            var mainTeamId = null;
-            if (state.currentQuestion && state.currentQuestion.active) {
-                mainTeamId = state.currentQuestion.mainTeamId;
-            } else if (state.turnOrder && state.turnOrder.length > 0) {
-                mainTeamId = state.turnOrder[0];
+            if (isV3TB) {
+                var tbScore = v3Teams.length > 0 ? Math.max(...v3Teams.map(t => Number(t.score) || 0)) : '';
+                scoreMain.textContent = tbScore;
+            } else {
+                var mainTeamId = null;
+                if (state.currentQuestion && state.currentQuestion.active) {
+                    mainTeamId = state.currentQuestion.mainTeamId;
+                } else if (state.turnOrder && state.turnOrder.length > 0) {
+                    mainTeamId = state.turnOrder[0];
+                }
+                var mainTeam = (mainTeamId && state.teams) ? state.teams.find(t => t.id === mainTeamId) : null;
+                scoreMain.textContent = mainTeam ? mainTeam.score : '';
             }
-            var mainTeam = (mainTeamId && state.teams) ? state.teams.find(t => t.id === mainTeamId) : null;
-            scoreMain.textContent = mainTeam ? mainTeam.score : '';
             scoreMain.style.boxSizing = 'border-box';
             scoreMain.style.paddingLeft = (actual_S / 2) + 'px';
             scoreMain.style.paddingRight = pad + 'px';

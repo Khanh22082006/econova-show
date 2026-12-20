@@ -419,14 +419,18 @@
         font-display: swap;
     }
 
+        .team-card.tb-eliminated,
+        .player-poly.tb-eliminated {
+            opacity: 0.36 !important;
+            filter: grayscale(0.8) brightness(0.72);
+            transition: opacity 0.25s ease, filter 0.25s ease;
+        }
     </style>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="css/theme_ascend_2026.css">
     <link rel="stylesheet" href="v3_anim.css?v=5">
     <link rel="stylesheet" href="/o27/o27_host.css">
     <script src="/o27/o27_host.js" defer></script>
-    <link rel="stylesheet" href="/tiebreak_stage.css?v=1">
-    <script src="/tiebreak_stage.js?v=1" defer></script>
 </head>
 <body class="default">
     
@@ -816,16 +820,13 @@
             const elapsedMs = data.elapsedMs || 0;
             const startProg = Math.max(0, Math.min(0.99, elapsedMs / totalMs));
             playTieBreakCountdownAudio(elapsedMs, totalMs);
-            if (window.EconovaTieBreakStage) window.EconovaTieBreakStage.onStartCountdown(data);
-            if (window.EconovaO27) window.EconovaO27.onStartCountdown(remSec, true, startProg);
+            runCountdownBar(remSec, true, startProg);
         });
         socket.on('pauseCountdown', () => {
             pauseTieBreakAudio(); stopCountdownAudio();
-            if (window.EconovaTieBreakStage) window.EconovaTieBreakStage.onPauseCountdown();
         });
         socket.on('stopCountdown', () => {
             stopTieBreakAudio(); stopCountdownAudio();
-            if (window.EconovaTieBreakStage) window.EconovaTieBreakStage.onStopCountdown();
         });
 
         // --- SERVER-AUTHORITATIVE ROUND 1 TRANSPARENT OBS HUD ---
@@ -1130,19 +1131,21 @@
             if (activeCircleAsc) activeCircleAsc.classList.remove('active-pulse');
         }
 
-        function runCountdownBar(seconds, isBuzzer) {
-            if (window.EconovaO27) window.EconovaO27.onStartCountdown(seconds, Boolean(isBuzzer));
+        function runCountdownBar(seconds, isBuzzer, startProgress = 0) {
+            const startProg = Math.max(0, Math.min(0.99, Number(startProgress) || 0));
+            const initialPct = startProg * 100;
+            if (window.EconovaO27) window.EconovaO27.onStartCountdown(seconds, Boolean(isBuzzer), startProg);
             let els = getTimerEls();
             if (els.c) els.c.style.display = (els.c.id === 'timerContainerDefault' || els.c.id === 'timerContainerV3') ? 'flex' : 'block';
             if (els.b) {
                 els.b.style.transition = 'none';
-                els.b.style.width = '0%';
+                els.b.style.width = initialPct + '%';
                 els.b.offsetHeight; // trigger reflow
                 els.b.style.transition = 'width 0.05s linear';
                 if (els.b.id !== 'timerBarV3') els.b.style.background = isBuzzer ? 'linear-gradient(90deg, #d97706, #fbbf24)' : '';
                 var handle = els.b.querySelector('#timerHandleV3');
                 if (handle) {
-                    handle.style.display = 'none';
+                    handle.style.display = initialPct > 0 ? 'block' : 'none';
                     handle.style.animation = 'pulse-timer-v3 0.6s infinite alternate';
                     handle.style.animationPlayState = 'running';
                 }
@@ -1151,18 +1154,18 @@
             if (indStart) {
                 indStart.style.display = 'block';
                 indStart.style.transition = 'none';
-                indStart.style.left = '0%';
+                indStart.style.left = initialPct + '%';
                 indStart.offsetHeight; // trigger reflow
                 indStart.style.transition = 'left 0.05s linear';
                 indStart.classList.add('active-pulse');
             }
             let startTime = Date.now();
-            let duration = (parseInt(seconds, 10) || 5) * 1000;
+            let duration = Math.max(150, (Number(seconds) || 5) * 1000);
             
             clearInterval(timerInterval);
             timerInterval = setInterval(() => {
                 let elapsed = Date.now() - startTime;
-                let percent = (elapsed / duration) * 100;
+                let percent = initialPct + (elapsed / duration) * (100 - initialPct);
                 if (percent >= 100) {
                     percent = 100;
                     clearInterval(timerInterval);
@@ -1288,9 +1291,6 @@
             if (window.EconovaO27) {
                 window.EconovaO27.handleState(state);
             }
-            if (window.EconovaTieBreakStage) {
-                window.EconovaTieBreakStage.handleState(state);
-            }
             const v3Wrapper = document.getElementById(typeof isScreen !== 'undefined' && isScreen ? 'v3-wrapper' : 'v3-wrapper-overlay');
             const v3Master = document.getElementById('v3MasterContainer');
             const qArea = document.getElementById('qArea');
@@ -1319,20 +1319,34 @@
 
             if (!state.teams) return;
 
-            // Xử lý Scoreboard Cổ điển/Ascend
+            // Xử lý Scoreboard Cổ điển/Ascend (lọc đúng đội tranh tài Câu hỏi phụ)
+            const tbStateOv = state.tieBreak || {};
+            const isTBOv = Boolean(tbStateOv.active && state.currentQuestion && state.currentQuestion.active && state.currentQuestion.isTieBreak);
+            const tbEligOv = isTBOv && Array.isArray(tbStateOv.eligibleTeamIds) ? tbStateOv.eligibleTeamIds.map(Number) : [];
+            const tbElimOv = isTBOv && Array.isArray(tbStateOv.eliminatedTeamIds) ? tbStateOv.eliminatedTeamIds.map(Number) : [];
+            let displayTeamsOv = (isTBOv && tbEligOv.length > 0)
+                ? state.teams.filter(t => tbEligOv.includes(Number(t.id)))
+                : state.teams;
+            if (!displayTeamsOv || displayTeamsOv.length === 0) displayTeamsOv = state.teams;
+
             let html = '';
-            state.teams.forEach(team => {
+            displayTeamsOv.forEach(team => {
                 let isMain = false;
-                if (state.currentQuestion && state.currentQuestion.active) {
-                    isMain = (state.currentQuestion.mainTeamId === team.id);
-                } else {
-                    isMain = (state.turnOrder && state.turnOrder.length > 0 && state.turnOrder[0] === team.id);
+                if (!isTBOv) {
+                    if (state.currentQuestion && state.currentQuestion.active) {
+                        isMain = (state.currentQuestion.mainTeamId === team.id);
+                    } else {
+                        isMain = (state.turnOrder && state.turnOrder.length > 0 && state.turnOrder[0] === team.id);
+                    }
                 }
                 
-                let isBuzzed = state.buzzedTeam === team.id;
+                let isWinOv = isTBOv && tbStateOv.winnerTeamId != null && Number(tbStateOv.winnerTeamId) === Number(team.id);
+                let isBuzzed = (state.buzzedTeam === team.id) || isWinOv;
+                let isElimOv = isTBOv && tbElimOv.includes(Number(team.id));
                 let classes = 'team-card';
                 if (isMain) classes += ' is-main';
                 if (isBuzzed) classes += ' buzzed';
+                if (isElimOv) classes += ' tb-eliminated';
                 
                 html += `
                     <div class="${classes}" data-team="${team.id}">
@@ -1613,7 +1627,12 @@
                 if (qText) qText.innerHTML = '&nbsp;';
             }
 
-            if (q.active && q.points) {
+            if (q.active && q.isTieBreak) {
+                if (qPoints) {
+                    qPoints.style.display = (currentTheme === 'default') ? 'block' : 'none';
+                    qPoints.textContent = `CÂU HỎI PHỤ #${q.tieBreakNumber || 1}`;
+                }
+            } else if (q.active && q.points) {
                 if (qPoints) {
                     const isMode1 = Boolean((state.lockedPackage && state.lockedPackage.mode === 1) || (state.pendingPackage && state.pendingPackage.mode === 1));
                     qPoints.style.display = (isMode1 && currentTheme === 'default') ? 'block' : 'none';
@@ -1641,7 +1660,11 @@
             if (ascendPtsBox) {
                 if (currentTheme === 'ascend_2026') {
                     const isMode1 = Boolean((state.lockedPackage && state.lockedPackage.mode === 1) || (state.pendingPackage && state.pendingPackage.mode === 1));
-                    if (isMode1) {
+                    if (q && q.active && q.isTieBreak) {
+                        ascendPtsBox.style.display = 'flex';
+                        ascendPtsBox.style.setProperty('--ascend-chip-count', '1');
+                        ascendPtsBox.innerHTML = `<div class="ascend-pts-chip active-pts" style="background:linear-gradient(135deg, #5bd4ff 0%, #24b0ff 100%); color:#07131f; width:100%; height:100%; font-size:15px; padding:0 8px; box-sizing:border-box; font-weight:900; display:flex; align-items:center; justify-content:center; flex: 1 1 100%; max-width: 100%; white-space:nowrap;">CÂU HỎI PHỤ #${q.tieBreakNumber || 1}</div>`;
+                    } else if (isMode1) {
                         ascendPtsBox.style.display = 'flex';
                         ascendPtsBox.style.setProperty('--ascend-chip-count', '1');
                         const ptsVal = (q && q.points !== undefined && q.points !== null) ? (typeof q.points === 'object' ? (q.points.value || q.points.points || q.points.score || parseInt(JSON.stringify(q.points))) : parseInt(q.points) || q.points) : null;
@@ -2451,7 +2474,7 @@ document.addEventListener('DOMContentLoaded', () => {
         var isMode1 = state.settings ? (parseSafeSelectionMode(state.settings.questionSelectionMode) === 1) : true;
         if (state.lockedPackage) isMode1 = (state.lockedPackage.mode === 1);
 
-        if (state.lockedPackage) {
+        if (state.lockedPackage || (q && q.active && q.isTieBreak)) {
             computedMachineState = 2;
             clearTimeout(window.v3TransitionTimeout);
             window.v3TransitionTimeout = null;
@@ -2741,32 +2764,46 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!tv) return;
 
         var topBar = tv.querySelector('.o-top-bar');
-        if (topBar && state.teams) {
-            var pCount = state.teams.length;
+        var v3Tb = state.tieBreak || {};
+        var isV3TB = Boolean(v3Tb.active && state.currentQuestion && state.currentQuestion.active && state.currentQuestion.isTieBreak);
+        var v3EligIds = isV3TB && Array.isArray(v3Tb.eligibleTeamIds) ? v3Tb.eligibleTeamIds.map(Number) : [];
+        var v3ElimIds = isV3TB && Array.isArray(v3Tb.eliminatedTeamIds) ? v3Tb.eliminatedTeamIds.map(Number) : [];
+        var v3Teams = (isV3TB && v3EligIds.length > 0 && state.teams)
+            ? state.teams.filter(t => v3EligIds.includes(Number(t.id)))
+            : (state.teams || []);
+        if (v3Teams.length === 0 && state.teams) v3Teams = state.teams;
+
+        if (topBar && v3Teams.length > 0) {
+            var pCount = v3Teams.length;
             var pBoxSlant = actual_S * (topH / gH); 
             var pTopHtml = '';
             
             var mainTeamId = null;
-            if (state.currentQuestion && state.currentQuestion.active) {
-                mainTeamId = state.currentQuestion.mainTeamId;
-            } else if (state.turnOrder && state.turnOrder.length > 0) {
-                mainTeamId = state.turnOrder[0];
+            if (!isV3TB) {
+                if (state.currentQuestion && state.currentQuestion.active) {
+                    mainTeamId = state.currentQuestion.mainTeamId;
+                } else if (state.turnOrder && state.turnOrder.length > 0) {
+                    mainTeamId = state.turnOrder[0];
+                }
             }
             
             var separatorsHtml = '';
-            var numTeams = state.teams.length;
+            var numTeams = v3Teams.length;
             var topBarWidthVal = gW - scoreW + actual_S - (pad + actual_S/2) + pBoxSlant;
             var W_item = (topBarWidthVal + (numTeams - 1) * pBoxSlant) / numTeams;
             var skewDeg = Math.atan(pBoxSlant / topH) * 180 / Math.PI;
 
-            state.teams.forEach((team, i) => {
+            v3Teams.forEach((team, i) => {
                 var style = `clip-path: polygon(${pBoxSlant}px 0, 100% 0, calc(100% - ${pBoxSlant}px) 100%, 0 100%); margin-left: ${i===0?'0':(-pBoxSlant+'px')}`;
                 
                 var isActive = team.id === mainTeamId;
-                var isBuzzed = state.buzzedTeam === team.id;
+                var isWinTB = isV3TB && v3Tb.winnerTeamId != null && Number(v3Tb.winnerTeamId) === Number(team.id);
+                var isBuzzed = (state.buzzedTeam === team.id) || isWinTB;
+                var isElim = isV3TB && v3ElimIds.includes(Number(team.id));
                 var polyClasses = 'player-poly';
                 if (isActive) polyClasses += ' t-active';
                 if (isBuzzed) polyClasses += ' t-buzzed';
+                if (isElim) polyClasses += ' tb-eliminated';
                 
                 if (isActive) {
                     pTopHtml += `<div class="${polyClasses}" style="${style}"><span class="v3-player-inner" style="display:inline-block; white-space:nowrap; transform-origin:center center;">${team.name}</span></div>`;
@@ -2924,6 +2961,9 @@ document.addEventListener('DOMContentLoaded', () => {
                     </div>`;
                 });
                 ptsHtml = rowsHtml;
+            } else if (isV3TB) {
+                var tbDispText = 'CÂU PHỤ #' + ((state.currentQuestion && state.currentQuestion.tieBreakNumber) || 1);
+                ptsHtml += `<div class="pack-poly active" style="clip-path: polygon(${boxSlant}px 0, 100% 0, calc(100% - ${boxSlant}px) 100%, 0 100%); background: linear-gradient(135deg, #0ea5e9, #1d4ed8); color: #ffffff; width: ${packW}px; max-width: ${packW}px; flex: 0 0 ${packW}px; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 900;">${tbDispText}</div>`;
             } else if (mode === 1) {
                 var activeQPoints = 10;
                 var activeQIdx = 1;
@@ -2943,7 +2983,9 @@ document.addEventListener('DOMContentLoaded', () => {
             pointsArea.style.overflow = 'hidden';
 
             // Key chỉ bao gồm cấu trúc (số cell + điểm) — không bao gồm active state
-            var structKey = (p && p.questions) ? p.questions.map(q => q.points).join(',') : '';
+            var structKey = isV3TB
+                ? ('tb_' + ((state.currentQuestion && state.currentQuestion.tieBreakNumber) || 1))
+                : ((p && p.questions) ? p.questions.map(q => q.points).join(',') : '');
             var needRebuild = (pointsArea.getAttribute('data-struct') !== structKey);
 
             if (needRebuild) {
@@ -3109,14 +3151,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
         var scoreMain = document.getElementById('v3ActiveScore');
         if (scoreMain) {
-            var mainTeamId = null;
-            if (state.currentQuestion && state.currentQuestion.active) {
-                mainTeamId = state.currentQuestion.mainTeamId;
-            } else if (state.turnOrder && state.turnOrder.length > 0) {
-                mainTeamId = state.turnOrder[0];
+            if (isV3TB) {
+                var tbScore = v3Teams.length > 0 ? Math.max(...v3Teams.map(t => Number(t.score) || 0)) : '';
+                scoreMain.textContent = tbScore;
+            } else {
+                var mainTeamId = null;
+                if (state.currentQuestion && state.currentQuestion.active) {
+                    mainTeamId = state.currentQuestion.mainTeamId;
+                } else if (state.turnOrder && state.turnOrder.length > 0) {
+                    mainTeamId = state.turnOrder[0];
+                }
+                var mainTeam = (mainTeamId && state.teams) ? state.teams.find(t => t.id === mainTeamId) : null;
+                scoreMain.textContent = mainTeam ? mainTeam.score : '';
             }
-            var mainTeam = (mainTeamId && state.teams) ? state.teams.find(t => t.id === mainTeamId) : null;
-            scoreMain.textContent = mainTeam ? mainTeam.score : '';
             scoreMain.style.boxSizing = 'border-box';
             scoreMain.style.paddingLeft = (actual_S / 2) + 'px';
             scoreMain.style.paddingRight = pad + 'px';

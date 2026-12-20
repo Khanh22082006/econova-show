@@ -244,24 +244,43 @@
         requestAnimationFrame(() => imgEl.classList.add('visible'));
     }
 
+    function getEffectiveTeams(state) {
+        const allTeams = (state && Array.isArray(state.teams)) ? state.teams : [];
+        const tb = state && state.tieBreak;
+        const q = state && state.currentQuestion;
+        if (tb && tb.active && q && q.isTieBreak) {
+            const elig = Array.isArray(tb.eligibleTeamIds) ? tb.eligibleTeamIds.map(Number) : [];
+            if (elig.length > 0) {
+                const filtered = allTeams.filter(t => elig.includes(Number(t.id)));
+                if (filtered.length > 0) return filtered;
+            }
+        }
+        return allTeams;
+    }
+
     function updatePlateSprites(o27Theme, stageKind, state) {
         if (activeEngine !== 'webm_alpha' || stageKind !== 'question') {
             if (activeSprite) { activeSprite.classList.remove('visible'); activeSprite.style.display = 'none'; }
             if (buzzedSprite) { buzzedSprite.classList.remove('visible'); buzzedSprite.style.display = 'none'; }
             return;
         }
-        const teams = (state && state.teams) || [];
+        const teams = getEffectiveTeams(state);
         const tc = Math.max(2, Math.min(6, teams.length || 4));
         const pkg = state && state.lockedPackage;
         const q = (state && state.currentQuestion) || {};
+        const tb = (state && state.tieBreak) || {};
+        const isTB = Boolean(tb.active && q.isTieBreak);
         const mainTeamId = state.bakeNeutral
             ? null
-            : ((pkg && pkg.mainTeamId) || q.mainTeamId || (state.turnOrder && state.turnOrder[0]));
+            : (isTB ? null : ((pkg && pkg.mainTeamId) || q.mainTeamId || (state.turnOrder && state.turnOrder[0])));
         const activeIdx = mainTeamId != null
             ? teams.findIndex(t => Number(t.id) === Number(mainTeamId))
             : -1;
-        const buzzedIdx = (state && state.buzzedTeam != null)
-            ? teams.findIndex(t => Number(t.id) === Number(state.buzzedTeam))
+        const effBuzzTeam = state && state.buzzedTeam != null
+            ? Number(state.buzzedTeam)
+            : (isTB && tb.winnerTeamId != null ? Number(tb.winnerTeamId) : null);
+        const buzzedIdx = effBuzzTeam != null
+            ? teams.findIndex(t => Number(t.id) === effBuzzTeam)
             : -1;
 
         applyPlateSprite(activeSprite, o27Theme, tc, (activeIdx === buzzedIdx ? -1 : activeIdx), 'active');
@@ -386,9 +405,15 @@
     function buildMappedO27State(state, stageKind) {
         const q = state.currentQuestion || {};
         const pkg = state.lockedPackage;
+        const tb = state.tieBreak || {};
+        const isTB = Boolean(tb.active && q.isTieBreak);
+        const teams = getEffectiveTeams(state);
         const mainTeamId = state.bakeNeutral
             ? null
-            : ((pkg && pkg.mainTeamId) || q.mainTeamId || (state.turnOrder && state.turnOrder[0]) || 1);
+            : (isTB ? null : ((pkg && pkg.mainTeamId) || q.mainTeamId || (state.turnOrder && state.turnOrder[0]) || 1));
+        const effBuzz = state.buzzedTeam != null
+            ? String(state.buzzedTeam)
+            : (isTB && tb.winnerTeamId != null ? String(tb.winnerTeamId) : '');
         const isRevealed = Boolean(q.active && !q.isHidden);
         const pkgList = (pkg && Array.isArray(pkg.questions))
             ? pkg.questions.map(x => ({ points: x.points || 10, result: x.result || null }))
@@ -405,26 +430,26 @@
                 quality: 'ultra'
             },
             matchConfig: {
-                teams: (state.teams || []).map(t => ({
+                teams: teams.map(t => ({
                     id: t.id,
                     name: t.name,
                     score: t.score
                 }))
             },
             buzzer: {
-                buzzedTeam: state.buzzedTeam != null ? String(state.buzzedTeam) : ''
+                buzzedTeam: effBuzz
             },
-            players: (state.teams || []).map(t => ({
+            players: teams.map(t => ({
                 id: t.id,
                 name: t.name,
                 score: t.score
             })),
             veDich: {
-                phase: stageKind === 'package' ? 'choosing' : (state.buzzedTeam ? 'stealing' : 'question'),
+                phase: stageKind === 'package' ? 'choosing' : (effBuzz ? 'stealing' : 'question'),
                 currentPlayer: state.bakeNeutral ? null : mainTeamId,
                 currentQIndex: isRevealed ? (pkg ? pkg.currentIndex : 0) : -1,
                 layoutRevealed: stageKind === 'question',
-                packages: { [mainTeamId || 1]: pkgList },
+                packages: { [mainTeamId || (teams[0] && teams[0].id) || 1]: pkgList },
                 hopeStar: { active: Boolean(q.isHopeStar) }
             }
         };
@@ -534,12 +559,16 @@
 
         const q = state.currentQuestion || {};
         const pkg = state.lockedPackage;
-        const teams = state.teams || [];
+        const tb = state.tieBreak || {};
+        const isTB = Boolean(tb.active && q.isTieBreak);
+        const teams = getEffectiveTeams(state);
+        const elimIds = isTB && Array.isArray(tb.eliminatedTeamIds) ? tb.eliminatedTeamIds.map(Number) : [];
         const isRevealed = Boolean(q.active && !q.isHidden);
         const mainTeamId = state.bakeNeutral
             ? null
-            : ((pkg && pkg.mainTeamId) || q.mainTeamId || (state.turnOrder && state.turnOrder[0]));
+            : (isTB ? null : ((pkg && pkg.mainTeamId) || q.mainTeamId || (state.turnOrder && state.turnOrder[0])));
         const activeTeam = teams.find(t => Number(t.id) === Number(mainTeamId));
+        const tiedLeaderScore = teams.length > 0 ? Math.max(...teams.map(t => Number(t.score) || 0)) : 0;
         const pkgs = (pkg && Array.isArray(pkg.questions)) ? pkg.questions : (q.active ? [{ points: q.points || 10 }] : []);
 
         for (let i = 0; i < 5; i++) {
@@ -568,7 +597,7 @@
         }
 
         const capPillsHtml = (q && q.isTieBreak)
-            ? `<span class="o3d-cap-pkg current" style="width:auto;padding:0 16px;letter-spacing:0.6px;white-space:nowrap;">⚡ CÂU HỎI PHỤ #${q.tieBreakNumber || 1}</span>`
+            ? `<span class="o3d-cap-pkg current" style="width:auto;padding:0 16px;letter-spacing:0.6px;white-space:nowrap;">CÂU HỎI PHỤ #${q.tieBreakNumber || 1}</span>`
             : pkgs.map((p, i) => `<span class="o3d-cap-pkg${pkgClassSuffix(pkg, p, i, isRevealed)}">${p.points}</span>`).join('');
         const lfCenterCap = document.getElementById('lfCenterCap');
         if (lfCenterCap) {
@@ -603,8 +632,10 @@
                 if (!card) return;
                 card.dataset.t = String(t.id);
                 const isAct = mainTeamId != null && Number(t.id) === Number(mainTeamId);
-                const isBuz = state.buzzedTeam != null && Number(state.buzzedTeam) === Number(t.id);
-                card.className = 'lf-bb-card' + (isAct ? ' active' : '') + (isBuz ? ' buzzed' : '');
+                const isWinner = isTB && tb.winnerTeamId != null && Number(t.id) === Number(tb.winnerTeamId);
+                const isBuz = (state.buzzedTeam != null && Number(state.buzzedTeam) === Number(t.id)) || isWinner;
+                const isElim = isTB && elimIds.includes(Number(t.id));
+                card.className = 'lf-bb-card' + (isAct ? ' active' : '') + (isBuz ? ' buzzed' : '') + (isElim ? ' tb-eliminated' : '');
                 const nameEl = card.querySelector('.lf-bb-name');
                 if (nameEl) nameEl.textContent = t.name;
                 const scoreEl = card.querySelector('.lf-bb-score');
@@ -618,8 +649,8 @@
         const curPts = isRevealed && q.points ? q.points : (pkgs[0]?.points || 10);
         const lfMainPill = document.getElementById('lfMainScorePill');
         const lfMainVal = document.getElementById('lfMainScoreVal');
-        if (lfMainPill) lfMainPill.textContent = isRevealed ? `${curPts} ĐIỂM` : '';
-        if (lfMainVal) applyRollingScore(lfMainVal, 'd_main', activeTeam ? (activeTeam.score ?? 0) : '—');
+        if (lfMainPill) lfMainPill.textContent = isTB ? `CÂU PHỤ #${q.tieBreakNumber || 1}` : (isRevealed ? `${curPts} ĐIỂM` : '');
+        if (lfMainVal) applyRollingScore(lfMainVal, 'd_main', isTB ? tiedLeaderScore : (activeTeam ? (activeTeam.score ?? 0) : '—'));
 
         const hopeActive = Boolean(q.isHopeStar);
         const lfStar = document.getElementById('lfHopeStar');
@@ -674,12 +705,16 @@
 
         const q = state.currentQuestion || {};
         const pkg = state.lockedPackage;
-        const teams = state.teams || [];
+        const tb = state.tieBreak || {};
+        const isTB = Boolean(tb.active && q.isTieBreak);
+        const teams = getEffectiveTeams(state);
+        const elimIds = isTB && Array.isArray(tb.eliminatedTeamIds) ? tb.eliminatedTeamIds.map(Number) : [];
         const isRevealed = Boolean(q.active && !q.isHidden);
         const mainTeamId = state.bakeNeutral
             ? null
-            : ((pkg && pkg.mainTeamId) || q.mainTeamId || (state.turnOrder && state.turnOrder[0]));
+            : (isTB ? null : ((pkg && pkg.mainTeamId) || q.mainTeamId || (state.turnOrder && state.turnOrder[0])));
         const activeTeam = teams.find(t => Number(t.id) === Number(mainTeamId));
+        const tiedLeaderScore = teams.length > 0 ? Math.max(...teams.map(t => Number(t.score) || 0)) : 0;
         const pkgs = (pkg && Array.isArray(pkg.questions)) ? pkg.questions : (q.active ? [{ points: q.points || 10 }] : []);
 
         const railWrap = document.getElementById('ovVdRailWrap');
@@ -712,8 +747,10 @@
                 if (!chip) return;
                 chip.dataset.t = String(t.id);
                 const isAct = mainTeamId != null && Number(t.id) === Number(mainTeamId);
-                const isBuz = state.buzzedTeam != null && Number(state.buzzedTeam) === Number(t.id);
-                chip.className = 'ov-score-chip' + (isAct ? ' active' : '') + (isBuz ? ' buzzed' : '');
+                const isWinner = isTB && tb.winnerTeamId != null && Number(t.id) === Number(tb.winnerTeamId);
+                const isBuz = (state.buzzedTeam != null && Number(state.buzzedTeam) === Number(t.id)) || isWinner;
+                const isElim = isTB && elimIds.includes(Number(t.id));
+                chip.className = 'ov-score-chip' + (isAct ? ' active' : '') + (isBuz ? ' buzzed' : '') + (isElim ? ' tb-eliminated' : '');
                 const nameEl = chip.querySelector('.ov-chip-name');
                 if (nameEl) nameEl.textContent = t.name;
                 const scoreEl = chip.querySelector('.ov-chip-score');
@@ -724,7 +761,7 @@
         const ovPkgRow = document.getElementById('ovVdPkgRow') || document.querySelector('#ovVD .ov-vd-pkg-row');
         if (ovPkgRow) {
             ovPkgRow.innerHTML = (q && q.isTieBreak)
-                ? `<div class="ov-vd-pkg current" style="width:auto;padding:0 14px;white-space:nowrap;">⚡ CÂU HỎI PHỤ #${q.tieBreakNumber || 1}</div>`
+                ? `<div class="ov-vd-pkg current" style="width:auto;padding:0 14px;white-space:nowrap;">CÂU HỎI PHỤ #${q.tieBreakNumber || 1}</div>`
                 : pkgs.map((p, i) => `<div class="ov-vd-pkg${pkgClassSuffix(pkg, p, i, isRevealed)}">${p.points}</div>`).join('');
             ovPkgRow.classList.remove('pkg-dense-1', 'pkg-dense-2', 'pkg-wrap-2');
             if (pkgs.length >= 8) {
@@ -739,7 +776,7 @@
         const ovVdCap = document.getElementById('ovVdScoreCap');
         if (ovVdCap) {
             ovVdCap.innerHTML = (q && q.isTieBreak)
-                ? `<span class="o3d-cap-pkg current" style="width:auto;padding:0 14px;white-space:nowrap;">⚡ CÂU HỎI PHỤ #${q.tieBreakNumber || 1}</span>`
+                ? `<span class="o3d-cap-pkg current" style="width:auto;padding:0 14px;white-space:nowrap;">CÂU HỎI PHỤ #${q.tieBreakNumber || 1}</span>`
                 : pkgs.map((p, i) => `<span class="o3d-cap-pkg${pkgClassSuffix(pkg, p, i, isRevealed)}">${p.points}</span>`).join('');
             ovVdCap.classList.remove('pkg-dense-1', 'pkg-dense-2', 'pkg-wrap-2');
             if (pkgs.length >= 8) {
@@ -753,7 +790,7 @@
         }
 
         const ovVal = document.getElementById('ovVdMainScoreVal');
-        if (ovVal) applyRollingScore(ovVal, 'o_main', activeTeam ? (activeTeam.score ?? 0) : '—');
+        if (ovVal) applyRollingScore(ovVal, 'o_main', isTB ? tiedLeaderScore : (activeTeam ? (activeTeam.score ?? 0) : '—'));
 
         const hopeActive = Boolean(q.isHopeStar);
         const ovStar = document.getElementById('ovVdHopeStar');
@@ -798,7 +835,8 @@
             olympia3D.updateFromState(mapped);
             olympia3D.renderNow(true);
         } else {
-            const tc = (state.teams && state.teams.length) || 4;
+            const effTeams = getEffectiveTeams(state);
+            const tc = Math.max(2, Math.min(6, effTeams.length || 4));
             setWebmClip(o27Theme, stageKind, state.settings?.v4CustomMedia, tc, stageChanged);
             updatePlateSprites(o27Theme, stageKind, state);
         }
@@ -809,7 +847,7 @@
         currentState = state;
 
         const qObj = state.currentQuestion || {};
-        const qSig = qObj.active ? `${qObj.points || 0}|${qObj.idx ?? ''}|${qObj.text || ''}` : '';
+        const qSig = qObj.active ? `${qObj.isTieBreak ? ('TB' + (qObj.tieBreakNumber || 1)) : (qObj.points || 0)}|${qObj.idx ?? ''}|${qObj.text || ''}` : '';
         if (qSig !== lastQuestionSig) {
             if (lastQuestionSig !== '' || !qObj.active) {
                 stopCountdown();

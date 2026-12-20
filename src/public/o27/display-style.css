@@ -1583,3 +1583,10 @@ body.o22-theme::before {
 .gs-cards.mode-all .gs-score { font-size: 100px; }
 .gs-cards.mode-all .gs-school { font-size: 24px; }
 
+
+/* Tie-Break eliminated team dimming (5A) */
+.lf-bb-card.tb-eliminated {
+    opacity: 0.36 !important;
+    filter: grayscale(0.8) brightness(0.72);
+    transition: opacity 0.25s ease, filter 0.25s ease;
+}

@@ -67,8 +67,7 @@
                 state.showOverallScoreboard ||
                 state.showQRCode ||
                 state.isVideoPlaying ||
-                state.activeRound === 1 ||
-                (state.tieBreak && state.tieBreak.active)
+                state.activeRound === 1
             );
 
             const f = ensureFrame();
