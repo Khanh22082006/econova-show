@@ -777,6 +777,11 @@
         <div class="sticky-right">
             <button type="button" class="sticky-btn accent" onclick="openAdminDrawer('prep')" title="Bộ đề Excel, Video và Đội thi">Bộ đề &amp; Đội</button>
             <button type="button" class="sticky-btn accent" onclick="openAdminDrawer('scoreboard')" title="Bảng điểm tổng và xem trước">Bảng điểm</button>
+            <button type="button" class="sticky-btn btn-icon-label" id="btnOpenVideoManager" onclick="openVideoManagerModal()" title="Trình quản lý Intro 3D và Video phát lên màn LED / OBS" style="border-color:rgba(129,140,248,0.55); color:#c7d2fe;">
+                <span id="videoIntroLiveDot" style="display:none; width:7px; height:7px; border-radius:50%; background:#f43f5e; box-shadow:0 0 8px #f43f5e;"></span>
+                <svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><polygon points="10 9 15 12 10 15 10 9" fill="currentColor" stroke="none"/></svg>
+                <span>Video / Intro</span>
+            </button>
             <button type="button" class="sticky-btn btn-icon-label" id="btnOpenAudioStudio" onclick="openAudioStudioModal()" title="Quản lý nhạc nền và hiệu ứng âm thanh" style="border-color:rgba(6,182,212,0.45); color:#a5f3fc;">
                 <span id="audioBgmLiveDot" style="display:none; width:7px; height:7px; border-radius:50%; background:#10b981; box-shadow:0 0 8px #10b981;"></span>
                 <svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
@@ -1711,7 +1716,7 @@
                             <option value="default" data-i18n="adm_theme_classic">Vũ trụ Cổ điển</option>
                             <option value="ascend_2026" data-i18n="adm_theme_ascend">Pha lê Xanh Hiện đại</option>
                             <option value="v3" data-i18n="adm_theme_v3">Cánh Bay Chuyển cảnh</option>
-                            <option value="o27_sapphire" data-i18n="adm_theme_sapphire3d">Khối 3D Titan Xanh</option>
+                            <option value="o27_sapphire" selected data-i18n="adm_theme_sapphire3d">Khối 3D Titan Xanh</option>
                             <option value="o27_crimson" data-i18n="adm_theme_crimson3d">Khối 3D Thép Đỏ</option>
                         </select>
                     </div>
@@ -2796,23 +2801,27 @@
             const qPerTeam = (currentState && currentState.settings && currentState.settings.questionsPerTeam) || 3;
             
             if (mode === 1) {
-                adminSelectedQuestions = [{ points: pts, idx: idx }];
-                // Emit syncPendingPackage so screen highlights selected question in grid
-                socket.emit('syncPendingPackage', {
-                    mode: 1,
-                    points: pts,
-                    idx: idx,
-                    playSound: true
-                });
-                
+                const isSame = adminSelectedQuestions.some(q => q && q.points == pts && q.idx == idx);
+                if (isSame) {
+                    adminSelectedQuestions = [];
+                    const cleared = { mode: 1, points: null, idx: -1, playSound: false };
+                    if (currentState) currentState.pendingPackage = cleared;
+                    socket.emit('syncPendingPackage', cleared);
+                } else {
+                    adminSelectedQuestions = [{ points: pts, idx: idx }];
+                    const nextPkg = { mode: 1, points: pts, idx: idx, playSound: true };
+                    if (currentState) currentState.pendingPackage = nextPkg;
+                    socket.emit('syncPendingPackage', nextPkg);
+                }
                 isMode1Locked = false;
                 renderQuestionSelectionUI();
-                
-                return; // Admin must manually press "MỞ CÂU HỎI" button to open the question
+                return;
             } else if (mode === 2) {
                 let existingIdx = adminSelectedQuestions.findIndex(q => q.points == pts && q.idx == idx);
+                let isDeselect = false;
                 if (existingIdx >= 0) {
                     adminSelectedQuestions[existingIdx] = { points: null, idx: -1, slotIndex: existingIdx };
+                    isDeselect = true;
                 } else {
                     let emptyIdx = adminSelectedQuestions.findIndex(q => q.points === null || q.idx === -1);
                     if (emptyIdx >= 0) {
@@ -2822,7 +2831,7 @@
                         return;
                     }
                 }
-                syncPendingPackage(true);
+                syncPendingPackage(!isDeselect);
             }
             renderQuestionSelectionUI();
         }
@@ -2838,13 +2847,15 @@
             while (adminSelectedQuestions.length <= slotIdx) {
                 adminSelectedQuestions.push({ points: null, idx: -1, slotIndex: adminSelectedQuestions.length });
             }
-            // Toggle: if same pts already selected, deselect; otherwise set
+            // Toggle: if same pts already selected, deselect (no sound); otherwise set (play sound)
+            let isDeselect = false;
             if (adminSelectedQuestions[slotIdx].points == pts) {
                 adminSelectedQuestions[slotIdx] = { points: null, idx: -1, slotIndex: slotIdx };
+                isDeselect = true;
             } else {
                 adminSelectedQuestions[slotIdx] = { points: pts, idx: -1, slotIndex: slotIdx };
             }
-            syncPendingPackage(true);
+            syncPendingPackage(!isDeselect);
             renderQuestionSelectionUI();
         }
 
@@ -2898,7 +2909,10 @@
             } else if (mode == 3) {
                 packageData = adminSelectedQuestions.map(q => ({ points: q.points, idx: -1 }));
             }
-            
+            // Optimistically mirror into currentState.pendingPackage so immediate re-render NEVER restores a deselected sole question
+            if (currentState) {
+                currentState.pendingPackage = { mode: mode, package: packageData, questions: packageData, playSound: playSound };
+            }
             socket.emit('syncPendingPackage', { mode: mode, package: packageData, playSound: playSound });
         }
 
@@ -3989,7 +4003,15 @@
         function startBuzzer(duration) { socket.emit('startBuzzer', { duration: duration, pin: getAdminRoomPin() }); }
         function correctBuzzedTeam() { socket.emit('correctBuzzedTeam', { pin: getAdminRoomPin() }); }
         function wrongBuzzedTeam() { socket.emit('wrongBuzzedTeam', { pin: getAdminRoomPin() }); }
-        function closeQuestion() { socket.emit('closeQuestion', { pin: getAdminRoomPin() }); }
+        function closeQuestion() {
+            if (currentState && !currentState.lockedPackage) {
+                adminSelectedQuestions = [];
+                currentState.pendingPackage = null;
+                try { localStorage.removeItem('econova_adminSelectedQuestions'); } catch(e) {}
+            }
+            socket.emit('closeQuestion', { pin: getAdminRoomPin() });
+            if (typeof renderQuestionSelectionUI === 'function') renderQuestionSelectionUI();
+        }
         socket.on('actionError', (msg) => {
             showAdminToast(msg || 'Thao tác không hợp lệ theo luật chơi!', 'error', 4200);
         });
@@ -5149,6 +5171,14 @@
             }
             window._prevHadLockedPackage = Boolean(state.lockedPackage);
 
+            // Mode 1: Khi câu hỏi vừa đóng và không còn pendingPackage/lockedPackage -> đồng bộ tắt ô xanh trên Admin
+            const curHasActiveQ = Boolean(state.currentQuestion && state.currentQuestion.active);
+            if (window._prevHadActiveQ && !curHasActiveQ && !state.lockedPackage && !state.pendingPackage) {
+                adminSelectedQuestions = [];
+                try { localStorage.removeItem('econova_adminSelectedQuestions'); } catch(e) {}
+            }
+            window._prevHadActiveQ = curHasActiveQ;
+
             const mainSel = document.getElementById('mainTeam');
             if (mainSel) {
                 let prevVal = mainSel.value;
@@ -5503,7 +5533,7 @@
                     let template = t('adm_tr_seq', lang);
                     turnOrderRuleSelect.options[0].text = template.replace('{X}', teamCount);
                 }
-                const normTheme = state.settings.theme === 'v4_crystal' ? 'o27_sapphire' : (state.settings.theme || 'default');
+                const normTheme = state.settings.theme === 'v4_crystal' ? 'o27_sapphire' : (state.settings.theme || 'o27_sapphire');
                 if (document.getElementById('settingTheme').value !== normTheme)
                     document.getElementById('settingTheme').value = normTheme;
                 if (document.getElementById('settingV4EngineMode')) {
@@ -6285,6 +6315,60 @@
             </div>
         </div>
     </div>
+    <!-- TRÌNH QUẢN LÝ VIDEO & HÌNH HIỆU 3D (VIDEO MANAGER) -->
+    <div id="videoManagerModal" onclick="if(event.target===this) closeVideoManagerModal()" style="display:none; position:fixed; inset:0; background:rgba(2,6,23,0.82); backdrop-filter:blur(8px); z-index:9965; align-items:center; justify-content:center; padding:14px;">
+        <div style="background:#0b1120; border:1px solid rgba(129,140,248,0.42); box-shadow:0 24px 64px rgba(0,0,0,0.78); width:min(820px, 95vw); max-height:88vh; border-radius:15px; display:flex; flex-direction:column; padding:16px 20px; color:#f1f5f9;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-bottom:10px; border-bottom:1px solid rgba(148,163,184,0.16); flex-wrap:wrap;">
+                <div style="display:flex; align-items:center; gap:10px;">
+                    <h2 style="margin:0; border:none; padding:0; font-size:15.5px; color:#f8fafc;">Video Manager &amp; Hình hiệu 3D</h2>
+                    <span id="vmNowPlayingText" style="font-size:12px; font-weight:600; color:#94a3b8;">Đang chờ</span>
+                </div>
+                <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                    <button type="button" class="audio-mini-btn" onclick="toggleVmAddRow()">+ Thêm Video</button>
+                    <button type="button" class="audio-mini-btn stop" onclick="stopAllVideosAndIntros()">Dừng phát</button>
+                    <button type="button" class="audio-mini-btn" onclick="closeVideoManagerModal()">Đóng</button>
+                </div>
+            </div>
+
+            <!-- Thanh chọn tông màu Intro 3D -->
+            <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; background:rgba(8,12,22,0.85); border:1px solid rgba(148,163,184,0.16); border-radius:10px; padding:9px 12px; margin:10px 0;">
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <span style="font-size:12px; font-weight:700; color:#cbd5e1;">Tông hình hiệu 3D:</span>
+                    <select id="vmIntroVariantSelect" onchange="renderVideoManagerBody()" style="width:auto; min-width:175px; margin:0; padding:5px 10px; font-size:12.5px;">
+                        <option value="auto">Tự động theo Theme hiện tại</option>
+                        <option value="sapphire">Sapphire (Xanh hoàng gia)</option>
+                        <option value="crimson">Crimson (Đỏ thẫm - Vàng 24K)</option>
+                    </select>
+                </div>
+                <span style="font-size:11.5px; color:#94a3b8;">Phát đồng bộ hình + âm thanh lên cả màn LED &amp; OBS Overlay</span>
+            </div>
+
+            <!-- Form thêm video tùy chỉnh (File MP4/WebM hoặc Link URL/YouTube) -->
+            <div id="vmAddRow" style="display:none; background:rgba(15,23,42,0.9); border:1px solid rgba(129,140,248,0.35); border-radius:10px; padding:10px 12px; margin-bottom:10px;">
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:7px;">
+                    <input type="text" id="vmCustomNameInput" placeholder="Tên hiển thị (VD: Trailer Nhà tài trợ)" style="flex:1.4; min-width:160px; margin:0; padding:6px 9px; font-size:12.5px;">
+                    <select id="vmCustomTypeSelect" onchange="toggleVmInputType()" style="width:auto; min-width:125px; margin:0; padding:6px 8px; font-size:12.5px;">
+                        <option value="file">Tải file MP4/WebM</option>
+                        <option value="url">Link URL / YouTube</option>
+                    </select>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                    <input type="file" id="vmCustomFileInput" accept=".mp4,.webm,.mov,.m4v,.ogg,video/*" style="flex:1; min-width:180px; margin:0; font-size:12px;">
+                    <input type="text" id="vmCustomUrlInput" placeholder="Dán link YouTube hoặc URL .mp4/.webm..." style="display:none; flex:1; min-width:180px; margin:0; padding:6px 9px; font-size:12.5px;">
+                    <button type="button" class="btn-green" style="width:auto; padding:6px 14px; font-size:12px;" onclick="saveCustomVideoEntry()">Lưu vào danh sách</button>
+                </div>
+                <div id="vmUploadStatus" style="font-size:11.5px; color:#94a3b8; margin-top:5px;"></div>
+            </div>
+
+            <div style="display:flex; gap:6px; margin-bottom:10px;">
+                <button type="button" id="vmTabBtn_intros" class="eco-pill-btn active" onclick="switchVmTab('intros')">Hình hiệu 3D</button>
+                <button type="button" id="vmTabBtn_custom" class="eco-pill-btn" onclick="switchVmTab('custom')">Video chương trình</button>
+            </div>
+
+            <div id="videoManagerBody" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:6px; padding-right:4px;"></div>
+        </div>
+    </div>
+
     <!-- HỆ THỐNG ÂM THANH (MỖI NHẠC 1 DÒNG, TÊN TINH GỌN, ĐỔI FILE TRỰC TIẾP) -->
     <div id="audioStudioModal" onclick="if(event.target===this) closeAudioStudioModal()" style="display:none; position:fixed; inset:0; background:rgba(2,6,23,0.82); backdrop-filter:blur(8px); z-index:9960; align-items:center; justify-content:center; padding:14px;">
         <div style="background:#0b1120; border:1px solid rgba(56,189,248,0.35); box-shadow:0 24px 64px rgba(0,0,0,0.75); width:min(760px, 95vw); max-height:88vh; border-radius:15px; display:flex; flex-direction:column; padding:16px 20px; color:#f1f5f9;">
@@ -6388,12 +6472,222 @@
         let pendingOverrideSlotId = null;
         let activeAudioTab = 'bgm';
 
-        function triggerRoundIntro(roundNum) {
-            const r = Number(roundNum) === 2 ? 2 : 1;
-            socket.emit('playRoundIntro', { round: r });
+        function triggerRoundIntro(roundOrId, explicitVariant) {
+            let introId = 'r1';
+            if (typeof roundOrId === 'string' && ['opening', 'r1', 'r2'].includes(roundOrId)) introId = roundOrId;
+            else if (Number(roundOrId) === 2) introId = 'r2';
+            const selVar = explicitVariant || document.getElementById('vmIntroVariantSelect')?.value || 'auto';
+            const payload = { introId, round: introId === 'r2' ? 2 : (introId === 'r1' ? 1 : 0) };
+            if (selVar === 'sapphire' || selVar === 'crimson') payload.variant = selVar;
+            socket.emit('playRoundIntro', payload);
         }
         function stopRoundIntro() {
             socket.emit('stopRoundIntro');
+        }
+
+        // =========================================================================
+        // VIDEO MANAGER & 3D INTROS CONTROLLER
+        // =========================================================================
+        let vmBuiltInIntros = [
+            { id: 'opening', name: 'Intro Mở màn Econova', subtitle: 'Hình hiệu chương trình chung · 19.0s', available: { sapphire: false, crimson: false } },
+            { id: 'r1', name: 'Intro Vòng 1 — Pitching Challenge', subtitle: 'Hình hiệu Vòng 1 · 11.4s', available: { sapphire: true, crimson: true, sapphireMp4: '/intros/intro_r1_sapphire.mp4', crimsonMp4: '/intros/intro_r1_crimson.mp4' } },
+            { id: 'r2', name: 'Intro Vòng 2 — Mystery Box', subtitle: 'Hình hiệu Vòng 2 · 11.4s', available: { sapphire: true, crimson: true, sapphireMp4: '/intros/intro_r2_sapphire.mp4', crimsonMp4: '/intros/intro_r2_crimson.mp4' } }
+        ];
+        let vmCustomVideos = [];
+        let activeVmTab = 'intros';
+
+        function openVideoManagerModal() {
+            const modal = document.getElementById('videoManagerModal');
+            if (!modal) return;
+            modal.style.display = 'flex';
+            fetchVideoManagerData();
+            renderVideoManagerBody();
+            if (currentState) syncVideoManagerUI(currentState);
+        }
+        function closeVideoManagerModal() {
+            const modal = document.getElementById('videoManagerModal');
+            if (modal) modal.style.display = 'none';
+        }
+        function switchVmTab(tab) {
+            activeVmTab = tab;
+            ['intros', 'custom'].forEach(t => {
+                const btn = document.getElementById('vmTabBtn_' + t);
+                if (btn) btn.classList.toggle('active', t === tab);
+            });
+            renderVideoManagerBody();
+        }
+        function toggleVmAddRow() {
+            const row = document.getElementById('vmAddRow');
+            if (!row) return;
+            row.style.display = (row.style.display === 'none' || !row.style.display) ? 'block' : 'none';
+        }
+        function toggleVmInputType() {
+            const t = document.getElementById('vmCustomTypeSelect')?.value || 'file';
+            const fEl = document.getElementById('vmCustomFileInput');
+            const uEl = document.getElementById('vmCustomUrlInput');
+            if (fEl) fEl.style.display = t === 'file' ? 'block' : 'none';
+            if (uEl) uEl.style.display = t === 'url' ? 'block' : 'none';
+        }
+        function fetchVideoManagerData() {
+            fetch('/api/intros/list')
+                .then(r => r.json())
+                .then(d => {
+                    if (d && d.success) {
+                        if (Array.isArray(d.intros)) vmBuiltInIntros = d.intros;
+                        if (Array.isArray(d.videos)) vmCustomVideos = d.videos;
+                        if (document.getElementById('videoManagerModal')?.style.display === 'flex') renderVideoManagerBody();
+                    }
+                }).catch(() => {});
+        }
+        function vmToggleIntro(introId) {
+            const cur = currentState && currentState.activeIntro;
+            if (cur && cur.introId === introId) {
+                stopRoundIntro();
+            } else {
+                triggerRoundIntro(introId);
+            }
+        }
+        function vmToggleCustomVideo(url) {
+            if (!url) return;
+            if (currentState && currentState.activeVideoUrl === url) {
+                socket.emit('closeVideo');
+            } else {
+                socket.emit('playVideo', url);
+            }
+        }
+        function stopAllVideosAndIntros() {
+            socket.emit('stopRoundIntro');
+            socket.emit('closeVideo');
+        }
+        function saveCustomVideoEntry() {
+            const type = document.getElementById('vmCustomTypeSelect')?.value || 'file';
+            const name = (document.getElementById('vmCustomNameInput')?.value || '').trim();
+            const statusEl = document.getElementById('vmUploadStatus');
+            if (type === 'url') {
+                const url = (document.getElementById('vmCustomUrlInput')?.value || '').trim();
+                if (!url) { showAdminToast('Nhập link video trước khi lưu', 'warning'); return; }
+                if (statusEl) statusEl.textContent = 'Đang lưu...';
+                fetch('/api/video/custom', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ type: 'url', name: name || 'Video liên kết', url })
+                }).then(r => r.json()).then(d => {
+                    if (d && d.success) {
+                        vmCustomVideos = d.videos || vmCustomVideos;
+                        if (statusEl) statusEl.textContent = 'Đã lưu: ' + d.video.name;
+                        document.getElementById('vmCustomNameInput').value = '';
+                        document.getElementById('vmCustomUrlInput').value = '';
+                        switchVmTab('custom');
+                    } else if (statusEl) statusEl.textContent = (d && d.message) || 'Lỗi lưu video';
+                }).catch(() => { if (statusEl) statusEl.textContent = 'Lỗi kết nối'; });
+                return;
+            }
+            const file = document.getElementById('vmCustomFileInput')?.files?.[0];
+            if (!file) { showAdminToast('Chọn tệp video (.mp4 / .webm) trước khi tải lên', 'warning'); return; }
+            if (file.size > 120 * 1024 * 1024) { showAdminToast('Dung lượng tối đa 120 MB', 'error'); return; }
+            if (statusEl) statusEl.textContent = 'Đang tải video lên máy chủ...';
+            const reader = new FileReader();
+            reader.onload = () => {
+                fetch('/api/video/custom', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ type: 'file', name: name || file.name.replace(/\.[^.]+$/, ''), filename: file.name, dataBase64: reader.result })
+                }).then(r => r.json()).then(d => {
+                    if (d && d.success) {
+                        vmCustomVideos = d.videos || vmCustomVideos;
+                        if (statusEl) statusEl.textContent = 'Đã tải lên: ' + d.video.name;
+                        document.getElementById('vmCustomNameInput').value = '';
+                        document.getElementById('vmCustomFileInput').value = '';
+                        switchVmTab('custom');
+                    } else if (statusEl) statusEl.textContent = (d && d.message) || 'Lỗi tải video';
+                }).catch(() => { if (statusEl) statusEl.textContent = 'Lỗi kết nối khi tải video'; });
+            };
+            reader.readAsDataURL(file);
+        }
+        function deleteCustomVideoEntry(id) {
+            if (!confirm('Xóa video này khỏi danh sách?')) return;
+            fetch('/api/video/custom/' + encodeURIComponent(id), { method: 'DELETE' })
+                .then(r => r.json())
+                .then(d => {
+                    if (d && d.success) {
+                        vmCustomVideos = d.videos || [];
+                        renderVideoManagerBody();
+                    }
+                }).catch(() => {});
+        }
+        function renderVideoManagerBody() {
+            const body = document.getElementById('videoManagerBody');
+            if (!body) return;
+            const activeIntro = currentState && currentState.activeIntro;
+            const activeVid = currentState && currentState.activeVideoUrl;
+            const selVar = document.getElementById('vmIntroVariantSelect')?.value || 'auto';
+            const effVar = (selVar === 'sapphire' || selVar === 'crimson')
+                ? selVar
+                : ((currentState && currentState.settings && currentState.settings.theme === 'o27_crimson') ? 'crimson' : 'sapphire');
+
+            if (activeVmTab === 'intros') {
+                body.innerHTML = vmBuiltInIntros.map(item => {
+                    const ready = Boolean(item.available && (item.available[effVar] || item.available.sapphire || item.available.crimson));
+                    const playing = Boolean(activeIntro && activeIntro.introId === item.id);
+                    const mp4Url = (item.available && (effVar === 'crimson' ? item.available.crimsonMp4 : item.available.sapphireMp4)) || null;
+                    return `<div class="audio-track-row ${playing ? 'is-playing' : ''}">
+                        <div class="audio-row-left">
+                            <span class="audio-row-dot"></span>
+                            <span class="audio-row-title">${item.name}</span>
+                            <span class="audio-row-meta">${ready ? (item.subtitle + ' · ' + (effVar === 'crimson' ? 'Crimson' : 'Sapphire')) : 'Đang dựng bản 3D...'}</span>
+                        </div>
+                        <div class="audio-row-actions">
+                            <button type="button" class="audio-mini-btn ${playing ? 'stop' : 'play'}" ${ready ? '' : 'disabled style="opacity:0.45; cursor:not-allowed;"'} onclick="vmToggleIntro('${item.id}')">${playing ? SVG_STOP + '<span>Dừng</span>' : SVG_PLAY + '<span>Phát lên LED &amp; OBS</span>'}</button>
+                            ${mp4Url ? `<a class="audio-mini-btn" href="${mp4Url}" download style="text-decoration:none;"><span>Tải MP4</span></a>` : ''}
+                        </div>
+                    </div>`;
+                }).join('');
+            } else {
+                if (!vmCustomVideos.length) {
+                    body.innerHTML = '<div style="padding:20px; text-align:center; color:#94a3b8; font-size:13px;">Chưa có video tùy chỉnh nào. Bấm <b>+ Thêm Video</b> để tải file MP4/WebM hoặc dán link YouTube.</div>';
+                    return;
+                }
+                body.innerHTML = vmCustomVideos.map(v => {
+                    const playing = Boolean(activeVid && activeVid === v.url);
+                    const safeUrl = v.url.replace(/'/g, "\\'");
+                    const meta = v.type === 'url' ? 'Liên kết ngoài' : ('Tệp tải lên · ' + (v.sizeBytes ? (v.sizeBytes / (1024 * 1024)).toFixed(1) + ' MB' : ''));
+                    return `<div class="audio-track-row ${playing ? 'is-playing' : ''}">
+                        <div class="audio-row-left">
+                            <span class="audio-row-dot"></span>
+                            <span class="audio-row-title">${v.name}</span>
+                            <span class="audio-row-meta">${meta}</span>
+                        </div>
+                        <div class="audio-row-actions">
+                            <button type="button" class="audio-mini-btn ${playing ? 'stop' : 'play'}" onclick="vmToggleCustomVideo('${safeUrl}')">${playing ? SVG_STOP + '<span>Dừng</span>' : SVG_PLAY + '<span>Phát</span>'}</button>
+                            <button type="button" class="audio-mini-btn stop" onclick="deleteCustomVideoEntry('${v.id}')" title="Xóa">${SVG_TRASH}</button>
+                        </div>
+                    </div>`;
+                }).join('');
+            }
+        }
+        function syncVideoManagerUI(state) {
+            const activeIntro = state && state.activeIntro;
+            const activeVid = state && state.activeVideoUrl;
+            const isLive = Boolean(activeIntro || activeVid);
+            const dot = document.getElementById('videoIntroLiveDot');
+            if (dot) dot.style.display = isLive ? 'inline-block' : 'none';
+            const txt = document.getElementById('vmNowPlayingText');
+            if (txt) {
+                if (activeIntro) {
+                    const lbl = activeIntro.introId === 'opening' ? 'Intro Mở màn' : (activeIntro.introId === 'r2' ? 'Intro Vòng 2' : 'Intro Vòng 1');
+                    txt.textContent = 'Đang phát: ' + lbl + ' (' + (activeIntro.variant === 'crimson' ? 'Crimson' : 'Sapphire') + ')';
+                    txt.style.color = '#fda4af';
+                } else if (activeVid) {
+                    txt.textContent = 'Đang phát video tùy chỉnh';
+                    txt.style.color = '#6ee7b7';
+                } else {
+                    txt.textContent = 'Đang chờ';
+                    txt.style.color = '#94a3b8';
+                }
+            }
+            if (document.getElementById('videoManagerModal')?.style.display === 'flex') {
+                renderVideoManagerBody();
+            }
         }
 
         function openAudioStudioModal() {
@@ -6443,6 +6737,12 @@
                 if (map && typeof map === 'object') {
                     audioSlotOverrides = map;
                     if (document.getElementById('audioStudioModal')?.style.display === 'flex') renderAudioStudioBody();
+                }
+            });
+            socket.on('customVideosUpdated', (list) => {
+                if (Array.isArray(list)) {
+                    vmCustomVideos = list;
+                    if (document.getElementById('videoManagerModal')?.style.display === 'flex') renderVideoManagerBody();
                 }
             });
         }
@@ -6497,11 +6797,26 @@
             }
         }
         function audioPlaySlotSfx(id) {
+            const activeList = (currentState && currentState.audioConsole && Array.isArray(currentState.audioConsole.activeSfx))
+                ? currentState.audioConsole.activeSfx : [];
+            if (activeList.includes(id)) {
+                socket.emit('audioStopSfx', { key: id });
+                return;
+            }
             const ov = audioSlotOverrides[id];
             if (ov && ov.url) {
-                socket.emit('audioPlayCustomSfx', { url: ov.url, name: id });
+                socket.emit('audioPlayCustomSfx', { key: id, url: ov.url, name: id });
             } else {
                 socket.emit('playSound', id);
+            }
+        }
+        function audioToggleCustomSfx(key, url, name) {
+            const activeList = (currentState && currentState.audioConsole && Array.isArray(currentState.audioConsole.activeSfx))
+                ? currentState.audioConsole.activeSfx : [];
+            if (activeList.includes(key)) {
+                socket.emit('audioStopSfx', { key });
+            } else {
+                socket.emit('audioPlayCustomSfx', { key, url, name });
             }
         }
         function audioStopAllNow() { socket.emit('audioStopAll'); }
@@ -6613,17 +6928,19 @@
                 body.innerHTML = rows.join('');
             } else {
                 const customSfx = customAudioLibrary.filter(x => x.category !== 'bgm');
+                const activeSfxList = Array.isArray(ac.activeSfx) ? ac.activeSfx : [];
                 const rows = [];
                 BUILTIN_STAGE_SFX.forEach(s => {
                     const ov = audioSlotOverrides[s.id];
-                    rows.push(`<div class="audio-track-row">
+                    const playing = activeSfxList.includes(s.id);
+                    rows.push(`<div class="audio-track-row ${playing ? 'is-playing' : ''}">
                         <div class="audio-row-left">
                             <span class="audio-row-dot"></span>
                             <span class="audio-row-title">${s.name}</span>
                             <span class="audio-row-meta">${ov ? ('File riêng: ' + ov.originalName) : s.tag}</span>
                         </div>
                         <div class="audio-row-actions">
-                            <button type="button" class="audio-mini-btn trigger" onclick="audioPlaySlotSfx('${s.id}')">${SVG_PLAY}<span>Phát</span></button>
+                            <button type="button" class="audio-mini-btn ${playing ? 'stop' : 'trigger'}" onclick="audioPlaySlotSfx('${s.id}')">${playing ? SVG_STOP + '<span>Dừng</span>' : SVG_PLAY + '<span>Phát</span>'}</button>
                             <button type="button" class="audio-mini-btn" onclick="triggerSlotOverrideUpload('${s.id}')" title="Thay file khác">${SVG_UPLOAD}<span>Đổi file</span></button>
                             ${ov ? `<button type="button" class="audio-mini-btn" onclick="resetSlotOverride('${s.id}')" title="Khôi phục mặc định">${SVG_RESET}</button>` : ''}
                         </div>
@@ -6631,14 +6948,15 @@
                 });
                 customSfx.forEach(s => {
                     const safeName = s.name.replace(/'/g, "\\'");
-                    rows.push(`<div class="audio-track-row">
+                    const playing = activeSfxList.includes(s.id) || activeSfxList.includes(s.url);
+                    rows.push(`<div class="audio-track-row ${playing ? 'is-playing' : ''}">
                         <div class="audio-row-left">
                             <span class="audio-row-dot"></span>
                             <span class="audio-row-title">${s.name}</span>
                             <span class="audio-row-meta">Tùy chỉnh · ${Math.round((s.sizeBytes||0)/1024)} KB</span>
                         </div>
                         <div class="audio-row-actions">
-                            <button type="button" class="audio-mini-btn trigger" onclick="socket.emit('audioPlayCustomSfx',{url:'${s.url}',name:'${safeName}'})">${SVG_PLAY}<span>Phát</span></button>
+                            <button type="button" class="audio-mini-btn ${playing ? 'stop' : 'trigger'}" onclick="audioToggleCustomSfx('${s.id}','${s.url}','${safeName}')">${playing ? SVG_STOP + '<span>Dừng</span>' : SVG_PLAY + '<span>Phát</span>'}</button>
                             <button type="button" class="audio-mini-btn stop" onclick="deleteCustomAudio('${s.id}')" title="Xóa">${SVG_TRASH}</button>
                         </div>
                     </div>`);
@@ -6647,9 +6965,11 @@
             }
         }
         function syncAudioStudioUI(state) {
+            if (typeof syncVideoManagerUI === 'function') syncVideoManagerUI(state);
             const ac = (state && state.audioConsole) || {};
+            const activeSfxList = Array.isArray(ac.activeSfx) ? ac.activeSfx : [];
             const dot = document.getElementById('audioBgmLiveDot');
-            if (dot) dot.style.display = ac.bgmPlaying ? 'inline-block' : 'none';
+            if (dot) dot.style.display = (ac.bgmPlaying || activeSfxList.length > 0) ? 'inline-block' : 'none';
             const np = document.getElementById('audioNowPlayingText');
             if (np) {
                 np.textContent = ac.bgmPlaying ? ('Đang phát: ' + (ac.bgmName || ac.bgmId)) : 'Nhạc nền tắt';

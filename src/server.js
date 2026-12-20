@@ -986,6 +986,134 @@ app.delete('/api/audio/custom/:id', (req, res) => {
     }
 });
 
+// =========================================================================
+// VIDEO & INTRO 3D MANAGER API (/api/intros/list & /api/video/custom)
+// =========================================================================
+const CUSTOM_VIDEOS_DIR = path.join(basePath, 'custom_videos');
+const CUSTOM_VIDEOS_INDEX = path.join(CUSTOM_VIDEOS_DIR, 'index.json');
+try { if (!fs.existsSync(CUSTOM_VIDEOS_DIR)) fs.mkdirSync(CUSTOM_VIDEOS_DIR, { recursive: true }); } catch (e) {}
+app.use('/custom_videos', express.static(CUSTOM_VIDEOS_DIR));
+
+function readCustomVideosIndex() {
+    try {
+        if (!fs.existsSync(CUSTOM_VIDEOS_INDEX)) return [];
+        const parsed = JSON.parse(fs.readFileSync(CUSTOM_VIDEOS_INDEX, 'utf8'));
+        if (!Array.isArray(parsed)) return [];
+        return parsed.filter(item => item && item.id && (item.type === 'url' || (item.filename && fs.existsSync(path.join(CUSTOM_VIDEOS_DIR, item.filename)))));
+    } catch (e) { return []; }
+}
+
+function writeCustomVideosIndex(list) {
+    try {
+        if (!fs.existsSync(CUSTOM_VIDEOS_DIR)) fs.mkdirSync(CUSTOM_VIDEOS_DIR, { recursive: true });
+        fs.writeFileSync(CUSTOM_VIDEOS_INDEX, JSON.stringify(list, null, 2), 'utf8');
+    } catch (e) { console.error('[VideoManager] Save index error:', e.message); }
+}
+
+app.get('/api/intros/list', (req, res) => {
+    const introsDir = path.join(__dirname, 'public', 'intros');
+    const defs = [
+        { id: 'opening', name: 'Intro Mở màn Econova', subtitle: 'Hình hiệu chương trình chung · 19.0s', durationMs: 19000 },
+        { id: 'r1', name: 'Intro Vòng 1 — Pitching Challenge', subtitle: 'Hình hiệu Vòng 1 · 11.4s', durationMs: 11400 },
+        { id: 'r2', name: 'Intro Vòng 2 — Mystery Box', subtitle: 'Hình hiệu Vòng 2 · 11.4s', durationMs: 11400 }
+    ];
+    const intros = defs.map(d => {
+        const sapWebm = path.join(introsDir, `intro_${d.id}_sapphire.webm`);
+        const sapMp4 = path.join(introsDir, `intro_${d.id}_sapphire.mp4`);
+        const criWebm = path.join(introsDir, `intro_${d.id}_crimson.webm`);
+        const criMp4 = path.join(introsDir, `intro_${d.id}_crimson.mp4`);
+        return {
+            ...d,
+            available: {
+                sapphire: fs.existsSync(sapWebm) || fs.existsSync(sapMp4),
+                crimson: fs.existsSync(criWebm) || fs.existsSync(criMp4),
+                sapphireMp4: fs.existsSync(sapMp4) ? `/intros/intro_${d.id}_sapphire.mp4` : null,
+                crimsonMp4: fs.existsSync(criMp4) ? `/intros/intro_${d.id}_crimson.mp4` : null
+            }
+        };
+    });
+    res.json({ success: true, intros, videos: readCustomVideosIndex() });
+});
+
+app.get('/api/video/custom', (req, res) => {
+    res.json({ success: true, videos: readCustomVideosIndex() });
+});
+
+app.post('/api/video/custom', express.json({ limit: '160mb' }), (req, res) => {
+    try {
+        const { name, type, url, filename, dataBase64 } = req.body || {};
+        const cleanName = String(name || '').trim().slice(0, 80) || 'Video chương trình';
+        const list = readCustomVideosIndex();
+        if (type === 'url' || (!dataBase64 && url)) {
+            const cleanUrl = String(url || '').trim();
+            if (!cleanUrl) return res.status(400).json({ success: false, message: 'Thiếu đường dẫn video!' });
+            const entry = {
+                id: 'vid_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                type: 'url',
+                name: cleanName,
+                url: cleanUrl,
+                sizeBytes: 0,
+                createdAt: Date.now()
+            };
+            list.unshift(entry);
+            writeCustomVideosIndex(list);
+            io.emit('customVideosUpdated', list);
+            return res.json({ success: true, video: entry, videos: list });
+        }
+        if (!dataBase64 || typeof dataBase64 !== 'string') {
+            return res.status(400).json({ success: false, message: 'Thiếu dữ liệu tệp video!' });
+        }
+        const match = dataBase64.match(/^data:([^;]+);base64,(.+)$/);
+        const rawB64 = match ? match[2] : dataBase64;
+        const buf = Buffer.from(rawB64, 'base64');
+        if (buf.length === 0 || buf.length > 120 * 1024 * 1024) {
+            return res.status(400).json({ success: false, message: 'Tệp video phải từ 1 byte đến tối đa 120 MB!' });
+        }
+        const extRaw = path.extname(String(filename || '')).toLowerCase();
+        const safeExt = ['.mp4', '.webm', '.mov', '.m4v', '.ogg'].includes(extRaw) ? extRaw : '.mp4';
+        const id = 'vid_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+        const safeFile = id + safeExt;
+        if (!fs.existsSync(CUSTOM_VIDEOS_DIR)) fs.mkdirSync(CUSTOM_VIDEOS_DIR, { recursive: true });
+        fs.writeFileSync(path.join(CUSTOM_VIDEOS_DIR, safeFile), buf);
+        const entry = {
+            id,
+            type: 'file',
+            name: cleanName,
+            filename: safeFile,
+            originalName: String(filename || safeFile),
+            url: '/custom_videos/' + safeFile,
+            sizeBytes: buf.length,
+            createdAt: Date.now()
+        };
+        list.unshift(entry);
+        writeCustomVideosIndex(list);
+        io.emit('customVideosUpdated', list);
+        return res.json({ success: true, video: entry, videos: list });
+    } catch (err) {
+        console.error('[VideoManager] Upload error:', err);
+        res.status(500).json({ success: false, message: 'Lỗi lưu video: ' + err.message });
+    }
+});
+
+app.delete('/api/video/custom/:id', (req, res) => {
+    try {
+        const targetId = String(req.params.id || '').trim();
+        const list = readCustomVideosIndex();
+        const found = list.find(x => x.id === targetId);
+        if (!found) return res.status(404).json({ success: false, message: 'Không tìm thấy video!' });
+        if (found.filename) {
+            const fullPath = path.join(CUSTOM_VIDEOS_DIR, found.filename);
+            if (fs.existsSync(fullPath)) { try { fs.unlinkSync(fullPath); } catch (e) {} }
+        }
+        const nextList = list.filter(x => x.id !== targetId);
+        writeCustomVideosIndex(nextList);
+        io.emit('customVideosUpdated', nextList);
+        res.json({ success: true, videos: nextList });
+    } catch (err) {
+        res.status(500).json({ success: false, message: err.message });
+    }
+});
+
 // Static file serving AFTER all API routes (so /api/* requests reach handlers first)
 const staticOptions = {
     setHeaders: (res, path) => {
@@ -2019,7 +2147,7 @@ let gameState = {
         muted: false
     },
     buzzerTimeout: null, // For 5s automatic lock
-    settings: (savedData && savedData.settings) || { theme: 'default', brightness: 100, scale: 100, avatarSize: 100, avatarOverlap: 10, teamCount: 4, questionsPerTeam: 3, questionSelectionMode: 1, mode2Rows: 3, mode2StartQ: 1, globalFontEnabled: false, fontGlobal: 'SF Pro Display Bold', fontGeneral: 'SF Pro Display Bold', fontTeamName: 'SF Pro Display Bold', fontScore: 'Orbitron', fontQuestion: 'SF Pro Display Bold', hideRound2Graphics: true },
+    settings: (savedData && savedData.settings) || { theme: 'o27_sapphire', brightness: 100, scale: 100, avatarSize: 100, avatarOverlap: 10, teamCount: 4, questionsPerTeam: 3, questionSelectionMode: 1, mode2Rows: 3, mode2StartQ: 1, globalFontEnabled: false, fontGlobal: 'SF Pro Display Bold', fontGeneral: 'SF Pro Display Bold', fontTeamName: 'SF Pro Display Bold', fontScore: 'Orbitron', fontQuestion: 'SF Pro Display Bold', hideRound2Graphics: true },
     lockedTeams: (savedData && savedData.lockedTeams) || [],
     isGridVisibleOnOverlay: false,
     showOverallScoreboard: false,
@@ -2525,13 +2653,37 @@ function broadcastState(socket, customEvent = 'updateState', customData = null) 
 }
 
 
-function playSoundInRoom(socket, sound, explicitPin = null) {
+function emitToRoomReliable(socket, eventName, data, explicitPin = null) {
     const pin = explicitPin || (socket && socket.currentRoomPin) || null;
     if (pin) {
-        io.to(pin).emit('playSound', sound);
+        const targetSockets = new Set();
+        const socketsInRoom = io.sockets.adapter.rooms.get(pin);
+        if (socketsInRoom) {
+            socketsInRoom.forEach(sid => targetSockets.add(sid));
+        }
+        io.sockets.sockets.forEach(s => {
+            if (s.currentRoomPin === pin) {
+                if (!s.rooms.has(pin)) {
+                    try { s.join(pin); } catch (e) {}
+                }
+                targetSockets.add(s.id);
+            }
+        });
+        targetSockets.forEach(sid => {
+            const s = io.sockets.sockets.get(sid);
+            if (s) {
+                if (data === undefined) s.emit(eventName);
+                else s.emit(eventName, data);
+            }
+        });
     } else {
-        io.emit('playSound', sound);
+        if (data === undefined) io.emit(eventName);
+        else io.emit(eventName, data);
     }
+}
+
+function playSoundInRoom(socket, sound, explicitPin = null) {
+    emitToRoomReliable(socket, 'playSound', sound, explicitPin);
 }
 
 io.on('connection', (socket) => {
@@ -2733,7 +2885,8 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         'startCountdown', 'playSound', 'closeQuestion', 'timer-action', 'stop-timer',
         'round1:timer', 'round1:update',
         'ppt-next', 'ppt-prev', 'ppt-jump', 'ppt-sync', 'ppt-switch-deck', 'ppt-save-notes',
-        'audioPlayBgm', 'audioStopBgm', 'audioSetConfig', 'audioStopAll', 'audioPlayCustomSfx',
+        'audioPlayBgm', 'audioStopBgm', 'audioSetConfig', 'audioStopAll', 'audioPlayCustomSfx', 'audioStopSfx',
+        'playRoundIntro', 'stopRoundIntro', 'playVideo', 'closeVideo',
         'tieBreakStartTimer', 'tieBreakPauseTimer', 'tieBreakResetTimer', 'tieBreakJudgeCorrect', 'tieBreakJudgeWrong'
     ];
 
@@ -2741,7 +2894,8 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         const publicEvents = [
             'joinRoom', 'adminLogin', 'mcLogin', 'verifyRoomPIN', 'claimTeam', 'releaseTeam',
             'buzz', 'getSystemFonts', 'get-state', 'requestState', 'getDeviceStatus',
-            'ppt-sync', 'disconnect', 'antiCheatViolation', 'secretExitRequest'
+            'ppt-sync', 'disconnect', 'antiCheatViolation', 'secretExitRequest',
+            'audioSfxEnded', 'roundIntroEnded'
         ];
         if (publicEvents.includes(event)) return next();
         if (socket.isAdmin) return next();
@@ -2749,7 +2903,28 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         return next(new Error('Unauthorized: Bạn chưa đăng nhập Quản Trị Viên!'));
     });
 
+    function markSfxPlaying(socket, key) {
+        if (!key) return;
+        const state = getActiveState(socket);
+        ensureTurnRuleArrays(state);
+        if (!Array.isArray(state.audioConsole.activeSfx)) state.audioConsole.activeSfx = [];
+        if (!state.audioConsole.activeSfx.includes(key)) {
+            state.audioConsole.activeSfx.push(key);
+            broadcastState(socket);
+        }
+    }
+
+    function clearSfxPlaying(socket, key) {
+        const state = getActiveState(socket);
+        ensureTurnRuleArrays(state);
+        if (!Array.isArray(state.audioConsole.activeSfx)) state.audioConsole.activeSfx = [];
+        const before = state.audioConsole.activeSfx.length;
+        state.audioConsole.activeSfx = key ? state.audioConsole.activeSfx.filter(k => k !== key) : [];
+        if (state.audioConsole.activeSfx.length !== before) broadcastState(socket);
+    }
+
     socket.on('playSound', (sound) => {
+        if (typeof sound === 'string' && sound) markSfxPlaying(socket, sound);
         playSoundInRoom(socket, sound);
     });
 
@@ -2757,12 +2932,7 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
     // BROADCAST AUDIO STUDIO SOCKET CONTROLS (BGM / SFX / DUCKING / STOP ALL)
     // =========================================================================
     function emitAudioCommand(sock, cmdPayload) {
-        const roomPin = sock.currentRoomPin;
-        if (roomPin) {
-            io.to(roomPin).emit('audio:command', cmdPayload);
-        } else {
-            io.emit('audio:command', cmdPayload);
-        }
+        emitToRoomReliable(sock, 'audio:command', cmdPayload);
     }
 
     socket.on('audioPlayBgm', (data) => {
@@ -2800,11 +2970,25 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
 
     socket.on('audioPlayCustomSfx', (data) => {
         if (!data || !data.url) return;
+        const sfxKey = data.key || data.id || data.url;
+        markSfxPlaying(socket, sfxKey);
         emitAudioCommand(socket, {
             action: 'playSfxUrl',
+            key: sfxKey,
             url: data.url,
             name: data.name || 'Custom SFX'
         });
+    });
+
+    socket.on('audioStopSfx', (data) => {
+        const key = (typeof data === 'string') ? data : (data && (data.key || data.id || data.url)) || null;
+        clearSfxPlaying(socket, key);
+        emitAudioCommand(socket, { action: 'stopSfx', key });
+    });
+
+    socket.on('audioSfxEnded', (data) => {
+        const key = (typeof data === 'string') ? data : (data && (data.key || data.id)) || null;
+        if (key) clearSfxPlaying(socket, key);
     });
 
     socket.on('audioSetConfig', (cfg) => {
@@ -2824,9 +3008,13 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         const state = getActiveState(socket);
         ensureTurnRuleArrays(state);
         state.audioConsole.bgmPlaying = false;
+        state.audioConsole.activeSfx = [];
+        state.activeIntro = null;
+        state.activeVideoUrl = null;
         emitAudioCommand(socket, { action: 'stopAll' });
-        if (socket.currentRoomPin) io.to(socket.currentRoomPin).emit('stopCountdown');
-        else io.emit('stopCountdown');
+        emitToRoomReliable(socket, 'stopCountdown');
+        emitToRoomReliable(socket, 'stopRoundIntro');
+        emitToRoomReliable(socket, 'closeVideo');
         broadcastState(socket);
     });
 
@@ -4063,6 +4251,9 @@ state.activeBankSlot = slotId;
             return;
         }
 
+        // Mode 1: Xoá lựa chọn tạm câu vừa thi để tắt xanh ô câu cũ (đồng bộ Admin, Display, Overlay)
+        state.pendingPackage = null;
+
         // Mode 1: Tăng đếm số câu đã chơi SAU KHI đóng câu hỏi
         if (mainTeamId !== null) {
             if (!state.turnStats[mainTeamId]) state.turnStats[mainTeamId] = 0;
@@ -4740,40 +4931,77 @@ if (newCount < 2 || newCount > 6) return;
         }
     });
 
-    // --- ADMIN: Phát Video ---
+    // --- ADMIN / MC: Phát Video ---
     socket.on('playVideo', (url) => {
+        const state = getActiveState(socket);
         authorizedVideoPath = url;
-        if(socket.currentRoomPin) io.to(socket.currentRoomPin).emit('playVideo', url); else io.emit('playVideo', url);
+        if (state) {
+            state.activeIntro = null;
+            state.activeVideoUrl = url;
+            broadcastState(socket);
+        }
+        emitToRoomReliable(socket, 'stopRoundIntro');
+        emitToRoomReliable(socket, 'playVideo', url);
     });
 
-    // --- ADMIN: Đóng Video ---
+    // --- ADMIN / MC: Đóng Video ---
     socket.on('closeVideo', () => {
+        const state = getActiveState(socket);
         authorizedVideoPath = null;
-        if(socket.currentRoomPin) io.to(socket.currentRoomPin).emit('closeVideo'); else io.emit('closeVideo');
+        if (state) {
+            state.activeVideoUrl = null;
+            broadcastState(socket);
+        }
+        emitToRoomReliable(socket, 'closeVideo');
     });
 
-    // --- ADMIN: Phát / Dừng Intro 3D Vòng 1 (Pitching Challenge) & Vòng 2 (Mystery Box) ---
-    // Cinema V3: Âm thanh O1 được nhúng trực tiếp trong tệp .webm/.mp4 (không phát luồng playSound tách rời -> khóa khớp 0ms)
+    // --- ADMIN / MC: Phát / Dừng Intro 3D (Opening / Vòng 1 / Vòng 2) ---
+    // Cinema V3: Âm thanh được nhúng trực tiếp trong tệp .webm/.mp4 (khóa khớp 0ms, phát tin cậy theo PIN phòng)
     socket.on('playRoundIntro', (data) => {
         const state = getActiveState(socket);
-        const roundNum = (data && Number(data.round) === 2) ? 2 : 1;
-        const themeName = (state && state.settings && state.settings.theme) || 'default';
-        const variant = themeName === 'o27_crimson' ? 'crimson' : 'sapphire';
-        const payload = { round: roundNum, variant, muxedAudio: true, startedAt: Date.now() };
-        if (socket.currentRoomPin) {
-            io.to(socket.currentRoomPin).emit('stopAudio', 'intro_preempt');
-            io.to(socket.currentRoomPin).emit('playRoundIntro', payload);
-        } else {
-            io.emit('stopAudio', 'intro_preempt');
-            io.emit('playRoundIntro', payload);
+        ensureTurnRuleArrays(state);
+        let introId = 'r1';
+        if (data && typeof data.introId === 'string' && ['opening', 'r1', 'r2'].includes(data.introId)) {
+            introId = data.introId;
+        } else if (data && Number(data.round) === 2) {
+            introId = 'r2';
+        } else if (data && data.round === 'opening') {
+            introId = 'opening';
         }
+        const themeName = (state && state.settings && state.settings.theme) || 'o27_sapphire';
+        const reqVariant = data && data.variant;
+        const variant = (reqVariant === 'crimson' || reqVariant === 'sapphire')
+            ? reqVariant
+            : (themeName === 'o27_crimson' ? 'crimson' : 'sapphire');
+        const roundNum = introId === 'r2' ? 2 : (introId === 'r1' ? 1 : 0);
+        const durationMs = introId === 'opening' ? 19200 : 11600;
+        const payload = { introId, round: roundNum, variant, muxedAudio: true, durationMs, startedAt: Date.now() };
+        state.audioConsole.bgmPlaying = false;
+        state.audioConsole.activeSfx = [];
+        state.activeVideoUrl = null;
+        state.activeIntro = payload;
+        emitToRoomReliable(socket, 'closeVideo');
+        emitToRoomReliable(socket, 'stopAudio', 'intro_preempt');
+        emitToRoomReliable(socket, 'playRoundIntro', payload);
+        broadcastState(socket);
     });
 
     socket.on('stopRoundIntro', () => {
-        if (socket.currentRoomPin) {
-            io.to(socket.currentRoomPin).emit('stopRoundIntro');
-        } else {
-            io.emit('stopRoundIntro');
+        const state = getActiveState(socket);
+        if (state) {
+            state.activeIntro = null;
+            broadcastState(socket);
+        }
+        emitToRoomReliable(socket, 'stopRoundIntro');
+    });
+
+    socket.on('roundIntroEnded', (data) => {
+        const state = getActiveState(socket);
+        if (state && state.activeIntro) {
+            if (!data || !data.startedAt || state.activeIntro.startedAt === data.startedAt) {
+                state.activeIntro = null;
+                broadcastState(socket);
+            }
         }
     });
 

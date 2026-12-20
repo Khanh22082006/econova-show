@@ -361,7 +361,7 @@
         @keyframes flip3D { 0% { transform: perspective(1200px) rotateX(-90deg); opacity: 0; } 100% { transform: perspective(1200px) rotateX(0deg); opacity: 1; } }
 
         #videoOverlay { position: fixed; inset: 0; background: #000; z-index: 9000; display: none; flex-direction: column; align-items: center; justify-content: center; transform: translateZ(0); will-change: transform; backface-visibility: hidden; }
-        #mainVideo { width: 100%; height: 100%; object-fit: contain; transform: translateZ(0); will-change: transform; backface-visibility: hidden; }
+        #mainVideoCanvas { width: 100%; height: 100%; object-fit: contain; display: block; transform: translateZ(0); will-change: transform; backface-visibility: hidden; }
         body { user-select: none; -webkit-user-select: none; font-family: 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; font-family: var(--font-general); }
         input, textarea { user-select: text; -webkit-user-select: text; }
         #qrCodeOverlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.85); z-index: 9999; display: none; flex-direction: column; justify-content: center; align-items: center; }
@@ -513,7 +513,7 @@
     </div>
     
     <div id="videoOverlay">
-        <video id="mainVideo" playsinline webkit-playsinline src="" style="width: 100%; height: 100%; object-fit: contain;"></video>
+        <canvas id="mainVideoCanvas" width="1920" height="1080" style="width: 100%; height: 100%; object-fit: contain; display: block;"></canvas>
         <iframe id="mainVideoIframe" style="display: none; width: 90%; height: 80%; border: none; border-radius: 12px; box-shadow: 0 0 30px rgba(0,0,0,0.8);" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>
         <button id="unmuteFloatingBtn" onclick="unmuteVideoOnInteraction()" style="display:none; position:absolute; top:25px; right:25px; z-index:10000; background:rgba(235, 77, 75, 0.95); color:#fff; border:2px solid #fff; border-radius:30px; padding:12px 24px; font-size:18px; font-weight:bold; cursor:pointer; box-shadow:0 0 25px rgba(255,0,0,0.9); letter-spacing: 0.5px;">🔊 BẤM ĐỂ BẬT TIẾNG</button>
         <div id="videoErrorNotice" style="display:none; color:#ff4757; font-size: 22px; text-align:center; padding: 25px; background: rgba(0,0,0,0.92); border: 2px solid #ff4757; border-radius: 12px; max-width: 80%; line-height: 1.5; z-index: 9999;">
@@ -726,7 +726,7 @@
     <audio id="snd_choose_package" src="/sounds/choose_package.mp3?v=s2d" preload="auto"></audio>
 
     <script>
-        var currentTheme = 'v3';
+        var currentTheme = 'o27_sapphire';
         var currentState = null;
         var timerInterval = null;
 
@@ -940,16 +940,56 @@
             });
         }
 
-        function playSfxFromUrl(url) {
+        const activeSfxByKey = new Map();
+        function registerSfxStopper(key, stopFn) {
+            if (!key) return () => {};
+            if (!activeSfxByKey.has(key)) activeSfxByKey.set(key, new Set());
+            const set = activeSfxByKey.get(key);
+            set.add(stopFn);
+            return () => {
+                set.delete(stopFn);
+                if (set.size === 0) {
+                    activeSfxByKey.delete(key);
+                    if (socket && socket.emit) socket.emit('audioSfxEnded', key);
+                }
+            };
+        }
+        function stopSfxByKey(key) {
+            if (!key) {
+                activeWebAudioSources.forEach(s => { try { s.stop(0); } catch(e) {} });
+                activeWebAudioSources.clear();
+                activeSfxElements.forEach(a => { try { a.pause(); a.currentTime = 0; } catch(e) {} });
+                activeSfxElements.clear();
+                document.querySelectorAll('audio').forEach(a => { try { a.pause(); a.currentTime = 0; } catch(e) {} });
+                activeSfxByKey.clear();
+                return;
+            }
+            const set = activeSfxByKey.get(key);
+            if (set) {
+                const fns = Array.from(set);
+                activeSfxByKey.delete(key);
+                fns.forEach(fn => { try { fn(); } catch(e) {} });
+            }
+            const domEl = document.getElementById('snd_' + key);
+            if (domEl) { try { domEl.pause(); domEl.currentTime = 0; } catch(e) {} }
+        }
+
+        function playSfxFromUrl(url, sfxKey) {
             if (!url || audioMixerConfig.muted) return;
+            const key = sfxKey || url;
             try {
                 const a = new Audio(url);
                 a.volume = Math.max(0, Math.min(1, audioMixerConfig.sfxVolume));
                 activeSfxElements.add(a);
-                a.onended = () => activeSfxElements.delete(a);
-                a.onerror = () => activeSfxElements.delete(a);
+                const cleanup = registerSfxStopper(key, () => {
+                    try { a.pause(); a.currentTime = 0; } catch(e) {}
+                    activeSfxElements.delete(a);
+                });
+                const onDone = () => { activeSfxElements.delete(a); cleanup(); };
+                a.onended = onDone;
+                a.onerror = onDone;
                 triggerBgmDuck(4000);
-                a.play().catch(() => {});
+                a.play().catch(onDone);
             } catch(e) {}
         }
 
@@ -957,11 +997,7 @@
             stopCountdownAudio();
             stopTieBreakAudio();
             stopBgmTrack(250);
-            activeWebAudioSources.forEach(s => { try { s.stop(0); } catch(e) {} });
-            activeWebAudioSources.clear();
-            activeSfxElements.forEach(a => { try { a.pause(); a.currentTime = 0; } catch(e) {} });
-            activeSfxElements.clear();
-            document.querySelectorAll('audio').forEach(a => { try { a.pause(); a.currentTime = 0; } catch(e) {} });
+            stopSfxByKey(null);
         }
 
         function playTieBreakCountdownAudio(elapsedMs = 0, totalMs = 15000) {
@@ -1081,9 +1117,15 @@
                     source.connect(gainNode);
                     gainNode.connect(audioCtx.destination);
                     activeWebAudioSources.add(source);
+                    const cleanup = registerSfxStopper(soundId, () => {
+                        try { source.stop(0); } catch(e) {}
+                        activeWebAudioSources.delete(source);
+                        if (activeCountdownSource === source) activeCountdownSource = null;
+                    });
                     source.onended = () => {
                         activeWebAudioSources.delete(source);
                         if (activeCountdownSource === source) activeCountdownSource = null;
+                        cleanup();
                     };
                     if (isCountdown) activeCountdownSource = source;
                     source.start(0);
@@ -1093,23 +1135,28 @@
             // Fallback to HTML5 audio element or direct URL from soundFiles
             const effUrl = getEffectiveSoundUrl(soundId);
             if (audioSlotOverrides && audioSlotOverrides[soundId] && effUrl) {
-                playSfxFromUrl(effUrl);
+                playSfxFromUrl(effUrl, soundId);
                 return;
             }
             const el = document.getElementById('snd_' + soundId);
             if (el) {
                 el.volume = Math.max(0, Math.min(1, audioMixerConfig.sfxVolume));
                 el.currentTime = 0;
+                const cleanup = registerSfxStopper(soundId, () => {
+                    try { el.pause(); el.currentTime = 0; } catch(e) {}
+                });
+                el.onended = cleanup;
                 const p = el.play();
                 if (p !== undefined) {
                     p.catch(e => {
+                        cleanup();
                         console.warn('Cần nhấp vào màn hình để mở khóa âm thanh:', e.message);
                         const btn = document.getElementById('audioUnlockFloatingBtn');
                         if (btn) btn.style.display = 'flex';
                     });
                 }
             } else if (effUrl) {
-                playSfxFromUrl(effUrl);
+                playSfxFromUrl(effUrl, soundId);
             }
         }
         if (socket && typeof socket.on === 'function') {
@@ -1129,7 +1176,9 @@
                 } else if (cmd.action === 'stopBgm') {
                     stopBgmTrack(cmd.fadeMs ?? 900);
                 } else if (cmd.action === 'playSfxUrl') {
-                    playSfxFromUrl(cmd.url);
+                    playSfxFromUrl(cmd.url, cmd.key || cmd.url);
+                } else if (cmd.action === 'stopSfx') {
+                    stopSfxByKey(cmd.key || null);
                 } else if (cmd.action === 'setConfig' && cmd.config) {
                     Object.assign(audioMixerConfig, cmd.config);
                     if (bgmAudioEl) {
@@ -1197,8 +1246,61 @@
         document.addEventListener('click', unmuteVideoOnInteraction, { capture: true });
 
         const videoOverlay = document.getElementById('videoOverlay');
-        const mainVideo = document.getElementById('mainVideo');
+        const mainVideoCanvas = document.getElementById('mainVideoCanvas');
+        const mainVideoCtx = mainVideoCanvas ? mainVideoCanvas.getContext('2d') : null;
+        // Anti-IDM detached <video>: never mounted in DOM so IDM cannot inject download bar or intercept stream
+        const mainVideo = document.createElement('video');
+        mainVideo.playsInline = true;
+        mainVideo.setAttribute('webkit-playsinline', 'true');
+        mainVideo.preload = 'auto';
+        mainVideo.crossOrigin = 'anonymous';
+        window.__econovaMainVideo = mainVideo;
         const mainVideoIframe = document.getElementById('mainVideoIframe');
+        let _mvBlitActive = false;
+        let _mvVfcId = null;
+        let _mvRafId = null;
+        function stopMainVideoBlit() {
+            _mvBlitActive = false;
+            if (_mvVfcId !== null && typeof mainVideo.cancelVideoFrameCallback === 'function') {
+                try { mainVideo.cancelVideoFrameCallback(_mvVfcId); } catch (_) {}
+            }
+            _mvVfcId = null;
+            if (_mvRafId !== null) {
+                cancelAnimationFrame(_mvRafId);
+                _mvRafId = null;
+            }
+        }
+        function drawMainVideoFrame() {
+            if (!mainVideoCtx || !mainVideoCanvas) return;
+            if (mainVideo.readyState >= 2 && mainVideo.videoWidth > 0 && mainVideo.videoHeight > 0) {
+                const vw = Math.min(1920, mainVideo.videoWidth);
+                const vh = Math.min(1080, mainVideo.videoHeight);
+                if (mainVideoCanvas.width !== vw || mainVideoCanvas.height !== vh) {
+                    mainVideoCanvas.width = vw;
+                    mainVideoCanvas.height = vh;
+                }
+                mainVideoCtx.drawImage(mainVideo, 0, 0, mainVideoCanvas.width, mainVideoCanvas.height);
+            }
+        }
+        function startMainVideoBlit() {
+            stopMainVideoBlit();
+            _mvBlitActive = true;
+            if (typeof mainVideo.requestVideoFrameCallback === 'function') {
+                const onVfc = () => {
+                    if (!_mvBlitActive) return;
+                    drawMainVideoFrame();
+                    _mvVfcId = mainVideo.requestVideoFrameCallback(onVfc);
+                };
+                _mvVfcId = mainVideo.requestVideoFrameCallback(onVfc);
+            } else {
+                const onRaf = () => {
+                    if (!_mvBlitActive) return;
+                    drawMainVideoFrame();
+                    _mvRafId = requestAnimationFrame(onRaf);
+                };
+                _mvRafId = requestAnimationFrame(onRaf);
+            }
+        }
 
         const VIDEO_STORE_NAME = 'videos';
         async function openScreenVideoDB() {
@@ -1313,6 +1415,11 @@
 
             socket.on('playVideo', async (rawUrl) => {
                 if (!rawUrl) return;
+                // Dừng toàn bộ BGM/SFX nền + tạm dừng 3D stage WebGL để nhường 100% GPU/Audio decoder cho video
+                if (typeof stopAllBroadcastAudio === 'function') stopAllBroadcastAudio();
+                if (window.EconovaO27 && typeof window.EconovaO27.setPaused === 'function') {
+                    window.EconovaO27.setPaused(true);
+                }
                 const url = resolveVideoUrl(rawUrl);
                 const iframe = document.getElementById('mainVideoIframe');
                 const unmuteBtn = document.getElementById('unmuteFloatingBtn');
@@ -1322,10 +1429,9 @@
                 const ytMatch = url.match(/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/i);
                 if (ytMatch && ytMatch[1]) {
                     const videoId = ytMatch[1];
-                    if (mainVideo) {
-                        mainVideo.pause();
-                        mainVideo.style.display = 'none';
-                    }
+                    stopMainVideoBlit();
+                    if (mainVideo) mainVideo.pause();
+                    if (mainVideoCanvas) mainVideoCanvas.style.display = 'none';
                     if (iframe) {
                         iframe.src = `https://www.youtube.com/embed/${videoId}?autoplay=1&enablejsapi=1&rel=0`;
                         iframe.style.display = 'block';
@@ -1338,13 +1444,13 @@
                 const errPath = document.getElementById('videoErrorPath');
                 if (errNotice) errNotice.style.display = 'none';
 
-                // Normal HTML5 video (.mp4, .webm, stream, direct URL)
+                // Normal HTML5 video (.mp4, .webm, stream, direct URL) via detached Anti-IDM video -> canvas
                 if (iframe) {
                     iframe.src = '';
                     iframe.style.display = 'none';
                 }
+                if (mainVideoCanvas) mainVideoCanvas.style.display = 'block';
                 if (mainVideo) {
-                    mainVideo.style.display = 'block';
                     mainVideo.preload = 'auto';
                     
                     let playSrc = preloadedVideoMap.get(rawUrl) || preloadedVideoMap.get(url);
@@ -1366,10 +1472,13 @@
                     
                     mainVideo.onplaying = function() {
                         if (errNotice) errNotice.style.display = 'none';
+                        drawMainVideoFrame();
+                        startMainVideoBlit();
                     };
                     
                     try { mainVideo.load(); } catch(e) {}
                     if (videoOverlay) videoOverlay.style.display = 'flex';
+                    startMainVideoBlit();
                     
                     const p = mainVideo.play();
                     if (p !== undefined) {
@@ -1388,10 +1497,15 @@
             });
 
             socket.on('closeVideo', () => {
+                stopMainVideoBlit();
                 if (mainVideo) {
                     mainVideo.pause();
-                    mainVideo.src = '';
-                    mainVideo.style.display = 'block';
+                    mainVideo.removeAttribute('src');
+                    try { mainVideo.load(); } catch (_) {}
+                }
+                if (mainVideoCtx && mainVideoCanvas) {
+                    mainVideoCtx.clearRect(0, 0, mainVideoCanvas.width, mainVideoCanvas.height);
+                    mainVideoCanvas.style.display = 'block';
                 }
                 const iframe = document.getElementById('mainVideoIframe');
                 if (iframe) {
@@ -1403,6 +1517,9 @@
                 const unmuteBtn = document.getElementById('unmuteFloatingBtn');
                 if (unmuteBtn) unmuteBtn.style.display = 'none';
                 if (videoOverlay) videoOverlay.style.display = 'none';
+                if (window.EconovaO27 && typeof window.EconovaO27.setPaused === 'function') {
+                    window.EconovaO27.setPaused(false);
+                }
             });
 
             // 3D Round Intro Player (Cinema V3: Unified Muxed Audio + Anti-IDM Canvas Blitter + Anti-Echo BroadcastChannel)
@@ -1420,6 +1537,7 @@
             window.__econovaRoundIntroVideo = _riVideo;
             let _riRaf = null;
             let _riBgTimer = null;
+            let _riCurrentStartedAt = null;
 
             // Announce Display audio ownership on same browser profile so OBS Overlay avoids double-echo
             let _riAudioChannel = null;
@@ -1437,19 +1555,24 @@
                 }
             } catch (_) {}
 
-            function stopRoundIntroDisplay() {
+            function stopRoundIntroDisplay(notifyEnded = false) {
                 if (_riRaf) { cancelAnimationFrame(_riRaf); _riRaf = null; }
                 if (_riBgTimer) { clearInterval(_riBgTimer); _riBgTimer = null; }
+                const endedTs = _riCurrentStartedAt;
+                _riCurrentStartedAt = null;
                 try { _riVideo.pause(); _riVideo.removeAttribute('src'); _riVideo.load(); } catch (_) {}
                 if (_riLayer) {
                     _riLayer.style.opacity = '0';
                     _riLayer.style.display = 'none';
                 }
                 if (_riCtx && _riCanvas) _riCtx.clearRect(0, 0, _riCanvas.width, _riCanvas.height);
+                if (notifyEnded && endedTs && socket && socket.emit) {
+                    socket.emit('roundIntroEnded', { startedAt: endedTs });
+                }
             }
 
-            _riVideo.addEventListener('ended', stopRoundIntroDisplay);
-            _riVideo.addEventListener('error', () => { if (_riVideo.getAttribute('src')) stopRoundIntroDisplay(); });
+            _riVideo.addEventListener('ended', () => stopRoundIntroDisplay(true));
+            _riVideo.addEventListener('error', () => { if (_riVideo.getAttribute('src')) stopRoundIntroDisplay(true); });
 
             socket.on('playRoundIntro', (payload) => {
                 if (!_riLayer || !_riCanvas || !_riCtx) return;
@@ -1459,10 +1582,13 @@
                 if (_riAudioChannel && !_riForceMute) {
                     try { _riAudioChannel.postMessage({ type: 'display_active', ts: Date.now() }); } catch (_) {}
                 }
-                const rNum = (payload && Number(payload.round) === 2) ? 2 : 1;
+                const introId = (payload && typeof payload.introId === 'string' && ['opening', 'r1', 'r2'].includes(payload.introId))
+                    ? payload.introId
+                    : ((payload && Number(payload.round) === 2) ? 'r2' : 'r1');
                 const variant = (payload && payload.variant === 'crimson') ? 'crimson' : 'sapphire';
                 const canWebm = !!(_riVideo.canPlayType && _riVideo.canPlayType('video/webm; codecs="vp9,opus"'));
-                const url = `/intros/intro_r${rNum}_${variant}.${canWebm ? 'webm' : 'mp4'}?v=4`;
+                const url = `/intros/intro_${introId}_${variant}.${canWebm ? 'webm' : 'mp4'}?v=4`;
+                _riCurrentStartedAt = (payload && payload.startedAt) || Date.now();
                 _riCtx.clearRect(0, 0, _riCanvas.width, _riCanvas.height);
                 _riLayer.style.transition = 'none';
                 _riLayer.style.display = 'flex';
@@ -2349,7 +2475,7 @@
                             defQPoints.style.display = 'block';
                             defQPoints.textContent = `CÂU HỎI PHỤ #${q.tieBreakNumber || 1}`;
                         } else {
-                            var isMode1 = Boolean((state.lockedPackage && state.lockedPackage.mode === 1) || (state.pendingPackage && state.pendingPackage.mode === 1));
+                            var isMode1 = Boolean((state.lockedPackage && state.lockedPackage.mode === 1) || (state.pendingPackage && state.pendingPackage.mode === 1) || (!state.lockedPackage && state.settings && Number(state.settings.questionSelectionMode) === 1));
                             defQPoints.style.display = isMode1 ? 'block' : 'none';
                             defQPoints.textContent = ptsVal ? `${ptsVal} ${textPts}` : '';
                         }
@@ -2395,9 +2521,10 @@
                         ascendPtsBox.style.setProperty('--ascend-chip-count', String(chipCount));
                         ascendPtsBox.innerHTML = questions2.map((question, index) => {
                             var pointValue = question ? (question.points !== undefined ? question.points : (question.point !== undefined ? question.point : (question.score !== undefined ? question.score : question.value))) : undefined;
-                            var label = pointValue !== undefined && pointValue !== null ? pointValue : (index + 1);
+                            var baseLbl = pointValue !== undefined && pointValue !== null ? pointValue : (index + 1);
+                            var label = (questions2.length === 1 && pointValue !== undefined && pointValue !== null) ? `${pointValue} ${textPts}` : baseLbl;
                             var isActive = q && q.active && !q.isHidden && state.lockedPackage && (state.lockedPackage.currentIndex === index);
-                            return `<div class="ascend-pts-chip${isActive ? ' active-pts' : ''}" style="background:${isActive ? 'linear-gradient(135deg, #5bd4ff 0%, #24b0ff 100%)' : 'rgba(255,255,255,0.85)'}; color:${isActive ? '#07131f' : '#000000'}; width:${chipWidthPercent}; flex:0 0 ${chipWidthPercent}; max-width:${chipWidthPercent};">${label}</div>`;
+                            return `<div class="ascend-pts-chip${isActive ? ' active-pts' : ''}" style="background:${isActive ? 'linear-gradient(135deg, #5bd4ff 0%, #24b0ff 100%)' : 'rgba(255,255,255,0.85)'}; color:${isActive ? '#07131f' : '#000000'}; width:${chipWidthPercent}; flex:0 0 ${chipWidthPercent}; max-width:${chipWidthPercent}; white-space:nowrap;">${label}</div>`;
                         }).join('');
                     } else {
                         var labelText = (q && q.active && q.isTieBreak)
@@ -2427,12 +2554,13 @@
                         var questions3 = Array.isArray(pkg3.questions) ? pkg3.questions : (Array.isArray(pkg3.package) ? pkg3.package : []);
                         defaultPkgContainer.innerHTML = questions3.map((question, index) => {
                             var pointValue = question ? (question.points !== undefined ? question.points : (question.point !== undefined ? question.point : (question.score !== undefined ? question.score : question.value))) : undefined;
-                            var label = pointValue !== undefined && pointValue !== null ? pointValue : (index + 1);
+                            var baseLbl = pointValue !== undefined && pointValue !== null ? pointValue : (index + 1);
+                            var label = (questions3.length === 1 && pointValue !== undefined && pointValue !== null) ? `${pointValue} ${textPts}` : baseLbl;
                             var isActive = q && q.active && !q.isHidden && state.lockedPackage && (state.lockedPackage.currentIndex === index);
                             var bg = isActive ? 'linear-gradient(180deg, #ff9900, #ff5500)' : 'linear-gradient(180deg, #111, #333)';
                             var border = isActive ? '2px solid #fff' : '2px solid #555';
                             var color = isActive ? '#fff' : '#aaa';
-                            return `<div style="background:${bg}; border:${border}; color:${color}; font-size:30px; font-weight:bold; padding:10px 20px; border-radius:10px; min-width:80px; text-align:center; box-shadow: 0 4px 10px rgba(0,0,0,0.5);">${label}</div>`;
+                            return `<div style="background:${bg}; border:${border}; color:${color}; font-size:30px; font-weight:bold; padding:10px 20px; border-radius:10px; min-width:80px; text-align:center; white-space:nowrap; box-shadow: 0 4px 10px rgba(0,0,0,0.5);">${label}</div>`;
                         }).join('');
                     } else {
                         defaultPkgContainer.style.display = 'none';
@@ -3452,8 +3580,10 @@ document.addEventListener('DOMContentLoaded', () => {
             gridBg.style.background = 'linear-gradient(135deg, rgba(4, 15, 33, 0.95), rgba(0, 100, 150, 0.8))';
         }
         
-        if (mode === 1) {
-            // Mode 1: always build from full question bank, not from package structure
+        if (mode === 1 || mode === 2) {
+            // Mode 1 & Mode 2: full question bank 1..N so contestants clearly see played vs available vs selected questions
+            var pkgSourceV3 = state.lockedPackage || state.pendingPackage;
+            var mode2List = (mode === 2 && pkgSourceV3) ? (pkgSourceV3.questions || pkgSourceV3.package || []) : [];
             var pkgQuestions = [];
             var qCount = state.questionCount || { "10": 12, "20": 12, "40": 12 };
             [10, 20, 40].forEach(function(pt) {
@@ -3488,20 +3618,29 @@ document.addEventListener('DOMContentLoaded', () => {
             groups.forEach((group, i) => {
                 var cx = L + i * colW;
                 var qHtml = '';
+                var bankPlayed = (state.playedQuestions && (state.playedQuestions[String(group.pts)] || state.playedQuestions[group.pts])) || [];
                 group.qs.forEach((q, idx) => {
-                    var isPlayed = false, isActive = false;
-                    var played = (state.lockedPackage && state.lockedPackage.playedQuestions) || [];
-                    if (played.includes(q.idx)) {
-                        isPlayed = true;
-                    } else if (state.currentQuestion && state.currentQuestion.idx === q.idx && state.currentQuestion.active) {
-                        isActive = true;
-                    } else if (mode === 1 && state.pendingPackage && state.pendingPackage.mode === 1 && state.pendingPackage.points == group.pts && state.pendingPackage.idx == q.idx) {
-                        isActive = true;
+                    var isPlayed = bankPlayed.includes(q.idx);
+                    var isActive = false;
+                    var slotOrder = -1;
+                    if (mode === 1) {
+                        if (state.currentQuestion && state.currentQuestion.active && Number(state.currentQuestion.points) === group.pts && state.currentQuestion.idx === q.idx) {
+                            isActive = true;
+                        } else if (state.pendingPackage && state.pendingPackage.mode === 1 && Number(state.pendingPackage.points) === group.pts && Number(state.pendingPackage.idx) === q.idx) {
+                            isActive = true;
+                        }
+                    } else {
+                        slotOrder = mode2List.findIndex(item => item && Number(item.points) === group.pts && Number(item.idx) === q.idx);
+                        if (slotOrder >= 0) isActive = true;
                     }
-                    var bgColor = isActive ? 'rgba(200, 0, 0, 0.85)' : (isPlayed ? 'rgba(0,0,0,0.7)' : 'rgba(20, 40, 90, 0.7)');
-                    var fontColor = isPlayed ? '#444' : '#fff';
+                    var bgColor = isActive ? (mode === 2 ? 'linear-gradient(135deg, #10b981, #059669)' : 'rgba(200, 0, 0, 0.85)') : (isPlayed ? 'rgba(0,0,0,0.65)' : 'rgba(20, 40, 90, 0.72)');
+                    var fontColor = isActive ? '#ffffff' : (isPlayed ? 'rgba(255,255,255,0.25)' : '#fff');
+                    var borderClr = isActive ? '2px solid #ffffff' : (isPlayed ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(255,255,255,0.24)');
                     var displayNum = idx + 1;
-                    qHtml += `<div style="width:${cellW}; height:${cellH}; line-height:${cellH}; background:${bgColor}; color:${fontColor}; text-align:center; font-size:${cellFs}; font-weight:bold; border-radius:4px; border:1px solid rgba(255,255,255,0.2);">${displayNum}</div>`;
+                    var badgeHtml = (mode === 2 && slotOrder >= 0)
+                        ? `<span style="position:absolute; top:-6px; right:-6px; width:20px; height:20px; border-radius:50%; background:#f59e0b; color:#0b1220; font-size:12px; font-weight:900; line-height:20px; text-align:center; box-shadow:0 2px 6px rgba(0,0,0,0.6);">${slotOrder + 1}</span>`
+                        : '';
+                    qHtml += `<div style="position:relative; width:${cellW}; height:${cellH}; line-height:${cellH}; background:${bgColor}; color:${fontColor}; text-align:center; font-size:${cellFs}; font-weight:bold; border-radius:4px; border:${borderClr}; box-sizing:border-box;">${displayNum}${badgeHtml}</div>`;
                 });
                 
                 gHtml += `<div style="position:absolute; left:${cx}px; top:0px; width:${colW}px; height:${gH}px; pointer-events:auto; display:flex; flex-direction:column; align-items:center; justify-content:center;">
@@ -3878,7 +4017,8 @@ document.addEventListener('DOMContentLoaded', () => {
                             bgColor = 'rgba(0,0,0,0.8)';
                         }
                         
-                        rowCellsHtml += `<div class="pack-poly ${isActive?'active':''}" data-global-idx="${globalIdx}" style="clip-path: polygon(${boxSlant_row}px 0, 100% 0, calc(100% - ${boxSlant_row}px) 100%, 0 100%); margin-left: ${cellIdx===0?'0':(-boxSlant_row+'px')}; background: ${bgColor}; color: ${color}; width: ${W_cell}px; min-width: ${W_cell}px; max-width: ${W_cell}px; flex: 0 0 ${W_cell}px; border: ${borderStyle}; box-shadow: ${cellGlow}; display: flex; align-items: center; justify-content: center; font-size: ${cellFs}; font-weight: 900; box-sizing: border-box; height: 100%;">${qItem.points}</div>`;
+                        var cellLabel = (numPoints === 1) ? (qItem.points + ' ĐIỂM') : qItem.points;
+                        rowCellsHtml += `<div class="pack-poly ${isActive?'active':''}" data-global-idx="${globalIdx}" style="clip-path: polygon(${boxSlant_row}px 0, 100% 0, calc(100% - ${boxSlant_row}px) 100%, 0 100%); margin-left: ${cellIdx===0?'0':(-boxSlant_row+'px')}; background: ${bgColor}; color: ${color}; width: ${W_cell}px; min-width: ${W_cell}px; max-width: ${W_cell}px; flex: 0 0 ${W_cell}px; border: ${borderStyle}; box-shadow: ${cellGlow}; display: flex; align-items: center; justify-content: center; font-size: ${numPoints === 1 ? '26px' : cellFs}; font-weight: 900; box-sizing: border-box; height: 100%; white-space: nowrap;">${cellLabel}</div>`;
                         
                         if (cellIdx < C - 1) {
                             var xPosCell = (cellIdx + 1) * W_cell - cellIdx * boxSlant_row;
@@ -3905,11 +4045,11 @@ document.addEventListener('DOMContentLoaded', () => {
                     activeQPoints = parseInt(state.currentQuestion.points) || 10;
                     activeQIdx = state.currentQuestion.idx !== undefined ? state.currentQuestion.idx + 1 : 1;
                 }
-                var dispText = activeQPoints + ' - Câu ' + activeQIdx;
+                var dispText = activeQPoints + ' ĐIỂM';
                 var bgColor = 'linear-gradient(135deg, #cc0000, #880000)';
                 var color = '#ffffff';
                 
-                ptsHtml += `<div class="pack-poly active" style="clip-path: polygon(${boxSlant}px 0, 100% 0, calc(100% - ${boxSlant}px) 100%, 0 100%); background: ${bgColor}; color: ${color}; width: ${packW}px; max-width: ${packW}px; flex: 0 0 ${packW}px; display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 900; height: 100%; box-sizing: border-box;">${dispText}</div>`;
+                ptsHtml += `<div class="pack-poly active" style="clip-path: polygon(${boxSlant}px 0, 100% 0, calc(100% - ${boxSlant}px) 100%, 0 100%); background: ${bgColor}; color: ${color}; width: ${packW}px; max-width: ${packW}px; flex: 0 0 ${packW}px; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 900; height: 100%; box-sizing: border-box; white-space: nowrap;">${dispText}</div>`;
             }
             pointsArea.style.width = (packW + 40) + 'px';
             pointsArea.style.height = packH + 'px';

@@ -369,31 +369,49 @@
         const pkgSource = state.lockedPackage || state.pendingPackage;
         const levels = [10, 20, 40];
 
-        if (mode === 1) {
-            const pendingPt = state.pendingPackage && Number(state.pendingPackage.points);
-            const pendingIdx = state.pendingPackage && Number(state.pendingPackage.idx);
+        if (mode === 1 || mode === 2) {
+            const rawList = (pkgSource && Array.isArray(pkgSource.questions))
+                ? pkgSource.questions
+                : (pkgSource && Array.isArray(pkgSource.package) ? pkgSource.package : []);
+            const list = mode === 2 ? rawList.slice(0, qPerTeam) : [];
+            const pendingPt = mode === 1 && state.pendingPackage ? Number(state.pendingPackage.points) : null;
+            const pendingIdx = mode === 1 && state.pendingPackage ? Number(state.pendingPackage.idx) : null;
+
             const colsHtml = levels.map(pt => {
-                const total = (state.questionCount && state.questionCount[pt]) || 12;
+                const total = Math.max(1, (state.questionCount && state.questionCount[pt]) || 12);
                 const played = (state.playedQuestions && state.playedQuestions[pt]) || [];
-                const isColActive = pendingPt === pt;
+                const isColActive = mode === 1
+                    ? (pendingPt === pt)
+                    : list.some(q => q && Number(q.points) === pt && Number(q.idx) >= 0);
                 const cells = Array.from({ length: total }, (_, i) => {
-                    const isSel = pendingPt === pt && pendingIdx === i;
+                    let isSel = false;
+                    let slotOrder = -1;
+                    if (mode === 1) {
+                        isSel = (pendingPt === pt && pendingIdx === i);
+                    } else {
+                        slotOrder = list.findIndex(q => q && Number(q.points) === pt && Number(q.idx) === i);
+                        isSel = slotOrder >= 0;
+                    }
                     const isUsed = played.includes(i);
                     const cls = 'vd-pkg-dot' + (isSel ? ' filled' : '') + (isUsed && !isSel ? ' used' : '');
-                    return `<div class="${cls}" data-dot-idx="${i}">${i + 1}</div>`;
+                    const orderBadge = (mode === 2 && isSel)
+                        ? `<span class="o27-slot-order">${slotOrder + 1}</span>`
+                        : '';
+                    return `<div class="${cls}" data-dot-idx="${i}">${i + 1}${orderBadge}</div>`;
                 }).join('');
+                const denseGridCls = total > 12 ? ' o27-bank-4col' : '';
                 return `<div class="vd-pkg-col${isColActive ? ' selected' : ''}" data-pkg-pt="${pt}">
                     <div class="vd-pkg-card${isColActive ? ' active' : ''}">
                         <div class="vd-pkg-num">${pt}</div>
                         <div class="vd-pkg-unit">ĐIỂM</div>
                     </div>
-                    <div class="o27-mode1-cells">${cells}</div>
+                    <div class="o27-mode1-cells${mode === 2 ? ' o27-mode2-cells' : ''}${denseGridCls}">${cells}</div>
                 </div>`;
             }).join('');
             return `<div class="vd-pkg-row" data-pkg-mode="dots">${colsHtml}</div>`;
         }
 
-        // Mode 2 & Mode 3: strictly EXACTLY qPerTeam dots per column (NEVER 4 dots for 3 questions!)
+        // Mode 3: strictly EXACTLY qPerTeam dots per column (picks point tiers, not question numbers)
         const rawList = (pkgSource && Array.isArray(pkgSource.questions))
             ? pkgSource.questions
             : (pkgSource && Array.isArray(pkgSource.package) ? pkgSource.package : []);
@@ -404,10 +422,7 @@
             const dots = Array.from({ length: qPerTeam }, (_, i) => {
                 const slot = list[i];
                 const filled = Boolean(slot && Number(slot.points) === pt);
-                let label = '';
-                if (filled) {
-                    label = (mode === 2 && slot.idx !== undefined && slot.idx >= 0) ? String(slot.idx + 1) : '✓';
-                }
+                const label = filled ? '✓' : '';
                 return `<div class="vd-pkg-dot${filled ? ' filled' : ''}" data-dot-idx="${i}">${label}</div>`;
             }).join('');
             const dotDensity = qPerTeam >= 7 ? ' pkg-wrap-2' : (qPerTeam >= 5 ? ' pkg-dense-1' : '');
@@ -704,22 +719,25 @@
         const tiedLeaderScore = teams.length > 0 ? Math.max(...teams.map(t => Number(t.score) || 0)) : 0;
         const pkgs = (pkg && Array.isArray(pkg.questions)) ? pkg.questions : (q.active ? [{ points: q.points || 10 }] : []);
 
+        const isSinglePkg = pkgs.length === 1;
         for (let i = 0; i < 5; i++) {
             const p = pkgs[i];
             const el = document.getElementById('lfPkg' + i);
             if (el) {
                 el.style.display = p ? '' : 'none';
                 if (p) {
-                    el.textContent = p.points;
-                    el.className = 'lf-pkg' + pkgClassSuffix(pkg, p, i, isRevealed);
+                    el.textContent = isSinglePkg ? `${p.points} ĐIỂM` : p.points;
+                    el.className = 'lf-pkg' + (isSinglePkg ? ' single-pts' : '') + pkgClassSuffix(pkg, p, i, isRevealed);
                 }
             }
         }
 
         function applyCapDensity(el, count) {
             if (!el) return;
-            el.classList.remove('pkg-dense-1', 'pkg-dense-2', 'pkg-wrap-2');
-            if (count >= 8) {
+            el.classList.remove('pkg-dense-1', 'pkg-dense-2', 'pkg-wrap-2', 'pkg-single');
+            if (count === 1) {
+                el.classList.add('pkg-single');
+            } else if (count >= 8) {
                 el.classList.add('pkg-wrap-2');
                 el.style.setProperty('--pkg-cols', String(Math.ceil(count / 2)));
             } else if (count >= 6) {
@@ -731,7 +749,7 @@
 
         const capPillsHtml = (q && q.isTieBreak)
             ? `<span class="o3d-cap-tiebreak">CÂU HỎI PHỤ #${q.tieBreakNumber || 1}</span>`
-            : pkgs.map((p, i) => `<span class="o3d-cap-pkg${pkgClassSuffix(pkg, p, i, isRevealed)}">${p.points}</span>`).join('');
+            : pkgs.map((p, i) => `<span class="o3d-cap-pkg${isSinglePkg ? ' single-pts' : ''}${pkgClassSuffix(pkg, p, i, isRevealed)}">${isSinglePkg ? `${p.points} ĐIỂM` : p.points}</span>`).join('');
         const lfCenterCap = document.getElementById('lfCenterCap');
         if (lfCenterCap) {
             lfCenterCap.innerHTML = capPillsHtml;
@@ -971,14 +989,17 @@
             });
         }
 
+        const isSingleOvPkg = pkgs.length === 1;
         const ovPkgRow = document.getElementById('ovVdPkgs') || document.getElementById('ovVdPkgRow') || document.querySelector('#ovVD .ov-vd-pkgs, #ovVD .ov-vd-pkg-row');
         if (ovPkgRow) {
             ovPkgRow.innerHTML = (q && q.isTieBreak)
                 ? `<div class="ov-vd-tiebreak">CÂU HỎI PHỤ #${q.tieBreakNumber || 1}</div>`
-                : pkgs.map((p, i) => `<div class="ov-vd-pkg${pkgClassSuffix(pkg, p, i, isRevealed)}">${p.points}</div>`).join('');
-            ovPkgRow.classList.remove('pkg-dense-1', 'pkg-dense-2', 'pkg-wrap-2');
+                : pkgs.map((p, i) => `<div class="ov-vd-pkg${isSingleOvPkg ? ' single-pts' : ''}${pkgClassSuffix(pkg, p, i, isRevealed)}">${isSingleOvPkg ? `${p.points} ĐIỂM` : p.points}</div>`).join('');
+            ovPkgRow.classList.remove('pkg-dense-1', 'pkg-dense-2', 'pkg-wrap-2', 'pkg-single');
             if (!(q && q.isTieBreak)) {
-                if (pkgs.length >= 8) {
+                if (pkgs.length === 1) {
+                    ovPkgRow.classList.add('pkg-single');
+                } else if (pkgs.length >= 8) {
                     ovPkgRow.classList.add('pkg-wrap-2');
                     ovPkgRow.style.setProperty('--pkg-cols', String(Math.ceil(pkgs.length / 2)));
                 } else if (pkgs.length >= 6) {
@@ -992,10 +1013,12 @@
         if (ovVdCap) {
             ovVdCap.innerHTML = (q && q.isTieBreak)
                 ? `<span class="o3d-cap-tiebreak">CÂU HỎI PHỤ #${q.tieBreakNumber || 1}</span>`
-                : pkgs.map((p, i) => `<span class="o3d-cap-pkg${pkgClassSuffix(pkg, p, i, isRevealed)}">${p.points}</span>`).join('');
-            ovVdCap.classList.remove('pkg-dense-1', 'pkg-dense-2', 'pkg-wrap-2');
+                : pkgs.map((p, i) => `<span class="o3d-cap-pkg${isSingleOvPkg ? ' single-pts' : ''}${pkgClassSuffix(pkg, p, i, isRevealed)}">${isSingleOvPkg ? `${p.points} ĐIỂM` : p.points}</span>`).join('');
+            ovVdCap.classList.remove('pkg-dense-1', 'pkg-dense-2', 'pkg-wrap-2', 'pkg-single');
             if (!(q && q.isTieBreak)) {
-                if (pkgs.length >= 8) {
+                if (pkgs.length === 1) {
+                    ovVdCap.classList.add('pkg-single');
+                } else if (pkgs.length >= 8) {
                     ovVdCap.classList.add('pkg-wrap-2');
                     ovVdCap.style.setProperty('--pkg-cols', String(Math.ceil(pkgs.length / 2)));
                 } else if (pkgs.length >= 6) {
@@ -1322,6 +1345,15 @@
         else if (d.type === 'o27:pauseCountdown') pauseCountdown();
         else if (d.type === 'o27:stopCountdown') stopCountdown();
         else if (d.type === 'o27:resumeVisible') recoverOnVisible();
+        else if (d.type === 'o27:setPaused') {
+            if (d.paused) {
+                if (olympia3D && typeof olympia3D.stop === 'function') olympia3D.stop();
+                stopWebmBlitLoop();
+                try { webmVideo.pause(); } catch (e) {}
+            } else {
+                recoverOnVisible();
+            }
+        }
     });
 
     // Direct API for automated baker & tests

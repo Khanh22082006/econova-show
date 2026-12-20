@@ -95,6 +95,14 @@
             postToFrame({ type: 'o27:resumeVisible' });
         },
 
+        setPaused(paused) {
+            const p = Boolean(paused);
+            if (frame) {
+                frame.style.visibility = p ? 'hidden' : '';
+            }
+            postToFrame({ type: 'o27:setPaused', paused: p });
+        },
+
         onPlaySound() {
             // Sound playback handled natively by parent screen/overlay audio engine
         }

@@ -21,7 +21,7 @@ class RoomManager {
                 name: "Phòng Thi Đấu Cục Bộ (Desktop)",
                 password: "admin",
                 mcPassword: "mc",
-                theme: "v3"
+                theme: "o27_sapphire"
             });
         }
     }
@@ -45,7 +45,7 @@ class RoomManager {
                 { id: 4, name: "Đội 4", school: "", score: 0 }
             ],
             claimedTeams: {},
-            settings: { theme: "v3", questionsPerTeam: 3, teamCount: 4, language: "vi" },
+            settings: { theme: "o27_sapphire", questionsPerTeam: 3, teamCount: 4, language: "vi" },
             isBuzzerLocked: true,
             buzzedTeam: null,
             buzzTimes: {},
@@ -129,7 +129,7 @@ class RoomManager {
         const cleanMode = typeof questionSelectionMode === 'string' ? (parseInt(questionSelectionMode.replace(/\D/g, ''), 10) || 1) : (parseInt(questionSelectionMode, 10) || 1);
         initialGameState.settings = initialGameState.settings || {};
         initialGameState.settings.teamCount = count;
-        initialGameState.settings.theme = theme || "v3";
+        initialGameState.settings.theme = theme || "o27_sapphire";
         initialGameState.settings.questionSelectionMode = cleanMode;
         initialGameState.settings.questionsPerTeam = parseInt(questionsPerTeam, 10) || 3;
         initialGameState.settings.turnOrderRule = turnOrderRule || "mode_asc";
