@@ -523,6 +523,10 @@
         </div>
     </div>
 
+    <div id="roundIntroLayer" style="display:none; position:fixed; inset:0; z-index:9850; background:#000; align-items:center; justify-content:center; pointer-events:none; opacity:0; transition:opacity 0.28s ease;">
+        <canvas id="roundIntroCanvas" width="1920" height="1080" style="width:100vw; height:100vh; object-fit:contain; display:block;"></canvas>
+    </div>
+
     <div id="overallScoreboardOverlay" style="position: fixed; inset: 0; background: #040f21 url('/Themes/Background/B1.png') center/cover no-repeat; z-index: 6000; display: none; flex-direction: column; align-items: center; justify-content: center;">
         <div id="overallScoreboardGrid" style="display: flex; gap: 40px; width: 90%; max-width: 1600px; justify-content: space-around; align-items: flex-end;"></div>
     </div>
@@ -1113,6 +1117,9 @@
                 playSound(soundId);
                 if (window.EconovaO27) window.EconovaO27.onPlaySound(soundId);
             });
+            socket.on('stopAudio', () => {
+                if (typeof stopAllBroadcastAudio === 'function') stopAllBroadcastAudio();
+            });
             socket.on('audio:command', (cmd) => {
                 if (!cmd || typeof cmd !== 'object') return;
                 if (cmd.action === 'playBgm') {
@@ -1397,6 +1404,77 @@
                 if (unmuteBtn) unmuteBtn.style.display = 'none';
                 if (videoOverlay) videoOverlay.style.display = 'none';
             });
+
+            // 3D Round Intro Player (Anti-IDM Offscreen Video -> Canvas Blitter)
+            const _riLayer = document.getElementById('roundIntroLayer');
+            const _riCanvas = document.getElementById('roundIntroCanvas');
+            const _riCtx = _riCanvas ? _riCanvas.getContext('2d') : null;
+            const _riVideo = document.createElement('video');
+            _riVideo.muted = true;
+            _riVideo.playsInline = true;
+            _riVideo.preload = 'auto';
+            _riVideo.crossOrigin = 'anonymous';
+            let _riRaf = null;
+            let _riBgTimer = null;
+            let _riHideTimer = null;
+
+            function stopRoundIntroDisplay() {
+                if (_riRaf) { cancelAnimationFrame(_riRaf); _riRaf = null; }
+                if (_riBgTimer) { clearInterval(_riBgTimer); _riBgTimer = null; }
+                if (_riHideTimer) { clearTimeout(_riHideTimer); _riHideTimer = null; }
+                try { _riVideo.pause(); _riVideo.removeAttribute('src'); _riVideo.load(); } catch (_) {}
+                if (_riLayer) {
+                    _riLayer.style.opacity = '0';
+                    _riHideTimer = setTimeout(() => {
+                        if (_riLayer) _riLayer.style.display = 'none';
+                        if (_riCtx && _riCanvas) _riCtx.clearRect(0, 0, _riCanvas.width, _riCanvas.height);
+                    }, 300);
+                }
+            }
+
+            _riVideo.addEventListener('ended', stopRoundIntroDisplay);
+            _riVideo.addEventListener('error', () => { if (_riVideo.getAttribute('src')) stopRoundIntroDisplay(); });
+
+            socket.on('playRoundIntro', (payload) => {
+                if (!_riLayer || !_riCanvas || !_riCtx) return;
+                if (_riHideTimer) { clearTimeout(_riHideTimer); _riHideTimer = null; }
+                if (_riRaf) { cancelAnimationFrame(_riRaf); _riRaf = null; }
+                if (_riBgTimer) { clearInterval(_riBgTimer); _riBgTimer = null; }
+                const rNum = (payload && Number(payload.round) === 2) ? 2 : 1;
+                const variant = (payload && payload.variant === 'crimson') ? 'crimson' : 'sapphire';
+                const url = `/intros/intro_r${rNum}_${variant}.webm?v=2`;
+                _riCtx.clearRect(0, 0, _riCanvas.width, _riCanvas.height);
+                _riLayer.style.display = 'flex';
+                void _riLayer.offsetWidth;
+                _riLayer.style.opacity = '1';
+                _riVideo.src = url;
+                _riVideo.currentTime = 0;
+                _riVideo.load();
+                _riVideo.play().catch(() => {});
+
+                const drawFrame = () => {
+                    if (_riVideo.readyState >= 2 && _riVideo.videoWidth > 0) {
+                        _riCtx.drawImage(_riVideo, 0, 0, _riCanvas.width, _riCanvas.height);
+                    }
+                };
+                const blit = () => {
+                    if (_riVideo.paused || _riVideo.ended) return;
+                    drawFrame();
+                    _riRaf = requestAnimationFrame(blit);
+                };
+                _riVideo.ontimeupdate = drawFrame;
+                _riVideo.onplaying = () => {
+                    drawFrame();
+                    if (_riRaf) cancelAnimationFrame(_riRaf);
+                    _riRaf = requestAnimationFrame(blit);
+                };
+                _riBgTimer = setInterval(() => {
+                    if (_riVideo.paused || _riVideo.ended) return;
+                    drawFrame();
+                }, 100);
+            });
+
+            socket.on('stopRoundIntro', stopRoundIntroDisplay);
         }
 
         if (mainVideo) {

@@ -826,9 +826,13 @@
         <div class="r1-grid" style="align-items: start;">
             <!-- CỘT TRÁI VÒNG 1: ĐỘI THI + ĐỒNG HỒ BROADCAST + CHẾ ĐỘ LED/OBS -->
             <div class="panel" style="display:flex; flex-direction:column; gap:10px;">
-                <h2 style="margin-bottom:0; display:flex; align-items:center; justify-content:space-between;">
+                <h2 style="margin-bottom:0; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
                     <span>Điều hành Vòng 1 (Pitching &amp; Q&amp;A)</span>
-                    <button type="button" id="btnR1MarkFinished" class="sticky-btn" onclick="r1ToggleActiveFinished()" style="font-size:11.5px; padding:4px 10px;">✓ Đánh dấu Xong lượt</button>
+                    <div style="display:flex; gap:5px; align-items:center;">
+                        <button type="button" class="sticky-btn" onclick="triggerRoundIntro(1)" style="font-size:11.5px; padding:4px 10px; border-color:rgba(56,189,248,0.55); color:#7dd3fc;" title="Phát Intro 3D Vòng 1 (Pitching Challenge) trên LED &amp; OBS">Intro Vòng 1</button>
+                        <button type="button" class="sticky-btn" onclick="stopRoundIntro()" style="font-size:11.5px; padding:4px 8px; color:#fda4af; border-color:rgba(244,63,94,0.4);" title="Dừng Intro 3D đang phát">Dừng Intro</button>
+                        <button type="button" id="btnR1MarkFinished" class="sticky-btn" onclick="r1ToggleActiveFinished()" style="font-size:11.5px; padding:4px 10px;">✓ Đánh dấu Xong lượt</button>
+                    </div>
                 </h2>
 
                 <!-- CHỌN ĐỘI ĐANG THUYẾT TRÌNH -->
@@ -1139,7 +1143,13 @@
         <div class="live-left-stack">
         <!-- 3. CÀI ĐẶT CÂU HỎI TIẾP THEO -->
         <div class="panel">
-            <h2 data-i18n="adm_qset_title">3. Cài đặt câu hỏi tiếp theo</h2>
+            <h2 style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+                <span data-i18n="adm_qset_title">3. Cài đặt câu hỏi tiếp theo</span>
+                <div style="display:flex; gap:5px; align-items:center;">
+                    <button type="button" class="sticky-btn" onclick="triggerRoundIntro(2)" style="font-size:11px; padding:3px 9px; border-color:rgba(56,189,248,0.55); color:#7dd3fc;" title="Phát Intro 3D Vòng 2 (Mystery Box) trên LED &amp; OBS">Intro Vòng 2</button>
+                    <button type="button" class="sticky-btn" onclick="stopRoundIntro()" style="font-size:11px; padding:3px 8px; color:#fda4af; border-color:rgba(244,63,94,0.4);" title="Dừng Intro 3D đang phát">Dừng Intro</button>
+                </div>
+            </h2>
             
             <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
                 <label data-i18n="adm_qset_main" style="white-space:nowrap; margin:0;">Đội chính:</label>
@@ -6377,6 +6387,14 @@
         let audioSlotOverrides = {};
         let pendingOverrideSlotId = null;
         let activeAudioTab = 'bgm';
+
+        function triggerRoundIntro(roundNum) {
+            const r = Number(roundNum) === 2 ? 2 : 1;
+            socket.emit('playRoundIntro', { round: r });
+        }
+        function stopRoundIntro() {
+            socket.emit('stopRoundIntro');
+        }
 
         function openAudioStudioModal() {
             const modal = document.getElementById('audioStudioModal');

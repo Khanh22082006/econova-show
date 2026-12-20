@@ -4752,6 +4752,28 @@ if (newCount < 2 || newCount > 6) return;
         if(socket.currentRoomPin) io.to(socket.currentRoomPin).emit('closeVideo'); else io.emit('closeVideo');
     });
 
+    // --- ADMIN: Phát / Dừng Intro 3D Vòng 1 (Pitching Challenge) & Vòng 2 (Mystery Box) ---
+    socket.on('playRoundIntro', (data) => {
+        const state = getActiveState(socket);
+        const roundNum = (data && Number(data.round) === 2) ? 2 : 1;
+        const themeName = (state && state.settings && state.settings.theme) || 'default';
+        const variant = themeName === 'o27_crimson' ? 'crimson' : 'sapphire';
+        const payload = { round: roundNum, variant, audioId: 'round_intro_o1', startedAt: Date.now() };
+        if (socket.currentRoomPin) io.to(socket.currentRoomPin).emit('playRoundIntro', payload);
+        else io.emit('playRoundIntro', payload);
+        playSoundInRoom(socket, 'round_intro_o1');
+    });
+
+    socket.on('stopRoundIntro', () => {
+        if (socket.currentRoomPin) {
+            io.to(socket.currentRoomPin).emit('stopRoundIntro');
+            io.to(socket.currentRoomPin).emit('stopAudio', 'round_intro_o1');
+        } else {
+            io.emit('stopRoundIntro');
+            io.emit('stopAudio', 'round_intro_o1');
+        }
+    });
+
     socket.on('videoSync', (time) => {
         if(socket.currentRoomPin) socket.to(socket.currentRoomPin).emit('videoSync', time); else socket.broadcast.emit('videoSync', time);
     });
