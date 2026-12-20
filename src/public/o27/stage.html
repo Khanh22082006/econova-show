@@ -91,9 +91,6 @@
         #o27BuzzedSprite {
             z-index: 2;
         }
-        body.theme-crimson3d.mode-display .o27-plate-sprite {
-            clip-path: inset(4px 4px 0 4px round 10px 10px 0 0);
-        }
         /* Pixel-exact recessed 3D bottom timer beam (WebM fallback mode; Real 3D renders inside WebGL!) */
         #o27TimerBeamWrap {
             position: absolute;
@@ -268,6 +265,34 @@
             padding: 0 32px !important;
             box-sizing: border-box !important;
             overflow: visible !important;
+        }
+        [data-theme="sapphire3d"] body.mode-overlay #ovKD #ovKdCenterCap {
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            position: absolute !important;
+            top: -19px !important;
+            left: 36% !important;
+            transform: translateX(-50%) !important;
+            height: 34px !important;
+            min-width: 244px !important;
+            max-width: 360px !important;
+            padding: 0 24px !important;
+            z-index: 25 !important;
+            font-size: 16px !important;
+            font-weight: 800 !important;
+            letter-spacing: 0.08em !important;
+            color: #f8fafc !important;
+            text-transform: uppercase !important;
+            white-space: nowrap !important;
+            background: var(--o3d-panel-bg);
+            border: var(--o3d-panel-border);
+            border-radius: 9px !important;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.72);
+            box-sizing: border-box !important;
+        }
+        [data-theme="sapphire3d"] body.mode-overlay #ovKD #ovKdRailWrap.ov-multi-team #ovKdCenterCap {
+            left: 32% !important;
         }
         [data-theme="crimson3d"] body.mode-display .o3d-score-cap,
         [data-theme="crimson3d"] body.mode-overlay .o3d-score-cap {
@@ -713,6 +738,7 @@
         <!-- OBS OVERLAY MODE DOM: EXACT OLYMPIA 27 #ovKD (CÂU HỎI PHỤ) -->
         <div id="ovKD" class="ov-layout" style="display:none;">
             <div class="ov-rail-wrap" id="ovKdRailWrap">
+                <div class="o3d-center-cap" id="ovKdCenterCap">CÂU HỎI PHỤ • CÂU 1</div>
                 <div class="ov-stage-main">
                     <div class="ov-scores-row" id="ovKdScores">
                         <div class="ov-chips-grid" id="ovKdChipsGrid"></div>

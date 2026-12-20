@@ -114,7 +114,7 @@
     updateViewportScale();
 
     if (!IS_BAKE) {
-        fetch('/o27/media/sprites/manifest.json?v=4')
+        fetch('/o27/media/sprites/manifest.json?v=5')
             .then(r => r.ok ? r.json() : null)
             .then(m => {
                 if (m && typeof m === 'object') {
@@ -248,7 +248,7 @@
         imgEl.style.top = (rect.y * 100) + '%';
         imgEl.style.width = (rect.w * 100) + '%';
         imgEl.style.height = (rect.h * 100) + '%';
-        const url = `/o27/media/sprites/${key}.webp?v=4`;
+        const url = `/o27/media/sprites/${key}.webp?v=5`;
         if (imgEl.dataset.src !== url) {
             imgEl.dataset.src = url;
             imgEl.src = url;
@@ -322,8 +322,8 @@
         if (customUrl) {
             loopUrl = customUrl;
         } else if (stageKind === 'tiebreak') {
-            loopUrl = `/o27/media/${o27Theme}_${MODE}_tiebreak_${tc}t.webm?v=4`;
-            introUrl = `/o27/media/${o27Theme}_${MODE}_tiebreak_${tc}t_intro.webm?v=4`;
+            loopUrl = `/o27/media/${o27Theme}_${MODE}_tiebreak_${tc}t.webm?v=5`;
+            introUrl = `/o27/media/${o27Theme}_${MODE}_tiebreak_${tc}t_intro.webm?v=5`;
             introKey = `${o27Theme}_${MODE}_tiebreak_${tc}t`;
         } else if (stageKind === 'question') {
             loopUrl = `/o27/media/${o27Theme}_${MODE}_question_${tc}t.webm?v=3`;
@@ -863,6 +863,8 @@
             }
             if (kdQBox) kdQBox.classList.add('visible');
 
+            const ovKdCenterCap = document.getElementById('ovKdCenterCap');
+            if (ovKdCenterCap) ovKdCenterCap.textContent = `CÂU HỎI PHỤ • CÂU ${tbNum}`;
             const ovKdSharedCap = document.getElementById('ovKdSharedCap');
             if (ovKdSharedCap) ovKdSharedCap.textContent = `CÂU HỎI PHỤ #${tbNum}`;
             const ovKdScoreCap = document.getElementById('ovKdScoreCap');
