@@ -1405,31 +1405,47 @@
                 if (videoOverlay) videoOverlay.style.display = 'none';
             });
 
-            // 3D Round Intro Player (Anti-IDM Offscreen Video -> Canvas Blitter)
+            // 3D Round Intro Player (Cinema V3: Unified Muxed Audio + Anti-IDM Canvas Blitter + Anti-Echo BroadcastChannel)
             const _riLayer = document.getElementById('roundIntroLayer');
             const _riCanvas = document.getElementById('roundIntroCanvas');
             const _riCtx = _riCanvas ? _riCanvas.getContext('2d') : null;
             const _riVideo = document.createElement('video');
-            _riVideo.muted = true;
+            const _riUrlParams = new URLSearchParams(window.location.search);
+            const _riForceMute = _riUrlParams.get('mute') === '1' || _riUrlParams.get('audio') === '0';
+            _riVideo.muted = _riForceMute;
+            _riVideo.volume = 1.0;
             _riVideo.playsInline = true;
             _riVideo.preload = 'auto';
             _riVideo.crossOrigin = 'anonymous';
+            window.__econovaRoundIntroVideo = _riVideo;
             let _riRaf = null;
             let _riBgTimer = null;
-            let _riHideTimer = null;
+
+            // Announce Display audio ownership on same browser profile so OBS Overlay avoids double-echo
+            let _riAudioChannel = null;
+            try {
+                if (typeof BroadcastChannel !== 'undefined') {
+                    _riAudioChannel = new BroadcastChannel('econova_intro_audio_v3');
+                    const pingDisplay = () => {
+                        if (!_riForceMute) _riAudioChannel.postMessage({ type: 'display_active', ts: Date.now() });
+                    };
+                    _riAudioChannel.onmessage = (ev) => {
+                        if (ev && ev.data && ev.data.type === 'overlay_probe') pingDisplay();
+                    };
+                    pingDisplay();
+                    setInterval(pingDisplay, 2000);
+                }
+            } catch (_) {}
 
             function stopRoundIntroDisplay() {
                 if (_riRaf) { cancelAnimationFrame(_riRaf); _riRaf = null; }
                 if (_riBgTimer) { clearInterval(_riBgTimer); _riBgTimer = null; }
-                if (_riHideTimer) { clearTimeout(_riHideTimer); _riHideTimer = null; }
                 try { _riVideo.pause(); _riVideo.removeAttribute('src'); _riVideo.load(); } catch (_) {}
                 if (_riLayer) {
                     _riLayer.style.opacity = '0';
-                    _riHideTimer = setTimeout(() => {
-                        if (_riLayer) _riLayer.style.display = 'none';
-                        if (_riCtx && _riCanvas) _riCtx.clearRect(0, 0, _riCanvas.width, _riCanvas.height);
-                    }, 300);
+                    _riLayer.style.display = 'none';
                 }
+                if (_riCtx && _riCanvas) _riCtx.clearRect(0, 0, _riCanvas.width, _riCanvas.height);
             }
 
             _riVideo.addEventListener('ended', stopRoundIntroDisplay);
@@ -1437,20 +1453,33 @@
 
             socket.on('playRoundIntro', (payload) => {
                 if (!_riLayer || !_riCanvas || !_riCtx) return;
-                if (_riHideTimer) { clearTimeout(_riHideTimer); _riHideTimer = null; }
                 if (_riRaf) { cancelAnimationFrame(_riRaf); _riRaf = null; }
                 if (_riBgTimer) { clearInterval(_riBgTimer); _riBgTimer = null; }
+                if (typeof stopAllBroadcastAudio === 'function') stopAllBroadcastAudio();
+                if (_riAudioChannel && !_riForceMute) {
+                    try { _riAudioChannel.postMessage({ type: 'display_active', ts: Date.now() }); } catch (_) {}
+                }
                 const rNum = (payload && Number(payload.round) === 2) ? 2 : 1;
                 const variant = (payload && payload.variant === 'crimson') ? 'crimson' : 'sapphire';
-                const url = `/intros/intro_r${rNum}_${variant}.webm?v=2`;
+                const canWebm = !!(_riVideo.canPlayType && _riVideo.canPlayType('video/webm; codecs="vp9,opus"'));
+                const url = `/intros/intro_r${rNum}_${variant}.${canWebm ? 'webm' : 'mp4'}?v=3`;
                 _riCtx.clearRect(0, 0, _riCanvas.width, _riCanvas.height);
+                _riLayer.style.transition = 'none';
                 _riLayer.style.display = 'flex';
-                void _riLayer.offsetWidth;
                 _riLayer.style.opacity = '1';
+                _riVideo.muted = _riForceMute;
+                _riVideo.volume = 1.0;
                 _riVideo.src = url;
                 _riVideo.currentTime = 0;
                 _riVideo.load();
-                _riVideo.play().catch(() => {});
+                const playPromise = _riVideo.play();
+                if (playPromise && typeof playPromise.catch === 'function') {
+                    playPromise.catch(() => {
+                        // Browser autoplay fallback: retry muted so visual never stalls
+                        _riVideo.muted = true;
+                        _riVideo.play().catch(() => {});
+                    });
+                }
 
                 const drawFrame = () => {
                     if (_riVideo.readyState >= 2 && _riVideo.videoWidth > 0) {

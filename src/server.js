@@ -4753,24 +4753,27 @@ if (newCount < 2 || newCount > 6) return;
     });
 
     // --- ADMIN: Phát / Dừng Intro 3D Vòng 1 (Pitching Challenge) & Vòng 2 (Mystery Box) ---
+    // Cinema V3: Âm thanh O1 được nhúng trực tiếp trong tệp .webm/.mp4 (không phát luồng playSound tách rời -> khóa khớp 0ms)
     socket.on('playRoundIntro', (data) => {
         const state = getActiveState(socket);
         const roundNum = (data && Number(data.round) === 2) ? 2 : 1;
         const themeName = (state && state.settings && state.settings.theme) || 'default';
         const variant = themeName === 'o27_crimson' ? 'crimson' : 'sapphire';
-        const payload = { round: roundNum, variant, audioId: 'round_intro_o1', startedAt: Date.now() };
-        if (socket.currentRoomPin) io.to(socket.currentRoomPin).emit('playRoundIntro', payload);
-        else io.emit('playRoundIntro', payload);
-        playSoundInRoom(socket, 'round_intro_o1');
+        const payload = { round: roundNum, variant, muxedAudio: true, startedAt: Date.now() };
+        if (socket.currentRoomPin) {
+            io.to(socket.currentRoomPin).emit('stopAudio', 'intro_preempt');
+            io.to(socket.currentRoomPin).emit('playRoundIntro', payload);
+        } else {
+            io.emit('stopAudio', 'intro_preempt');
+            io.emit('playRoundIntro', payload);
+        }
     });
 
     socket.on('stopRoundIntro', () => {
         if (socket.currentRoomPin) {
             io.to(socket.currentRoomPin).emit('stopRoundIntro');
-            io.to(socket.currentRoomPin).emit('stopAudio', 'round_intro_o1');
         } else {
             io.emit('stopRoundIntro');
-            io.emit('stopAudio', 'round_intro_o1');
         }
     });
 
