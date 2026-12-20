@@ -3351,7 +3351,7 @@ html.o3d-hud-on .ov-shutter-door {
 
             // Đồng bộ opacity chữ số & dải ô tick bảng chọn gói Về Đích (.vd-pkg-card / .vd-pkg-dots / .vd-pkg-breakdown)
             // Mở đầu: chữ chỉ hiện sau khi khối xoay xong (860ms); Kết thúc: chữ ẩn gọn trong 140ms trước khi khối gập!
-            const vdPkgTextNodes = document.querySelectorAll('.vd-pkg-num, .vd-pkg-unit');
+            const vdPkgTextNodes = document.querySelectorAll('.vd-pkg-num, .vd-pkg-unit, #vdPkgTitle');
             const vdPkgDotNodes = document.querySelectorAll('.vd-pkg-dots, .vd-pkg-breakdown');
             const vdPkgOutOp = vdPkgOutroActive
                 ? String(Math.max(0, 1 - Math.max(0, vdPkgOutroElapsed - 80) / 240).toFixed(3))

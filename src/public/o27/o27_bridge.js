@@ -99,10 +99,10 @@
             el.style.transformOrigin = 'top left';
             el.style.width = '1920px';
             el.style.height = '1080px';
-            el.style.position = 'fixed';
-            el.style.left = leftPx;
-            el.style.top = topPx;
-            el.style.transform = `scale(${scale})`;
+            el.style.setProperty('position', 'fixed', 'important');
+            el.style.setProperty('left', leftPx, 'important');
+            el.style.setProperty('top', topPx, 'important');
+            el.style.setProperty('transform', `scale(${scale})`, 'important');
         });
         if (olympia3D && typeof olympia3D.renderNow === 'function') {
             olympia3D.renderNow(true);
@@ -518,8 +518,12 @@
         if (stageKind === 'package') {
             mainContainer.style.display = 'none';
             layoutFocus.classList.remove('visible');
-            const pkgTitle = '<div id="vdPkgTitle" style="font-size:52px; font-weight:800; letter-spacing:5px; color:var(--o3d-gold, #fbbf24); text-transform:uppercase; text-shadow:0 4px 20px rgba(0,0,0,0.6);">CHỌN GÓI CÂU HỎI</div>';
-            vdPkgOverlay.innerHTML = pkgTitle + buildPackageStageHtml(state);
+            const pkgTitle = '<div id="vdPkgTitle" style="font-size:52px; font-weight:800; height:64px; line-height:64px; letter-spacing:5px; color:var(--o3d-gold, #fbbf24); text-transform:uppercase; text-shadow:0 4px 20px rgba(0,0,0,0.6);">CHỌN GÓI CÂU HỎI</div>';
+            const nextHtml = pkgTitle + buildPackageStageHtml(state);
+            if (vdPkgOverlay.dataset.lastHtml !== nextHtml) {
+                vdPkgOverlay.dataset.lastHtml = nextHtml;
+                vdPkgOverlay.innerHTML = nextHtml;
+            }
             vdPkgOverlay.style.display = 'flex';
             return;
         }
@@ -653,7 +657,11 @@
         if (stageKind === 'package') {
             ovVD.style.display = 'none';
             ovVD.classList.remove('ov-visible');
-            ovVdPackage.innerHTML = buildPackageStageHtml(state);
+            const nextHtml = buildPackageStageHtml(state);
+            if (ovVdPackage.dataset.lastHtml !== nextHtml) {
+                ovVdPackage.dataset.lastHtml = nextHtml;
+                ovVdPackage.innerHTML = nextHtml;
+            }
             ovVdPackage.style.display = 'flex';
             return;
         }
@@ -777,11 +785,12 @@
         if (engineType === 'realtime3d' && olympia3D) {
             const mapped = buildMappedO27State(state, stageKind);
             if (stageChanged && !IS_BAKE && (stageKind === 'package' || stageKind === 'question')) {
-                olympia3D.triggerEntrance();
+                if (typeof olympia3D.clearEntranceMemory === 'function') {
+                    olympia3D.clearEntranceMemory('vd|');
+                }
             }
             olympia3D.updateFromState(mapped);
             olympia3D.renderNow(true);
-            setTimeout(() => { if (olympia3D) olympia3D.renderNow(true); }, 60);
         } else {
             const tc = (state.teams && state.teams.length) || 4;
             setWebmClip(o27Theme, stageKind, state.settings?.v4CustomMedia, tc, stageChanged);

@@ -327,14 +327,26 @@
             font-size: 16px !important;
             border-radius: 8px !important;
         }
-        /* Clean spacious 3D Package Selection Grid (never touches, dead-center typography, crisp dots!) */
-        #vdPackageOverlay {
+        /* Clean spacious 3D Package Selection Grid (ZERO first-300ms fadeIn transform override, exact centering!) */
+        body.mode-display #vdPackageOverlay {
             position: fixed !important;
-            left: 0;
-            top: 0;
+            inset: auto !important;
+            right: auto !important;
+            bottom: auto !important;
             width: 1920px !important;
             height: 1080px !important;
             transform-origin: top left !important;
+            animation: none !important;
+            transition: none !important;
+        }
+        body.mode-overlay #ovVdPackage,
+        body.mode-overlay #ovVD.ov-visible {
+            animation: none !important;
+        }
+        body .vd-pkg-col.selected .vd-pkg-card,
+        body .vd-pkg-card.active,
+        body .vd-pkg-card.winner {
+            transform: none !important;
         }
         .vd-pkg-row {
             gap: 96px !important;
