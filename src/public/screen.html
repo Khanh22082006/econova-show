@@ -1553,23 +1553,34 @@
                 }
             }
 
-            _riVideo.addEventListener('ended', () => stopRoundIntroDisplay(true));
+            let _riActiveIntroId = null;
+            _riVideo.addEventListener('ended', () => {
+                if (_riActiveIntroId === 'rules' && _riVideo.getAttribute('src')) {
+                    try {
+                        _riVideo.currentTime = 3.0;
+                        _riVideo.play().catch(() => {});
+                        return;
+                    } catch (_) {}
+                }
+                stopRoundIntroDisplay(true);
+            });
             _riVideo.addEventListener('error', () => { if (_riVideo.getAttribute('src')) stopRoundIntroDisplay(true); });
 
             socket.on('playRoundIntro', (payload) => {
                 if (!_riLayer || !_riCanvas || !_riCtx) return;
                 if (_riRaf) { cancelAnimationFrame(_riRaf); _riRaf = null; }
                 if (_riBgTimer) { clearInterval(_riBgTimer); _riBgTimer = null; }
-                if (typeof stopAllBroadcastAudio === 'function') stopAllBroadcastAudio();
-                if (_riAudioChannel && !_riForceMute) {
+                if ((!payload || payload.muxedAudio !== false) && typeof stopAllBroadcastAudio === 'function') stopAllBroadcastAudio();
+                if (_riAudioChannel && !_riForceMute && (!payload || payload.muxedAudio !== false)) {
                     try { _riAudioChannel.postMessage({ type: 'display_active', ts: Date.now() }); } catch (_) {}
                 }
-                const introId = (payload && typeof payload.introId === 'string' && ['opening', 'r1', 'r2'].includes(payload.introId))
+                const introId = (payload && typeof payload.introId === 'string' && ['opening', 'r1', 'r2', 'rules'].includes(payload.introId))
                     ? payload.introId
                     : ((payload && Number(payload.round) === 2) ? 'r2' : 'r1');
+                _riActiveIntroId = introId;
                 const variant = (payload && payload.variant === 'crimson') ? 'crimson' : 'sapphire';
                 const canWebm = !!(_riVideo.canPlayType && _riVideo.canPlayType('video/webm; codecs="vp9,opus"'));
-                const url = `/intros/intro_${introId}_${variant}.${canWebm ? 'webm' : 'mp4'}?v=4`;
+                const url = `/intros/intro_${introId}_${variant}.${canWebm ? 'webm' : 'mp4'}?v=5`;
                 _riCurrentStartedAt = (payload && payload.startedAt) || Date.now();
                 _riCtx.clearRect(0, 0, _riCanvas.width, _riCanvas.height);
                 _riLayer.style.transition = 'none';
