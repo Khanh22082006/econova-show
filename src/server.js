@@ -1013,11 +1013,20 @@ function writeCustomVideosIndex(list) {
 app.get('/api/intros/list', (req, res) => {
     const introsDir = path.join(__dirname, 'public', 'intros');
     const defs = [
-        { id: 'opening', name: 'Intro Mở màn Econova', subtitle: 'Hình hiệu chương trình chung · 19.0s · 60fps', durationMs: 19000 },
+        { id: 'opening', name: 'Intro Mở màn Econova', subtitle: 'Hình hiệu chương trình chung · 28.0s · 60fps', durationMs: 28000 },
         { id: 'r1', name: 'Intro Round 1 — Pitching Challenge', subtitle: 'Hình hiệu Vòng 1 · 11.4s · 60fps', durationMs: 11400 },
         { id: 'r2', name: 'Intro Round 2 — Mystery Box', subtitle: 'Hình hiệu Vòng 2 · 11.4s · 60fps', durationMs: 11400 },
         { id: 'rules', name: 'Background Bảng Thể Lệ', subtitle: 'Nền bảng giới thiệu luật chơi 3D · 30.0s · 60fps (câm)', durationMs: 30000 }
     ];
+    // Optional Vocal Anthem Intro slot (appears automatically when user adds intro_opening_vocal_*.mp4/webm)
+    if (
+        fs.existsSync(path.join(introsDir, 'intro_opening_vocal_sapphire.mp4')) ||
+        fs.existsSync(path.join(introsDir, 'intro_opening_vocal_sapphire.webm')) ||
+        fs.existsSync(path.join(introsDir, 'intro_opening_vocal_crimson.mp4')) ||
+        fs.existsSync(path.join(introsDir, 'intro_opening_vocal_crimson.webm'))
+    ) {
+        defs.splice(1, 0, { id: 'opening_vocal', name: 'Intro Mở màn (Bản Có Lời)', subtitle: 'Anthem Vocals Edition · 28.0s · 60fps', durationMs: 28000 });
+    }
     const intros = defs.map(d => {
         const sapWebm = path.join(introsDir, `intro_${d.id}_sapphire.webm`);
         const sapMp4 = path.join(introsDir, `intro_${d.id}_sapphire.mp4`);
@@ -4980,7 +4989,7 @@ if (newCount < 2 || newCount > 6) return;
         const state = getActiveState(socket);
         ensureTurnRuleArrays(state);
         let introId = 'r1';
-        if (data && typeof data.introId === 'string' && ['opening', 'r1', 'r2', 'rules'].includes(data.introId)) {
+        if (data && typeof data.introId === 'string' && ['opening', 'opening_vocal', 'r1', 'r2', 'rules'].includes(data.introId)) {
             introId = data.introId;
         } else if (data && Number(data.round) === 2) {
             introId = 'r2';
@@ -4995,7 +5004,7 @@ if (newCount < 2 || newCount > 6) return;
             ? reqVariant
             : (themeName === 'o27_crimson' ? 'crimson' : 'sapphire');
         const roundNum = introId === 'r2' ? 2 : (introId === 'r1' ? 1 : 0);
-        const durationMs = introId === 'rules' ? 30200 : (introId === 'opening' ? 19200 : 11600);
+        const durationMs = introId === 'rules' ? 30200 : ((introId === 'opening' || introId === 'opening_vocal') ? 28200 : 11600);
         const muxedAudio = introId !== 'rules';
         const payload = { introId, round: roundNum, variant, muxedAudio, durationMs, startedAt: Date.now() };
         if (muxedAudio) {
