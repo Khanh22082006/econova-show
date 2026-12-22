@@ -835,6 +835,7 @@
                     <span>Điều hành Vòng 1 (Pitching &amp; Q&amp;A)</span>
                     <div style="display:flex; gap:5px; align-items:center;">
                         <button type="button" class="sticky-btn" onclick="triggerRoundIntro(1)" style="font-size:11.5px; padding:4px 10px; border-color:rgba(56,189,248,0.55); color:#7dd3fc;" title="Phát Intro 3D Vòng 1 (Pitching Challenge) trên LED &amp; OBS">Intro Vòng 1</button>
+                        <button type="button" class="sticky-btn" onclick="triggerRoundIntro('audience')" style="font-size:11.5px; padding:4px 10px; border-color:rgba(167,139,250,0.55); color:#c4b5fd;" title="Phát Intro 3D Vòng Khán Giả (ECHONOVA / Interactive Quiz) trên LED &amp; OBS">Intro Khán Giả</button>
                         <button type="button" class="sticky-btn" onclick="stopRoundIntro()" style="font-size:11.5px; padding:4px 8px; color:#fda4af; border-color:rgba(244,63,94,0.4);" title="Dừng Intro 3D đang phát">Dừng Intro</button>
                         <button type="button" id="btnR1MarkFinished" class="sticky-btn" onclick="r1ToggleActiveFinished()" style="font-size:11.5px; padding:4px 10px;">✓ Đánh dấu Xong lượt</button>
                     </div>
@@ -1152,6 +1153,7 @@
                 <span data-i18n="adm_qset_title">3. Cài đặt câu hỏi tiếp theo</span>
                 <div style="display:flex; gap:5px; align-items:center;">
                     <button type="button" class="sticky-btn" onclick="triggerRoundIntro(2)" style="font-size:11px; padding:3px 9px; border-color:rgba(56,189,248,0.55); color:#7dd3fc;" title="Phát Intro 3D Vòng 2 (Mystery Box) trên LED &amp; OBS">Intro Vòng 2</button>
+                    <button type="button" class="sticky-btn" onclick="triggerRoundIntro('audience')" style="font-size:11px; padding:3px 9px; border-color:rgba(167,139,250,0.55); color:#c4b5fd;" title="Phát Intro 3D Vòng Khán Giả (ECHONOVA / Interactive Quiz) trên LED &amp; OBS">Intro Khán Giả</button>
                     <button type="button" class="sticky-btn" onclick="stopRoundIntro()" style="font-size:11px; padding:3px 8px; color:#fda4af; border-color:rgba(244,63,94,0.4);" title="Dừng Intro 3D đang phát">Dừng Intro</button>
                 </div>
             </h2>
@@ -6502,7 +6504,7 @@
 
         function triggerRoundIntro(roundOrId, explicitVariant) {
             let introId = 'r1';
-            if (typeof roundOrId === 'string' && ['opening', 'r1', 'r2'].includes(roundOrId)) introId = roundOrId;
+            if (typeof roundOrId === 'string' && ['opening', 'opening_vocal', 'r1', 'r2', 'audience', 'rules'].includes(roundOrId)) introId = roundOrId;
             else if (Number(roundOrId) === 2) introId = 'r2';
             const selVar = explicitVariant || document.getElementById('vmIntroVariantSelect')?.value || 'auto';
             const payload = { introId, round: introId === 'r2' ? 2 : (introId === 'r1' ? 1 : 0) };
@@ -6520,6 +6522,7 @@
             { id: 'opening', name: 'Intro Mở màn Econova', subtitle: 'Hình hiệu chương trình chung · 28.0s · 60fps', available: { sapphire: true, crimson: true, sapphireMp4: '/intros/intro_opening_sapphire.mp4', crimsonMp4: '/intros/intro_opening_crimson.mp4' } },
             { id: 'r1', name: 'Intro Round 1 — Pitching Challenge', subtitle: 'Hình hiệu Vòng 1 · 11.4s · 60fps', available: { sapphire: true, crimson: true, sapphireMp4: '/intros/intro_r1_sapphire.mp4', crimsonMp4: '/intros/intro_r1_crimson.mp4' } },
             { id: 'r2', name: 'Intro Round 2 — Mystery Box', subtitle: 'Hình hiệu Vòng 2 · 11.4s · 60fps', available: { sapphire: true, crimson: true, sapphireMp4: '/intros/intro_r2_sapphire.mp4', crimsonMp4: '/intros/intro_r2_crimson.mp4' } },
+            { id: 'audience', name: 'Intro Vòng Khán Giả — ECHONOVA', subtitle: 'Interactive Quiz · 11.4s · 60fps', available: { sapphire: true, crimson: true, sapphireMp4: '/intros/intro_audience_sapphire.mp4', crimsonMp4: '/intros/intro_audience_crimson.mp4' } },
             { id: 'rules', name: 'Background Bảng Thể Lệ', subtitle: 'Nền bảng giới thiệu luật chơi 3D · 30.0s · 60fps (câm)', available: { sapphire: true, crimson: true, sapphireMp4: '/intros/intro_rules_sapphire.mp4', crimsonMp4: '/intros/intro_rules_crimson.mp4' } }
         ];
         let vmCustomVideos = [];

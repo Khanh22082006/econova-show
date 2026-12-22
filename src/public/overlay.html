@@ -1225,13 +1225,13 @@
                 if (_riRaf) { cancelAnimationFrame(_riRaf); _riRaf = null; }
                 if (_riBgTimer) { clearInterval(_riBgTimer); _riBgTimer = null; }
                 if ((!payload || payload.muxedAudio !== false) && typeof stopAllBroadcastAudio === 'function') stopAllBroadcastAudio();
-                const introId = (payload && typeof payload.introId === 'string' && ['opening', 'opening_vocal', 'r1', 'r2', 'rules'].includes(payload.introId))
+                const introId = (payload && typeof payload.introId === 'string' && ['opening', 'opening_vocal', 'r1', 'r2', 'audience', 'rules'].includes(payload.introId))
                     ? payload.introId
                     : ((payload && Number(payload.round) === 2) ? 'r2' : 'r1');
                 _riActiveIntroId = introId;
                 const variant = (payload && payload.variant === 'crimson') ? 'crimson' : 'sapphire';
                 const canWebm = !!(_riVideo.canPlayType && _riVideo.canPlayType('video/webm; codecs="vp9,opus"'));
-                const url = `/intros/intro_${introId}_${variant}.${canWebm ? 'webm' : 'mp4'}?v=9`;
+                const url = `/intros/intro_${introId}_${variant}.${canWebm ? 'webm' : 'mp4'}?v=10`;
                 _riCtx.clearRect(0, 0, _riCanvas.width, _riCanvas.height);
                 _riLayer.style.transition = 'none';
                 _riLayer.style.display = 'flex';
