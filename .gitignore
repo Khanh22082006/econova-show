@@ -144,3 +144,8 @@ remove_*.py
 print_buttons.py
 build_all.js
 build_fonts.js
+
+# Local Blender project files
+blender_projects/
+*.blend
+*.blend1

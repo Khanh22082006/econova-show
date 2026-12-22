@@ -1231,7 +1231,7 @@
                 _riActiveIntroId = introId;
                 const variant = (payload && payload.variant === 'crimson') ? 'crimson' : 'sapphire';
                 const canWebm = !!(_riVideo.canPlayType && _riVideo.canPlayType('video/webm; codecs="vp9,opus"'));
-                const url = `/intros/intro_${introId}_${variant}.${canWebm ? 'webm' : 'mp4'}?v=8`;
+                const url = `/intros/intro_${introId}_${variant}.${canWebm ? 'webm' : 'mp4'}?v=9`;
                 _riCtx.clearRect(0, 0, _riCanvas.width, _riCanvas.height);
                 _riLayer.style.transition = 'none';
                 _riLayer.style.display = 'flex';
