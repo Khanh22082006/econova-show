@@ -3094,9 +3094,8 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         if (roomPin) io.to(roomPin).emit('stopCountdown');
         else io.emit('stopCountdown');
         broadcastState(socket);
-        if (!data || data.playSound !== false) {
-            playSoundInRoom(socket, 'section_intro');
-        }
+        // Không tự động phát âm thanh mở đầu khi chuyển sang phần Câu hỏi phụ
+        // (KTV vẫn có thể chủ động bấm nút "Nhạc chuyển vòng" trên thanh công cụ nếu muốn).
     });
 
     socket.on('tieBreakResetTimer', () => {

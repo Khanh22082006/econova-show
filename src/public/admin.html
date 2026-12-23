@@ -6487,7 +6487,7 @@
             { id: 'bgm_ending', name: 'Nhạc kết chương trình', tag: 'Econova 2026', url: '/sounds/bgm_ending.mp3?v=ec2' }
         ];
         const BUILTIN_STAGE_SFX = [
-            { id: 'show_intro', name: 'Mở màn', tag: 'Nghi thức' },
+            { id: 'show_intro', name: 'Giới thiệu cuộc thi (Mở màn)', tag: '19.4s · Nghi thức' },
             { id: 'section_intro', name: 'Chuyển vòng', tag: 'Nghi thức' },
             { id: 'contestant_intro', name: 'Giới thiệu đội', tag: 'Nghi thức' },
             { id: 'adviser', name: 'Ban Giám khảo', tag: 'Nghi thức' },
@@ -7132,7 +7132,7 @@
             const eligibleIds = (info.tiedTeams && info.tiedTeams.length >= 2)
                 ? info.tiedTeams.map(t => t.id)
                 : ((currentState && Array.isArray(currentState.teams)) ? currentState.teams.map(t => t.id) : []);
-            socket.emit('tieBreakEnter', { eligibleTeamIds: eligibleIds, playSound: !isRehearsal });
+            socket.emit('tieBreakEnter', { eligibleTeamIds: eligibleIds, playSound: false });
             const pill = document.getElementById('btnTabTieBreak');
             if (pill) pill.style.display = 'inline-flex';
             switchTab('tiebreak');
