@@ -775,8 +775,8 @@
         </div>
 
         <div class="sticky-right">
-            <button type="button" class="sticky-btn accent" onclick="openAdminDrawer('prep')" title="Bộ đề Excel, Video và Đội thi">Bộ đề &amp; Đội</button>
-            <button type="button" class="sticky-btn accent" onclick="openAdminDrawer('scoreboard')" title="Bảng điểm tổng và xem trước">Bảng điểm</button>
+            <button type="button" class="sticky-btn accent" id="btnDrawerPrep" onclick="openAdminDrawer('prep')" title="Bộ đề Excel, Video và Đội thi">Bộ đề &amp; Đội</button>
+            <button type="button" class="sticky-btn accent" id="btnDrawerScoreboard" onclick="openAdminDrawer('scoreboard')" title="Bảng điểm tổng và xem trước">Bảng điểm</button>
             <button type="button" class="sticky-btn btn-icon-label" id="btnOpenVideoManager" onclick="openVideoManagerModal()" title="Trình quản lý Intro 3D và Video phát lên màn LED / OBS" style="border-color:rgba(129,140,248,0.55); color:#c7d2fe;">
                 <span id="videoIntroLiveDot" style="display:none; width:7px; height:7px; border-radius:50%; background:#f43f5e; box-shadow:0 0 8px #f43f5e;"></span>
                 <svg class="ico-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><polygon points="10 9 15 12 10 15 10 9" fill="currentColor" stroke="none"/></svg>
@@ -3290,6 +3290,12 @@
             if (btnSettings) btnSettings.className = tabId === 'settings' ? 'eco-pill-btn active' : 'eco-pill-btn';
             if (btnRound1) btnRound1.className = tabId === 'round1' ? 'eco-pill-btn active' : 'eco-pill-btn';
             if (btnTieBreak) btnTieBreak.className = tabId === 'tiebreak' ? 'eco-pill-btn active' : 'eco-pill-btn';
+
+            const showR2Drawers = (tabId === 'main');
+            const btnDrawerPrep = document.getElementById('btnDrawerPrep');
+            const btnDrawerScoreboard = document.getElementById('btnDrawerScoreboard');
+            if (btnDrawerPrep) btnDrawerPrep.style.display = showR2Drawers ? '' : 'none';
+            if (btnDrawerScoreboard) btnDrawerScoreboard.style.display = showR2Drawers ? '' : 'none';
 
             try {
                 sessionStorage.setItem('adminActiveTab', tabId);
