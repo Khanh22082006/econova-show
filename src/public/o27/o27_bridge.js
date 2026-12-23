@@ -79,12 +79,14 @@
     let timerRaf = null;
     let timerStartMs = 0;
     let timerDurationMs = 0;
+    let timerInitProgress = 0;
     let timerSegments = 5;
     let timerIsBuzzer = false;
     let timerRunning = false;
     let timerProgress = 0;
     let timerRunId = 0;
     let lastQuestionSig = '';
+    let serverClockOffsetMs = 0;
 
     // Rolling score memory { [teamId]: displayedValue }
     const displayedScores = {};
@@ -1177,8 +1179,36 @@
         }
 
         // Only pause when question is resolved/graded; during 5s buzzer window keep running to 100% even after someone buzzes!
+        if (typeof state.serverNow === 'number') {
+            serverClockOffsetMs = state.serverNow - Date.now();
+        }
         if (timerRunning && state.currentQuestion && state.currentQuestion.resolved) {
             pauseCountdown();
+        }
+        // TM1.A: Server-Authoritative Tie-Break timer reconciliation (handles tab switch / F5 / pause sync with ZERO backward jump!)
+        if (state.tieBreak && state.tieBreak.active && qObj.active && qObj.isTieBreak) {
+            const tb = state.tieBreak;
+            const totalMs = Number(tb.durationMs) || 15000;
+            if (!tb.timerRunning) {
+                const remMs = (typeof tb.remainingMs === 'number') ? Math.max(0, Math.min(totalMs, tb.remainingMs)) : totalMs;
+                const srvP = Math.max(0, Math.min(1, (totalMs - remMs) / totalMs));
+                if (remMs >= totalMs - 50) {
+                    if (timerRunning || timerProgress > 0.001) stopCountdown();
+                } else if (timerRunning || Math.abs(timerProgress - srvP) > 0.005) {
+                    timerIsBuzzer = true;
+                    pauseCountdown(srvP);
+                }
+            } else if (tb.timerEndTime && !timerRunning) {
+                const estServerNow = Date.now() + serverClockOffsetMs;
+                const remMs = Math.max(0, Math.min(totalMs, tb.timerEndTime - estServerNow));
+                const startP = Math.max(0, Math.min(0.999, (totalMs - remMs) / totalMs));
+                if (remMs > 50) {
+                    startCountdown(remMs / 1000, true, startP);
+                } else {
+                    timerIsBuzzer = true;
+                    pauseCountdown(1);
+                }
+            }
         }
 
         if (state.showOverallScoreboard || state.showQRCode || state.isVideoPlaying || state.activeRound === 1) {
@@ -1344,7 +1374,9 @@
                 const pct = (clamped * 100).toFixed(3) + '%';
                 timerBeamFill.style.width = pct;
                 timerBeamFlare.style.left = pct;
-                timerBeamFlare.style.opacity = (running && clamped > 0.001) ? '1' : '0';
+                // TM2.A: Keep head flare lit while paused mid-bar (0.001 < p < 0.999); hide only at 0% or finished 100%!
+                const showFlare = clamped > 0.001 && (running || clamped < 0.999);
+                timerBeamFlare.style.opacity = showFlare ? '1' : '0';
             } else {
                 timerBeamWrap.style.display = 'none';
                 timerBeamWrap.classList.remove('buzzer-mode');
@@ -1356,12 +1388,15 @@
     }
 
     function startCountdown(seconds, isBuzzer = false, startProgress = 0) {
-        const secs = Math.max(0.2, parseFloat(seconds) || 15);
-        const initP = Math.max(0, Math.min(0.99, Number(startProgress) || 0));
+        const secs = Math.max(0.05, parseFloat(seconds) || 15);
+        const rawInitP = Math.max(0, Math.min(0.999, Number(startProgress) || 0));
+        // TM1.A: Never jump visibly backward on tie-break resume due to minor network/tab jitter!
+        const initP = (rawInitP > 0 && Boolean(isBuzzer) && timerIsBuzzer && timerProgress > rawInitP && (timerProgress - rawInitP) < 0.06)
+            ? timerProgress
+            : rawInitP;
+        timerInitProgress = initP;
         timerDurationMs = secs * 1000;
-        const totalVirtualMs = initP > 0 ? (timerDurationMs / (1 - initP)) : timerDurationMs;
-        timerStartMs = performance.now() - (totalVirtualMs * initP);
-        timerDurationMs = totalVirtualMs;
+        timerStartMs = performance.now();
         // Authentic Crimson3D bar always has 5 equal segments (4 inner dividing ticks: 2s/10s, 3s/15s, 4s/20s, 6s/30s, 1s/5s)
         timerSegments = 5;
         timerIsBuzzer = Boolean(isBuzzer);
@@ -1373,7 +1408,8 @@
         const tick = (now) => {
             if (!timerRunning || myRunId !== timerRunId) return;
             const elapsed = Math.max(0, now - timerStartMs);
-            const p = Math.min(1, elapsed / timerDurationMs);
+            const frac = timerDurationMs > 0 ? Math.min(1, elapsed / timerDurationMs) : 1;
+            const p = Math.min(1, timerInitProgress + (1 - timerInitProgress) * frac);
             if (p < 1) {
                 renderTimerProgress(p, true);
                 timerRaf = requestAnimationFrame(tick);
@@ -1387,16 +1423,18 @@
                 }, 90);
             }
         };
+        renderTimerProgress(initP, true);
         timerRaf = requestAnimationFrame(tick);
     }
 
     function pauseCountdown(overrideProgress) {
         timerRunId++;
-        if (timerRunning && overrideProgress === undefined && timerDurationMs > 0) {
-            const elapsed = Math.max(0, performance.now() - timerStartMs);
-            timerProgress = Math.min(1, elapsed / timerDurationMs);
-        } else if (typeof overrideProgress === 'number') {
+        if (typeof overrideProgress === 'number' && Number.isFinite(overrideProgress)) {
             timerProgress = Math.max(0, Math.min(1, overrideProgress));
+        } else if (timerRunning && timerDurationMs > 0) {
+            const elapsed = Math.max(0, performance.now() - timerStartMs);
+            const frac = Math.min(1, elapsed / timerDurationMs);
+            timerProgress = Math.min(1, timerInitProgress + (1 - timerInitProgress) * frac);
         }
         timerRunning = false;
         if (timerRaf) {
@@ -1454,7 +1492,7 @@
         if (!d || typeof d !== 'object') return;
         if (d.type === 'o27:state') applyEconovaState(d.state);
         else if (d.type === 'o27:countdown') startCountdown(d.seconds, Boolean(d.isBuzzer), Number(d.startProgress) || 0);
-        else if (d.type === 'o27:pauseCountdown') pauseCountdown();
+        else if (d.type === 'o27:pauseCountdown') pauseCountdown(typeof d.progress === 'number' ? d.progress : undefined);
         else if (d.type === 'o27:stopCountdown') stopCountdown();
         else if (d.type === 'o27:resumeVisible') recoverOnVisible();
         else if (d.type === 'o27:setPaused') {

@@ -85,9 +85,10 @@
             postToFrame({ type: 'o27:stopCountdown' });
         },
 
-        onPauseCountdown() {
+        onPauseCountdown(overrideProgress) {
             if (!latestState || !isO27Theme(latestState.settings?.theme)) return;
-            postToFrame({ type: 'o27:pauseCountdown' });
+            const prog = (typeof overrideProgress === 'number' && Number.isFinite(overrideProgress)) ? overrideProgress : null;
+            postToFrame({ type: 'o27:pauseCountdown', progress: prog });
         },
 
         onResumeVisible() {

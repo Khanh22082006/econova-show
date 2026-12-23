@@ -1471,12 +1471,16 @@
         socket.on('startCountdown', (sec) => startCountdownAnimation(sec, false));
         socket.on('startTieBreakCountdown', (data) => {
             if (!data) return;
-            const remSec = (data.remainingMs || 15000) / 1000;
-            const totSec = (data.totalMs || 15000) / 1000;
-            startCountdownAnimation(remSec, true, totSec);
+            const totMs = Number(data.totalMs) || 15000;
+            const remMs = (typeof data.remainingMs === 'number') ? Math.max(0, Math.min(totMs, data.remainingMs)) : totMs;
+            startCountdownAnimation(Math.max(0.05, remMs / 1000), true, totMs / 1000);
         });
-        socket.on('pauseCountdown', () => {
+        socket.on('pauseCountdown', (data) => {
             clearInterval(timerInterval);
+            if (data && typeof data.progress === 'number') {
+                const timerBar = document.getElementById('timerBar');
+                if (timerBar) timerBar.style.width = (Math.max(0, Math.min(1, data.progress)) * 100) + '%';
+            }
         });
         socket.on('stopCountdown', () => {
             clearInterval(timerInterval);

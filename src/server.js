@@ -753,12 +753,13 @@ app.post('/api/room/buzz', async (req, res) => {
                     isTieBreak: true,
                     remainingMs: state.tieBreak.remainingMs
                 };
+                const pausePayload = makeTieBreakPausePayload(state);
                 io.to(normalizedPin).emit('buzzed', buzzedPayload);
-                io.to(normalizedPin).emit('pauseCountdown');
+                io.to(normalizedPin).emit('pauseCountdown', pausePayload);
                 io.sockets.sockets.forEach(s => {
                     if (s.currentRoomPin === normalizedPin) {
                         s.emit('buzzed', buzzedPayload);
-                        s.emit('pauseCountdown');
+                        s.emit('pauseCountdown', pausePayload);
                     }
                 });
                 broadcastState(null, 'updateState', state);
@@ -2373,6 +2374,22 @@ function pauseTieBreakTimerForRoom(roomPin, targetState) {
     targetState.tieBreak.timerEndTime = null;
 }
 
+function makeTieBreakPausePayload(targetState) {
+    const tb = targetState && targetState.tieBreak;
+    if (!tb || !tb.active) return null;
+    const totalMs = tb.durationMs || 15000;
+    const remMs = (typeof tb.remainingMs === 'number') ? Math.max(0, Math.min(totalMs, tb.remainingMs)) : totalMs;
+    const elapsedMs = Math.max(0, totalMs - remMs);
+    return {
+        isTieBreak: true,
+        remainingMs: remMs,
+        totalMs,
+        elapsedMs,
+        progress: Math.max(0, Math.min(1, elapsedMs / totalMs)),
+        serverNow: Date.now()
+    };
+}
+
 function isTeamFinished(targetState, teamId) {
     const id = parseInt(teamId, 10);
     if (isNaN(id) || id <= 0) return false;
@@ -2634,6 +2651,9 @@ function emitToSocketFiltered(targetSocket, event, data) {
 
 function broadcastState(socket, customEvent = 'updateState', customData = null) {
     const targetState = customData || getActiveState(socket);
+    if (targetState && typeof targetState === 'object') {
+        targetState.serverNow = Date.now();
+    }
     const pin = (socket && socket.currentRoomPin) || (targetState && targetState.roomPIN) || null;
     
     if (pin) {
@@ -2919,10 +2939,17 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         const state = getActiveState(socket);
         ensureTurnRuleArrays(state);
         if (!Array.isArray(state.audioConsole.activeSfx)) state.audioConsole.activeSfx = [];
+        let changed = false;
+        if (typeof key === 'string' && key.startsWith('vip_intro_')) {
+            const before = state.audioConsole.activeSfx.length;
+            state.audioConsole.activeSfx = state.audioConsole.activeSfx.filter(k => !(typeof k === 'string' && k.startsWith('vip_intro_') && k !== key));
+            if (state.audioConsole.activeSfx.length !== before) changed = true;
+        }
         if (!state.audioConsole.activeSfx.includes(key)) {
             state.audioConsole.activeSfx.push(key);
-            broadcastState(socket);
+            changed = true;
         }
+        if (changed) broadcastState(socket);
     }
 
     function clearSfxPlaying(socket, key) {
@@ -3209,6 +3236,8 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         ensureTurnRuleArrays(state);
         const tb = state.tieBreak;
         if (!tb.active || !state.currentQuestion || !state.currentQuestion.active) return;
+        // TM3.A: Không cho bấm Chạy tiếp khi đang có đội giành quyền chờ chấm
+        if (state.buzzedTeam != null) return;
 
         const roomPin = (socket && socket.currentRoomPin) || state.roomPIN || null;
         clearTieBreakTimerForRoom(roomPin);
@@ -3221,15 +3250,16 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
             remMs = totalMs;
         }
         const elapsedMs = Math.max(0, totalMs - remMs);
+        const nowServer = Date.now();
 
         tb.remainingMs = remMs;
         tb.timerRunning = true;
-        tb.timerEndTime = Date.now() + remMs;
+        tb.timerEndTime = nowServer + remMs;
 
         state.buzzedTeam = null;
         state.pendingBuzzerTeam = null;
         state.isBuzzerLocked = false;
-        state.buzzerUnlockTime = Date.now();
+        state.buzzerUnlockTime = nowServer;
         state.buzzToken = require('crypto').randomUUID();
         state.buzzTimes = {};
 
@@ -3237,6 +3267,8 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
             remainingMs: remMs,
             totalMs: totalMs,
             elapsedMs: elapsedMs,
+            progress: Math.max(0, Math.min(1, elapsedMs / totalMs)),
+            serverNow: nowServer,
             duration: remMs / 1000,
             isTieBreak: true,
             eligibleTeamIds: tb.eligibleTeamIds,
@@ -3311,11 +3343,12 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         const roomPin = socket.currentRoomPin || state.roomPIN || null;
         pauseTieBreakTimerForRoom(roomPin, state);
         state.isBuzzerLocked = true;
+        const pausePayload = makeTieBreakPausePayload(state);
         if (roomPin) {
-            io.to(roomPin).emit('pauseCountdown');
+            io.to(roomPin).emit('pauseCountdown', pausePayload);
             io.to(roomPin).emit('lockBuzzer');
         } else {
-            io.emit('pauseCountdown');
+            io.emit('pauseCountdown', pausePayload);
             io.emit('lockBuzzer');
         }
         broadcastState(socket);
@@ -5175,18 +5208,19 @@ if (newCount < 2 || newCount > 6) return;
                     isTieBreak: true,
                     remainingMs: state.tieBreak.remainingMs
                 };
+                const pausePayload = makeTieBreakPausePayload(state);
                 if (roomPin) {
                     io.to(roomPin).emit('buzzed', buzzedPayload);
-                    io.to(roomPin).emit('pauseCountdown');
+                    io.to(roomPin).emit('pauseCountdown', pausePayload);
                     io.sockets.sockets.forEach(s => {
                         if (s.currentRoomPin === roomPin) {
                             s.emit('buzzed', buzzedPayload);
-                            s.emit('pauseCountdown');
+                            s.emit('pauseCountdown', pausePayload);
                         }
                     });
                 } else {
                     io.emit('buzzed', buzzedPayload);
-                    io.emit('pauseCountdown');
+                    io.emit('pauseCountdown', pausePayload);
                 }
                 broadcastState(socket);
                 return;

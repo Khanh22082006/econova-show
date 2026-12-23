@@ -1307,7 +1307,8 @@ html.o3d-hud-on .ov-shutter-door {
             const isCrimson = this.theme === 'crimson3d';
             const segCount = Math.max(1, Math.min(36, Math.round(timerSegments || 10)));
             const showBeam = p > 0.001;
-            const showFlare = Boolean(timerActive && p > 0.001);
+            // TM2.A: Keep luminous head flare lit while paused mid-bar (0.001 < p < 0.999); hide only at 0% or finished 100%!
+            const showFlare = Boolean(p > 0.001 && (timerActive || p < 0.999));
 
             // Detect tick crossing on Crimson3D -> trigger crisp 260ms starburst flash ONCE per tick (immune to 50ms broadcast jitter!)
             if (isCrimson) {

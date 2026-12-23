@@ -6458,10 +6458,11 @@
             <!-- Input ẩn dùng để Đổi file trực tiếp cho từng dòng -->
             <input type="file" id="slotOverrideFileInput" accept=".mp3,.wav,.ogg,.m4a,.aac,.webm,.flac,audio/*" style="display:none;" onchange="handleSlotOverrideFileSelected(event)">
 
-            <!-- 2 Tab gọn gàng -->
-            <div style="display:flex; gap:6px; margin-bottom:10px;">
+            <!-- 3 Tab gọn gàng -->
+            <div style="display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap;">
                 <button type="button" id="audioTabBtn_bgm" class="eco-pill-btn active" onclick="switchAudioTab('bgm')">Nhạc nền</button>
                 <button type="button" id="audioTabBtn_sfx" class="eco-pill-btn" onclick="switchAudioTab('sfx')">Hiệu ứng</button>
+                <button type="button" id="audioTabBtn_vip" class="eco-pill-btn" onclick="switchAudioTab('vip')">Giới thiệu Đại biểu (1–6)</button>
             </div>
 
             <div id="audioStudioBody" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:6px; padding-right:4px;"></div>
@@ -6502,6 +6503,15 @@
             { id: 'wrong', name: 'Trả lời sai', tag: 'Chấm điểm' },
             { id: 'finish_turn', name: 'Kết thúc lượt', tag: 'Vòng 2' }
         ];
+        const BUILTIN_VIP_STINGERS = [
+            { id: 'vip_intro_1', name: 'Mẫu 1 — Lễ hội Kèn đồng Sáng bừng', tag: '4.0s · Khởi xướng nhanh · BTC / Khách mời' },
+            { id: 'vip_intro_2', name: 'Mẫu 2 — Đại giao hưởng Khải hoàn', tag: '4.5s · Brass + Snare + Cymbal · Tôn vinh' },
+            { id: 'vip_intro_3', name: 'Mẫu 3 — Đại giao hưởng Hùng tráng', tag: '4.6s · Brass + Dàn dây vuốt cao trào' },
+            { id: 'vip_intro_4', name: 'Mẫu 4 — Olympic Games Finale', tag: '5.8s · Trống hành khúc + Kèn đồng rực rỡ' },
+            { id: 'vip_intro_5', name: 'Mẫu 5 — Heroic Symphony Bề thế', tag: '6.0s · Ban Giám khảo / Hội đồng Cố vấn' },
+            { id: 'vip_intro_6', name: 'Mẫu 6 — Đại lễ Vinh danh Bùng nổ', tag: '6.0s · Chủ tịch HĐGK / Nhà tài trợ' }
+        ];
+        let vipCycleNextIdx = 0;
 
         let customAudioLibrary = [];
         let audioSlotOverrides = {};
@@ -6525,7 +6535,7 @@
         // VIDEO MANAGER & 3D INTROS CONTROLLER
         // =========================================================================
         let vmBuiltInIntros = [
-            { id: 'opening', name: 'Intro Mở màn Econova', subtitle: 'Hình hiệu chương trình chung · 28.0s · 60fps', available: { sapphire: true, crimson: true, sapphireMp4: '/intros/intro_opening_sapphire.mp4', crimsonMp4: '/intros/intro_opening_crimson.mp4' } },
+            { id: 'opening', name: 'Intro Mở màn Econova', subtitle: 'Hình hiệu chương trình chung · 29.3s · 60fps Cycles', available: { sapphire: true, crimson: true, sapphireMp4: '/intros/intro_opening_sapphire.mp4', crimsonMp4: '/intros/intro_opening_crimson.mp4' } },
             { id: 'r1', name: 'Intro Round 1 — Pitching Challenge', subtitle: 'Hình hiệu Vòng 1 · 11.4s · 60fps', available: { sapphire: true, crimson: true, sapphireMp4: '/intros/intro_r1_sapphire.mp4', crimsonMp4: '/intros/intro_r1_crimson.mp4' } },
             { id: 'r2', name: 'Intro Round 2 — Mystery Box', subtitle: 'Hình hiệu Vòng 2 · 11.4s · 60fps', available: { sapphire: true, crimson: true, sapphireMp4: '/intros/intro_r2_sapphire.mp4', crimsonMp4: '/intros/intro_r2_crimson.mp4' } },
             { id: 'audience', name: 'Intro Vòng Khán Giả — ECHONOVA', subtitle: 'Interactive Quiz · 11.4s · 60fps', available: { sapphire: true, crimson: true, sapphireMp4: '/intros/intro_audience_sapphire.mp4', crimsonMp4: '/intros/intro_audience_crimson.mp4' } },
@@ -6747,7 +6757,7 @@
         }
         function switchAudioTab(tab) {
             activeAudioTab = tab;
-            ['bgm', 'sfx'].forEach(t => {
+            ['bgm', 'sfx', 'vip'].forEach(t => {
                 const btn = document.getElementById('audioTabBtn_' + t);
                 if (btn) btn.classList.toggle('active', t === tab);
             });
@@ -6841,12 +6851,34 @@
                 socket.emit('audioStopSfx', { key: id });
                 return;
             }
+            if (typeof id === 'string' && id.startsWith('vip_intro_')) {
+                const num = parseInt(id.replace('vip_intro_', ''), 10);
+                if (num >= 1 && num <= BUILTIN_VIP_STINGERS.length) {
+                    vipCycleNextIdx = num % BUILTIN_VIP_STINGERS.length;
+                }
+            }
             const ov = audioSlotOverrides[id];
             if (ov && ov.url) {
                 socket.emit('audioPlayCustomSfx', { key: id, url: ov.url, name: id });
             } else {
                 socket.emit('playSound', id);
             }
+            if (activeAudioTab === 'vip') renderAudioStudioBody();
+        }
+        function audioPlayNextVipStinger() {
+            const idx = vipCycleNextIdx % BUILTIN_VIP_STINGERS.length;
+            const item = BUILTIN_VIP_STINGERS[idx];
+            vipCycleNextIdx = (idx + 1) % BUILTIN_VIP_STINGERS.length;
+            const ov = audioSlotOverrides[item.id];
+            if (ov && ov.url) {
+                socket.emit('audioPlayCustomSfx', { key: item.id, url: ov.url, name: item.name });
+            } else {
+                socket.emit('playSound', item.id);
+            }
+            renderAudioStudioBody();
+        }
+        function audioStopAllVipStingers() {
+            BUILTIN_VIP_STINGERS.forEach(s => socket.emit('audioStopSfx', { key: s.id }));
         }
         function audioToggleCustomSfx(key, url, name) {
             const activeList = (currentState && currentState.audioConsole && Array.isArray(currentState.audioConsole.activeSfx))
@@ -6960,6 +6992,38 @@
                         <div class="audio-row-actions">
                             <button type="button" class="audio-mini-btn ${playing ? 'stop' : 'play'}" onclick="audioTriggerBgm('${tr.id}','${tr.url}','${safeName}')">${playing ? SVG_STOP + '<span>Dừng</span>' : SVG_PLAY + '<span>Phát</span>'}</button>
                             <button type="button" class="audio-mini-btn stop" onclick="deleteCustomAudio('${tr.id}')" title="Xóa">${SVG_TRASH}</button>
+                        </div>
+                    </div>`);
+                });
+                body.innerHTML = rows.join('');
+            } else if (activeAudioTab === 'vip') {
+                const activeSfxList = Array.isArray(ac.activeSfx) ? ac.activeSfx : [];
+                const nextNum = (vipCycleNextIdx % BUILTIN_VIP_STINGERS.length) + 1;
+                const anyVipPlaying = BUILTIN_VIP_STINGERS.some(s => activeSfxList.includes(s.id));
+                const rows = [];
+                rows.push(`<div style="background:linear-gradient(135deg, rgba(14,165,233,0.16), rgba(99,102,241,0.16)); border:1px solid rgba(56,189,248,0.38); border-radius:10px; padding:10px 12px; margin-bottom:4px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                    <div style="display:flex; flex-direction:column; gap:2px;">
+                        <span style="font-size:12.5px; font-weight:800; color:#e0f2fe;">Nhạc tôn vinh ngắn sau khi MC xướng tên (Kiểu Olympia)</span>
+                        <span style="font-size:11px; color:#94a3b8;">Tự động cắt câu trước khi bấm mẫu mới · Không chồng âm · Tự hạ nhỏ nhạc nền</span>
+                    </div>
+                    <div style="display:flex; gap:6px; align-items:center;">
+                        <button type="button" class="audio-mini-btn play" style="padding:7px 14px; font-weight:800;" onclick="audioPlayNextVipStinger()">${SVG_PLAY}<span>Phát xoay vòng (#${nextNum}/6)</span></button>
+                        <button type="button" class="audio-mini-btn ${anyVipPlaying ? 'stop' : ''}" onclick="audioStopAllVipStingers()">${SVG_STOP}<span>Dừng</span></button>
+                    </div>
+                </div>`);
+                BUILTIN_VIP_STINGERS.forEach(s => {
+                    const ov = audioSlotOverrides[s.id];
+                    const playing = activeSfxList.includes(s.id);
+                    rows.push(`<div class="audio-track-row ${playing ? 'is-playing' : ''}">
+                        <div class="audio-row-left">
+                            <span class="audio-row-dot"></span>
+                            <span class="audio-row-title">${s.name}</span>
+                            <span class="audio-row-meta">${ov ? ('File riêng: ' + ov.originalName) : s.tag}</span>
+                        </div>
+                        <div class="audio-row-actions">
+                            <button type="button" class="audio-mini-btn ${playing ? 'stop' : 'trigger'}" onclick="audioPlaySlotSfx('${s.id}')">${playing ? SVG_STOP + '<span>Dừng</span>' : SVG_PLAY + '<span>Phát</span>'}</button>
+                            <button type="button" class="audio-mini-btn" onclick="triggerSlotOverrideUpload('${s.id}')" title="Thay file khác">${SVG_UPLOAD}<span>Đổi file</span></button>
+                            ${ov ? `<button type="button" class="audio-mini-btn" onclick="resetSlotOverride('${s.id}')" title="Khôi phục mặc định">${SVG_RESET}</button>` : ''}
                         </div>
                     </div>`);
                 });
@@ -7377,15 +7441,22 @@
                 }).join('');
             }
 
-            // Đồng hồ số + thanh tiến độ
+            // Đồng hồ số + thanh tiến độ (TM1.A: khử 100% lệch đồng hồ VPS–máy tính bằng serverNow offset!)
+            if (state && typeof state.serverNow === 'number') {
+                window.tbServerClockOffsetMs = state.serverNow - Date.now();
+            }
             const clockEl = document.getElementById('tbLiveClock');
             const subEl = document.getElementById('tbClockSubLabel');
             const fillEl = document.getElementById('tbProgressFill');
             if (tbCountdownTick) { clearInterval(tbCountdownTick); tbCountdownTick = null; }
             const totalMs = tb.durationMs || 15000;
+            const maxStartRem = (typeof tb.remainingMs === 'number') ? Math.max(0, Math.min(totalMs, tb.remainingMs)) : totalMs;
             const renderClock = () => {
-                let rem = (typeof tb.remainingMs === 'number') ? tb.remainingMs : totalMs;
-                if (tb.timerRunning && tb.timerEndTime) rem = Math.max(0, tb.timerEndTime - Date.now());
+                let rem = maxStartRem;
+                if (tb.timerRunning && tb.timerEndTime) {
+                    const estServerNow = Date.now() + (window.tbServerClockOffsetMs || 0);
+                    rem = Math.max(0, Math.min(maxStartRem, tb.timerEndTime - estServerNow));
+                }
                 if (clockEl) {
                     clockEl.textContent = (rem / 1000).toFixed(1) + 's';
                     clockEl.style.color = tb.timerRunning ? (rem <= 3000 ? '#fb7185' : '#34d399') : (rem <= 0 ? '#fb7185' : '#fcd34d');
@@ -7441,12 +7512,13 @@
                 }
             }
 
+            const hasBuzz = state.buzzedTeam != null && tb.active && !tb.winnerTeamId;
             const startBtn = document.getElementById('tbStartResumeBtn');
             const startLbl = document.getElementById('tbStartResumeLbl');
             if (startBtn && startLbl) {
                 const isResuming = !tb.timerRunning && (tb.remainingMs < totalMs) && (tb.remainingMs > 150);
                 startLbl.textContent = isResuming ? ('Chạy tiếp (' + (tb.remainingMs/1000).toFixed(1) + 's)') : ('Bắt đầu ' + Math.round(totalMs/1000) + 's');
-                startBtn.disabled = !isQOpen || Boolean(tb.timerRunning) || Boolean(tb.winnerTeamId);
+                startBtn.disabled = !isQOpen || Boolean(tb.timerRunning) || Boolean(tb.winnerTeamId) || hasBuzz;
                 startBtn.style.opacity = startBtn.disabled ? '0.45' : '1';
             }
             const pauseBtn = document.getElementById('tbPauseBtn');
@@ -7457,7 +7529,6 @@
             const cBtn = document.getElementById('tbBtnCorrect');
             const wBtn = document.getElementById('tbBtnWrong');
             const wrBtn = document.getElementById('tbBtnWrongResume');
-            const hasBuzz = state.buzzedTeam != null && tb.active && !tb.winnerTeamId;
             if (cBtn) { cBtn.disabled = !hasBuzz; cBtn.style.opacity = hasBuzz ? '1' : '0.42'; }
             if (wBtn) { wBtn.disabled = !hasBuzz; wBtn.style.opacity = hasBuzz ? '1' : '0.42'; }
             if (wrBtn) { wrBtn.disabled = !hasBuzz; wrBtn.style.opacity = hasBuzz ? '1' : '0.42'; }

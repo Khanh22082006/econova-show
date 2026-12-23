@@ -563,7 +563,13 @@
             'adviser': '/sounds/adviser.mp3?v=ec2',
             'summary': '/sounds/summary.mp3?v=ec2',
             'summary_rank_1': '/sounds/summary_rank_1.mp3?v=ec2',
-            'blank_space': '/sounds/blank_space.mp3?v=ec2'
+            'blank_space': '/sounds/blank_space.mp3?v=ec2',
+            'vip_intro_1': '/sounds/vip_intro_1.mp3?v=vip2',
+            'vip_intro_2': '/sounds/vip_intro_2.mp3?v=vip2',
+            'vip_intro_3': '/sounds/vip_intro_3.mp3?v=vip2',
+            'vip_intro_4': '/sounds/vip_intro_4.mp3?v=vip2',
+            'vip_intro_5': '/sounds/vip_intro_5.mp3?v=vip2',
+            'vip_intro_6': '/sounds/vip_intro_6.mp3?v=vip2'
         };
         let audioSlotOverrides = {};
         function getEffectiveSoundUrl(soundId) {
@@ -767,11 +773,17 @@
         function playSound(soundId) {
             if (audioMixerConfig.muted) return;
             const isCountdown = typeof soundId === 'string' && soundId.startsWith('countdown_');
+            const isVipIntro = typeof soundId === 'string' && soundId.startsWith('vip_intro_');
+            if (isVipIntro && typeof stopSfxByKey === 'function') {
+                ['vip_intro_1', 'vip_intro_2', 'vip_intro_3', 'vip_intro_4', 'vip_intro_5', 'vip_intro_6'].forEach(k => {
+                    stopSfxByKey(k);
+                });
+            }
             if (isCountdown || soundId === 'correct' || soundId === 'wrong' || soundId === 'buzzed' || soundId === 'buzzer_5s' || soundId === 'finish_turn') {
                 stopCountdownAudio();
                 pauseTieBreakAudio();
             }
-            const duckDuration = isCountdown ? ((parseInt(soundId.replace(/\D/g, ''), 10) || 15) * 1000 + 1000) : 3800;
+            const duckDuration = isCountdown ? ((parseInt(soundId.replace(/\D/g, ''), 10) || 15) * 1000 + 1000) : (isVipIntro ? 6200 : 3800);
             triggerBgmDuck(duckDuration);
             if (audioCtx && audioBuffers[soundId]) {
                 try {
@@ -845,10 +857,13 @@
         socket.on('audioOverridesUpdated', (overrides) => { applyAudioOverrides(overrides); });
         socket.on('startTieBreakCountdown', (data) => {
             if (!data) return;
-            const remSec = Math.max(0.2, (data.remainingMs || 15000) / 1000);
-            const totalMs = data.totalMs || 15000;
-            const elapsedMs = data.elapsedMs || 0;
-            const startProg = Math.max(0, Math.min(0.99, elapsedMs / totalMs));
+            const totalMs = Number(data.totalMs) || 15000;
+            const remMs = (typeof data.remainingMs === 'number') ? Math.max(0, Math.min(totalMs, data.remainingMs)) : totalMs;
+            const elapsedMs = (typeof data.elapsedMs === 'number') ? Math.max(0, data.elapsedMs) : Math.max(0, totalMs - remMs);
+            const remSec = Math.max(0.05, remMs / 1000);
+            const startProg = (typeof data.progress === 'number')
+                ? Math.max(0, Math.min(0.999, data.progress))
+                : Math.max(0, Math.min(0.999, elapsedMs / totalMs));
             playTieBreakCountdownAudio(elapsedMs, totalMs);
             runCountdownBar(remSec, true, startProg);
         });
@@ -1231,7 +1246,7 @@
                 _riActiveIntroId = introId;
                 const variant = (payload && payload.variant === 'crimson') ? 'crimson' : 'sapphire';
                 const canWebm = !!(_riVideo.canPlayType && _riVideo.canPlayType('video/webm; codecs="vp9,opus"'));
-                const url = `/intros/intro_${introId}_${variant}.${canWebm ? 'webm' : 'mp4'}?v=11`;
+                const url = `/intros/intro_${introId}_${variant}.${canWebm ? 'webm' : 'mp4'}?v=12`;
                 _riCtx.clearRect(0, 0, _riCanvas.width, _riCanvas.height);
                 _riLayer.style.transition = 'none';
                 _riLayer.style.display = 'flex';
@@ -1328,13 +1343,22 @@
             if (activeCircleAsc) activeCircleAsc.classList.remove('active-pulse');
         }
 
-        function pauseCountdown() {
+        function pauseCountdown(overrideProgress) {
             clearInterval(timerInterval);
             stopCountdownAudio();
-            if (window.EconovaO27) window.EconovaO27.onPauseCountdown();
+            const hasSrvProg = (typeof overrideProgress === 'number' && Number.isFinite(overrideProgress));
+            const clampedProg = hasSrvProg ? Math.max(0, Math.min(1, overrideProgress)) : undefined;
+            if (window.EconovaO27) window.EconovaO27.onPauseCountdown(clampedProg);
             let elsDefault = { c: document.getElementById('timerContainerDefault'), b: document.getElementById('timerBarDefault') };
             let elsAscend = { c: document.getElementById('timerContainerAscend'), b: document.getElementById('timerBarAscend') };
             let elsV3 = { c: document.getElementById('timerContainerV3'), b: document.getElementById('timerBarV3') };
+            if (hasSrvProg) {
+                var pctStr = (clampedProg * 100).toFixed(2) + '%';
+                var els = getTimerEls();
+                if (els.b) { els.b.style.transition = 'none'; els.b.style.width = pctStr; }
+                var indP = els.c ? els.c.querySelector('.timer-circle') : null;
+                if (indP) { indP.style.transition = 'none'; indP.style.left = pctStr; }
+            }
             if (elsV3.b) {
                 var handle = elsV3.b.querySelector('#timerHandleV3');
                 if (handle) handle.style.animationPlayState = 'paused';
@@ -1404,8 +1428,9 @@
             stopCountdown();
         });
 
-        socket.on('pauseCountdown', () => {
-            pauseCountdown();
+        socket.on('pauseCountdown', (data) => {
+            const p = (data && typeof data.progress === 'number') ? data.progress : undefined;
+            pauseCountdown(p);
         });
 
         socket.on('startBuzzerCountdown', (data) => {
