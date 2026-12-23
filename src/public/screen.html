@@ -2723,6 +2723,36 @@
                 if (hsbAsc) { hsbAsc.style.display = 'none'; hsbAsc.classList.remove('active'); }
             }
             
+            if (currentTheme !== 'v3') {
+                if (state.lockedPackage) {
+                    var lockKey = state.lockedPackage.lockedAt || 1;
+                    var isLiveQuestion = Boolean(state.currentQuestion && state.currentQuestion.active);
+                    var isFreshLock = state.lockedPackage.lockedAt ? ((Date.now() - state.lockedPackage.lockedAt) < 2500) : false;
+
+                    if (window.lastSeenLockedPackage !== lockKey) {
+                        window.lastSeenLockedPackage = lockKey;
+                        if (!isLiveQuestion && isFreshLock) {
+                            window.clientLockDelay = true;
+                            clearTimeout(window.packageTransitionTimeout);
+                            window.packageTransitionTimeout = setTimeout(() => {
+                                window.clientLockDelay = false;
+                                window.packageTransitionTimeout = null;
+                                handleUpdateState(window.currentState || state);
+                                autoResizeText();
+                                setTimeout(autoResizeText, 50);
+                            }, 1000);
+                        } else {
+                            window.clientLockDelay = false;
+                        }
+                    }
+                } else {
+                    window.lastSeenLockedPackage = null;
+                    window.clientLockDelay = false;
+                    clearTimeout(window.packageTransitionTimeout);
+                    window.packageTransitionTimeout = null;
+                }
+            }
+
             applyVisibility(state);
             if (typeof autoScaleTeamNames === "function") setTimeout(autoScaleTeamNames, 0);
             
@@ -2736,34 +2766,6 @@
             
             window.lastActiveState = q.active;
             window.currentState = state;
-            
-            if (state.lockedPackage) {
-                var lockKey = state.lockedPackage.lockedAt || 1;
-                var isLiveQuestion = Boolean(state.currentQuestion && state.currentQuestion.active);
-                var isFreshLock = state.lockedPackage.lockedAt ? ((Date.now() - state.lockedPackage.lockedAt) < 2500) : false;
-
-                if (window.lastSeenLockedPackage !== lockKey) {
-                    window.lastSeenLockedPackage = lockKey;
-                    if (!isLiveQuestion && isFreshLock) {
-                        window.clientLockDelay = true;
-                        clearTimeout(window.packageTransitionTimeout);
-                        window.packageTransitionTimeout = setTimeout(() => {
-                            window.clientLockDelay = false;
-                            window.packageTransitionTimeout = null;
-                            handleUpdateState(window.currentState || state);
-                            autoResizeText();
-                            setTimeout(autoResizeText, 50);
-                        }, 1000);
-                    } else {
-                        window.clientLockDelay = false;
-                    }
-                }
-            } else {
-                window.lastSeenLockedPackage = null;
-                window.clientLockDelay = false;
-                clearTimeout(window.packageTransitionTimeout);
-                window.packageTransitionTimeout = null;
-            }
             
             // Background pre-fetch upcoming video questions into RAM & SSD cache
             if (q && q.vid) {

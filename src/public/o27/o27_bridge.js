@@ -1174,6 +1174,7 @@
                 clearTimeout(outroTimer);
                 inLockHold = true;
                 inOutro = false;
+                outroCompletedForStage = false;
                 renderStage(state, 'package');
 
                 lockHoldTimer = setTimeout(() => {
@@ -1186,7 +1187,11 @@
                     }
                     outroTimer = setTimeout(() => {
                         inOutro = false;
-                        if (pkgHost) pkgHost.classList.remove('o27-pkg-outro');
+                        outroCompletedForStage = true;
+                        if (pkgHost) {
+                            pkgHost.style.display = 'none';
+                            pkgHost.classList.remove('o27-pkg-outro');
+                        }
                         if (currentState) applyEconovaState(currentState);
                     }, 620);
                 }, 1000);
@@ -1202,7 +1207,12 @@
             }
         }
 
-        if (inLockHold || inOutro) {
+        if (inOutro) {
+            // Outro animation is already running — do not re-render package DOM mid-close!
+            return;
+        }
+
+        if (inLockHold) {
             renderStage(state, 'package');
             return;
         }
@@ -1220,7 +1230,10 @@
             outroTimer = setTimeout(() => {
                 inOutro = false;
                 outroCompletedForStage = true;
-                if (pkgHost) pkgHost.classList.remove('o27-pkg-outro');
+                if (pkgHost) {
+                    pkgHost.style.display = 'none';
+                    pkgHost.classList.remove('o27-pkg-outro');
+                }
                 if (currentState) applyEconovaState(currentState);
             }, 540);
             return;
