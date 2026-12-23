@@ -1101,6 +1101,7 @@ html.o3d-hud-on .ov-shutter-door {
 }
 .o3d-cap-text-hidden * {
     opacity: 0 !important;
+    transition: none !important;
 }`;
             document.head.appendChild(style);
             this._styleEl = style;
@@ -1484,6 +1485,17 @@ html.o3d-hud-on .ov-shutter-door {
 
             const isSapphireOverlay = this.transparent && this.theme === 'sapphire3d';
             const isCrimsonOverlay = this.transparent && this.theme === 'crimson3d';
+
+            // Pre-sync cap badge hidden class BEFORE getBoundingClientRect() forces initial style computation
+            // so .o3d-cap-pkg pills NEVER flash at opacity:1 on frame 0 and then fade out/in a second time!
+            if (typeof document !== 'undefined') {
+                const preSettled = isHidden || elapsed >= 1580;
+                const preCapHidden = !preSettled && (elapsed < (isCrimsonPre ? 1220 : 920));
+                const preCapNodes = document.querySelectorAll('.o3d-score-cap, .o3d-center-cap, .o3d-shared-cap, .ov-vd-pkgs');
+                for (const cNode of preCapNodes) {
+                    cNode.classList.toggle('o3d-cap-text-hidden', preCapHidden);
+                }
+            }
 
             for (const el of els) {
                 const w0 = el.offsetWidth, h0 = el.offsetHeight;
@@ -2069,10 +2081,14 @@ html.o3d-hud-on .ov-shutter-door {
                                 group.visible = false;
                             }
                         } else if (kind === 'cap') {
-                            const tCap = easeOutBack((elapsed - 600) / 560, 0.78);
-                            const s = 0.01 + 0.99 * easeOutCubic((elapsed - 580) / 200);
-                            group.scale.set(s, s, s);
-                            group.position.z -= 84 * (1 - tCap) * scale;
+                            if (elapsed < 580) {
+                                group.visible = false;
+                            } else {
+                                const tCap = easeOutBack((elapsed - 600) / 560, 0.78);
+                                const s = 0.01 + 0.99 * easeOutCubic((elapsed - 580) / 200);
+                                group.scale.set(s, s, s);
+                                group.position.z -= 84 * (1 - tCap) * scale;
+                            }
                         } else if (isCardFlip) {
                             const tFlip = easeOutCubic((elapsed - 480) / 580);
                             group.rotation.y = -Math.PI * 0.5 * (1 - tFlip);
@@ -3445,7 +3461,7 @@ html.o3d-hud-on .ov-shutter-door {
             // Keep .o3d-score-cap & .o3d-center-cap at opacity:1 so their 3D meshes render cleanly,
             // while concealing ONLY their text/pill children until their 3D spring-hinge / flip completes!
             const capHidden = !settled && (elapsed < (isCrimson ? 1220 : 920));
-            const capNodes = document.querySelectorAll('.o3d-score-cap, .o3d-center-cap, .o3d-shared-cap');
+            const capNodes = document.querySelectorAll('.o3d-score-cap, .o3d-center-cap, .o3d-shared-cap, .ov-vd-pkgs');
             for (const el of capNodes) {
                 el.classList.toggle('o3d-cap-text-hidden', capHidden);
             }

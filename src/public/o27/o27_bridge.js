@@ -798,12 +798,18 @@
             : pkgs.map((p, i) => `<span class="o3d-cap-pkg${isSinglePkg ? ' single-pts' : ''}${pkgClassSuffix(pkg, p, i, isRevealed)}">${isSinglePkg ? `${p.points} ĐIỂM` : p.points}</span>`).join('');
         const lfCenterCap = document.getElementById('lfCenterCap');
         if (lfCenterCap) {
-            lfCenterCap.innerHTML = capPillsHtml;
+            if (lfCenterCap.dataset.lastHtml !== capPillsHtml) {
+                lfCenterCap.dataset.lastHtml = capPillsHtml;
+                lfCenterCap.innerHTML = capPillsHtml;
+            }
             applyCapDensity(lfCenterCap, pkgs.length);
         }
         const lfScoreCap = document.getElementById('lfScoreCap');
         if (lfScoreCap) {
-            lfScoreCap.innerHTML = capPillsHtml;
+            if (lfScoreCap.dataset.lastHtml !== capPillsHtml) {
+                lfScoreCap.dataset.lastHtml = capPillsHtml;
+                lfScoreCap.innerHTML = capPillsHtml;
+            }
             applyCapDensity(lfScoreCap, pkgs.length);
         }
 
@@ -1063,19 +1069,29 @@
         }
         const ovPkgRow = document.getElementById('ovVdPkgs') || document.getElementById('ovVdPkgRow') || document.querySelector('#ovVD .ov-vd-pkgs, #ovVD .ov-vd-pkg-row');
         if (ovPkgRow) {
-            ovPkgRow.innerHTML = (q && q.isTieBreak)
+            const ovPkgRowHtml = (q && q.isTieBreak)
                 ? `<div class="ov-vd-tiebreak">CÂU HỎI PHỤ #${q.tieBreakNumber || 1}</div>`
                 : pkgs.map((p, i) => `<div class="ov-vd-pkg${isSingleOvPkg ? ' single-pts' : ''}${pkgClassSuffix(pkg, p, i, isRevealed)}">${isSingleOvPkg ? `${p.points} ĐIỂM` : p.points}</div>`).join('');
+            if (ovPkgRow.dataset.lastHtml !== ovPkgRowHtml) {
+                ovPkgRow.dataset.lastHtml = ovPkgRowHtml;
+                ovPkgRow.innerHTML = ovPkgRowHtml;
+            }
             applyOvCapDensity(ovPkgRow);
         }
         const ovVdCenterCap = document.getElementById('ovVdCenterCap');
         if (ovVdCenterCap) {
-            ovVdCenterCap.innerHTML = ovCapHtml;
+            if (ovVdCenterCap.dataset.lastHtml !== ovCapHtml) {
+                ovVdCenterCap.dataset.lastHtml = ovCapHtml;
+                ovVdCenterCap.innerHTML = ovCapHtml;
+            }
             applyOvCapDensity(ovVdCenterCap);
         }
         const ovVdCap = document.getElementById('ovVdScoreCap');
         if (ovVdCap) {
-            ovVdCap.innerHTML = ovCapHtml;
+            if (ovVdCap.dataset.lastHtml !== ovCapHtml) {
+                ovVdCap.dataset.lastHtml = ovCapHtml;
+                ovVdCap.innerHTML = ovCapHtml;
+            }
             applyOvCapDensity(ovVdCap);
         }
 
@@ -1107,6 +1123,13 @@
         const engineType = resolveEngineMode(state);
         ensureEngine(engineType, o27Theme);
 
+        // Pre-hide point badge caps BEFORE revealing question/tiebreak DOM so badges NEVER flash at t=0ms!
+        if (stageChanged && engineType === 'realtime3d' && !IS_BAKE && (stageKind === 'question' || stageKind === 'tiebreak')) {
+            document.querySelectorAll('.o3d-score-cap, .o3d-center-cap, .o3d-shared-cap, .ov-vd-pkgs').forEach(el => {
+                el.classList.add('o3d-cap-text-hidden');
+            });
+        }
+
         if (IS_OVERLAY) renderOverlayMode(state, stageKind);
         else renderDisplayMode(state, stageKind);
 
@@ -1120,8 +1143,9 @@
                 if (typeof olympia3D.clearEntranceMemory === 'function') {
                     olympia3D.clearEntranceMemory(stageKind === 'tiebreak' ? 'cauphu|' : 'vd|');
                 }
+                const beforeEnterMs = olympia3D.enterStartMs || 0;
                 olympia3D.updateFromState(mapped);
-                if (typeof olympia3D.triggerEntrance === 'function') {
+                if (typeof olympia3D.triggerEntrance === 'function' && (olympia3D.enterStartMs || 0) === beforeEnterMs) {
                     olympia3D.triggerEntrance();
                 }
             } else {
