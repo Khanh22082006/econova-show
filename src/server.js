@@ -729,7 +729,7 @@ app.post('/api/room/buzz', async (req, res) => {
         }
 
         const isTieBreakBuzz = Boolean(state.tieBreak && state.tieBreak.active);
-        const maxBuzzWindowMs = isTieBreakBuzz ? ((state.tieBreak.durationMs || 15000) + 1500) : 5000;
+        const maxBuzzWindowMs = isTieBreakBuzz ? ((state.tieBreak.durationMs || 15000) + 1500) : ((state.buzzerDurationMs || 5000) + 1500);
 
         let isNewBuzz = false;
         if (state.buzzerUnlockTime && state.buzzTimes && typeof state.buzzTimes[tid] !== 'number') {
@@ -741,69 +741,75 @@ app.post('/api/room/buzz', async (req, res) => {
         }
 
         if (!state.isBuzzerLocked && state.buzzedTeam === null && !state.pendingBuzzerTeam) {
+            clearRoomBuzzerTimeout(normalizedPin);
             playSoundInRoom(null, 'buzzed', normalizedPin);
             if (isTieBreakBuzz) {
                 pauseTieBreakTimerForRoom(normalizedPin, state);
                 state.isBuzzerLocked = true;
                 state.buzzedTeam = tid;
+                state.pendingBuzzerTeam = null;
+                const ver = bumpStateVersion(state);
                 const buzzedPayload = {
                     buzzedTeam: tid,
                     buzzTimes: state.buzzTimes,
                     pin: normalizedPin,
                     isTieBreak: true,
-                    remainingMs: state.tieBreak.remainingMs
+                    remainingMs: state.tieBreak.remainingMs,
+                    stateVersion: ver
                 };
                 const pausePayload = makeTieBreakPausePayload(state);
-                io.to(normalizedPin).emit('buzzed', buzzedPayload);
-                io.to(normalizedPin).emit('pauseCountdown', pausePayload);
-                io.sockets.sockets.forEach(s => {
-                    if (s.currentRoomPin === normalizedPin) {
-                        s.emit('buzzed', buzzedPayload);
-                        s.emit('pauseCountdown', pausePayload);
-                    }
-                });
-                broadcastState(null, 'updateState', state);
-                return res.json({ success: true, buzzedTeam: tid, timeMs: state.buzzTimes[tid], remainingMs: state.tieBreak.remainingMs });
+                emitToRoomReliable(null, 'buzzed', buzzedPayload, normalizedPin);
+                emitToRoomReliable(null, 'pauseCountdown', pausePayload, normalizedPin);
+                broadcastState(null, 'updateState', state, true);
+                return res.json({ success: true, buzzedTeam: tid, timeMs: state.buzzTimes[tid], remainingMs: state.tieBreak.remainingMs, stateVersion: ver });
             }
-            
+
+            const pausePayload = makeBuzzerPausePayload(state);
+            emitToRoomReliable(null, 'pauseCountdown', pausePayload, normalizedPin);
+
             let delay = state.settings && state.settings.buzzerDelayMs !== undefined ? state.settings.buzzerDelayMs : 500;
             if (delay > 0) {
+                state.isBuzzerLocked = true;
                 state.pendingBuzzerTeam = tid;
+                const verPending = bumpStateVersion(state);
+                broadcastState(null, 'updateState', state, true);
                 setRoomBuzzerDelayTimer(normalizedPin, setTimeout(() => {
                     if (state.pendingBuzzerTeam === tid) {
                         state.buzzedTeam = tid;
                         state.pendingBuzzerTeam = null;
+                        state.isBuzzerLocked = true;
+                        const verFinal = bumpStateVersion(state);
                         const buzzedPayload = {
                             buzzedTeam: tid,
                             buzzTimes: state.buzzTimes,
-                            pin: normalizedPin
+                            pin: normalizedPin,
+                            stateVersion: verFinal
                         };
-                        io.to(normalizedPin).emit('buzzed', buzzedPayload);
-                        io.sockets.sockets.forEach(s => {
-                            if (s.currentRoomPin === normalizedPin) s.emit('buzzed', buzzedPayload);
-                        });
-                        broadcastState(null, 'updateState', state);
+                        emitToRoomReliable(null, 'buzzed', buzzedPayload, normalizedPin);
+                        broadcastState(null, 'updateState', state, true);
                     }
                 }, delay));
+                return res.json({ success: true, buzzedTeam: null, pending: true, timeMs: state.buzzTimes[tid], stateVersion: verPending });
             } else {
+                state.isBuzzerLocked = true;
                 state.buzzedTeam = tid;
+                state.pendingBuzzerTeam = null;
+                const verFinal = bumpStateVersion(state);
                 const buzzedPayload = {
                     buzzedTeam: tid,
                     buzzTimes: state.buzzTimes,
-                    pin: normalizedPin
+                    pin: normalizedPin,
+                    stateVersion: verFinal
                 };
-                io.to(normalizedPin).emit('buzzed', buzzedPayload);
-                io.sockets.sockets.forEach(s => {
-                    if (s.currentRoomPin === normalizedPin) s.emit('buzzed', buzzedPayload);
-                });
-                broadcastState(null, 'updateState', state);
+                emitToRoomReliable(null, 'buzzed', buzzedPayload, normalizedPin);
+                broadcastState(null, 'updateState', state, true);
+                return res.json({ success: true, buzzedTeam: tid, timeMs: state.buzzTimes[tid], stateVersion: verFinal });
             }
-            res.json({ success: true, buzzedTeam: null, timeMs: state.buzzTimes[tid] });
         } else if (isNewBuzz) {
             broadcastState(null, 'updateState', state);
-            res.json({ success: true, buzzedTeam: null, timeMs: state.buzzTimes[tid] });
+            res.json({ success: true, buzzedTeam: state.buzzedTeam, timeMs: state.buzzTimes[tid], stateVersion: state.stateVersion || 0 });
         } else {
-            res.json({ success: false, message: 'Chuông đang khóa hoặc đã có đội bấm', buzzedTeam: state.buzzedTeam });
+            res.json({ success: false, message: 'Chuông đang khóa hoặc đã có đội bấm', buzzedTeam: state.buzzedTeam, stateVersion: state.stateVersion || 0 });
         }
     } catch(err) {
         console.error('Lỗi khi xử lý HTTP buzz:', err);
@@ -2649,10 +2655,37 @@ function emitToSocketFiltered(targetSocket, event, data) {
     targetSocket.emit(event, data);
 }
 
-function broadcastState(socket, customEvent = 'updateState', customData = null) {
+function makeBuzzerPausePayload(targetState) {
+    const totalMs = (targetState && targetState.buzzerDurationMs) ? targetState.buzzerDurationMs : 5000;
+    const unlockAt = (targetState && targetState.buzzerUnlockTime) ? targetState.buzzerUnlockTime : Date.now();
+    const elapsedMs = Math.max(0, Math.min(totalMs, Date.now() - unlockAt));
+    const remMs = Math.max(0, totalMs - elapsedMs);
+    return {
+        isBuzzer: true,
+        remainingMs: remMs,
+        totalMs,
+        elapsedMs,
+        progress: Math.max(0, Math.min(1, elapsedMs / totalMs)),
+        serverNow: Date.now()
+    };
+}
+
+function bumpStateVersion(targetState) {
+    if (!targetState || typeof targetState !== 'object') return 0;
+    targetState.stateVersion = (Number(targetState.stateVersion) || 0) + 1;
+    targetState.serverNow = Date.now();
+    return targetState.stateVersion;
+}
+
+function broadcastState(socket, customEvent = 'updateState', customData = null, skipVersionBump = false) {
     const targetState = customData || getActiveState(socket);
     if (targetState && typeof targetState === 'object') {
-        targetState.serverNow = Date.now();
+        if (!skipVersionBump && customEvent === 'updateState') {
+            bumpStateVersion(targetState);
+        } else {
+            if (!targetState.stateVersion) targetState.stateVersion = 1;
+            targetState.serverNow = Date.now();
+        }
     }
     const pin = (socket && socket.currentRoomPin) || (targetState && targetState.roomPIN) || null;
     
@@ -3262,6 +3295,7 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         state.buzzToken = require('crypto').randomUUID();
         state.buzzTimes = {};
 
+        const verTbOpen = bumpStateVersion(state);
         const tbPayload = {
             remainingMs: remMs,
             totalMs: totalMs,
@@ -3272,17 +3306,13 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
             isTieBreak: true,
             eligibleTeamIds: tb.eligibleTeamIds,
             eliminatedTeamIds: tb.eliminatedTeamIds,
-            buzzToken: state.buzzToken
+            buzzToken: state.buzzToken,
+            stateVersion: verTbOpen
         };
 
-        if (roomPin) {
-            io.to(roomPin).emit('openBuzzer', tbPayload);
-            io.to(roomPin).emit('startTieBreakCountdown', tbPayload);
-        } else {
-            io.emit('openBuzzer', tbPayload);
-            io.emit('startTieBreakCountdown', tbPayload);
-        }
-        broadcastState(socket, 'updateState', state);
+        emitToRoomReliable(socket, 'openBuzzer', tbPayload, roomPin);
+        emitToRoomReliable(socket, 'startTieBreakCountdown', tbPayload, roomPin);
+        broadcastState(socket, 'updateState', state, true);
 
         const key = roomPin || '__DEFAULT__';
         roomTieBreakTimers.set(key, setTimeout(() => {
@@ -3292,9 +3322,9 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
             state.tieBreak.timerEndTime = null;
             state.tieBreak.remainingMs = 0;
             state.isBuzzerLocked = true;
-            if (roomPin) io.to(roomPin).emit('lockBuzzer');
-            else io.emit('lockBuzzer');
-            broadcastState(null, 'updateState', state);
+            const verTbLock = bumpStateVersion(state);
+            emitToRoomReliable(null, 'lockBuzzer', { pin: roomPin, stateVersion: verTbLock }, roomPin);
+            broadcastState(null, 'updateState', state, true);
         }, remMs));
     }
 
@@ -4153,12 +4183,17 @@ state.activeBankSlot = slotId;
 
         const duration = (typeof customDuration === 'number' && customDuration > 0) ? customDuration : ((state.settings && state.settings.buzzerDuration) ? state.settings.buzzerDuration : 5);
 
+        clearRoomBuzzerDelayTimer(roomPin);
+        clearRoomBuzzerTimeout(roomPin);
         state.buzzedTeam = null;
+        state.pendingBuzzerTeam = null;
         state.isBuzzerLocked = false;
         state.buzzerUnlockTime = Date.now();
+        state.buzzerDurationMs = duration * 1000;
         state.buzzToken = require('crypto').randomUUID();
         state.buzzChallenge = require('crypto').randomBytes(8).toString('hex');
         state.buzzTimes = {};
+        const verOpen = bumpStateVersion(state);
 
         const buzzerPayload = {
             duration: duration,
@@ -4166,46 +4201,29 @@ state.activeBankSlot = slotId;
             buzzChallenge: state.buzzChallenge,
             mainTeamId: (state.currentQuestion && state.currentQuestion.mainTeamId) || null,
             unlockTime: state.buzzerUnlockTime,
-            pin: roomPin
+            pin: roomPin,
+            stateVersion: verOpen
         };
-        if (roomPin) {
-            io.to(roomPin).emit('openBuzzer', buzzerPayload);
-            io.sockets.sockets.forEach(s => {
-                if (s.currentRoomPin === roomPin) s.emit('openBuzzer', buzzerPayload);
-            });
-        } else {
-            io.emit('openBuzzer', buzzerPayload);
-        }
+        emitToRoomReliable(socket, 'openBuzzer', buzzerPayload, roomPin);
 
-        broadcastState(socket);
+        broadcastState(socket, 'updateState', state, true);
         playSoundInRoom(socket, 'buzzer_5s', roomPin);
 
         let hideBar = (state.settings && state.settings.disableBuzzerTimerBar) || false;
         if (!hideBar) {
-            if (roomPin) {
-                io.to(roomPin).emit('startBuzzerCountdown', { seconds: duration });
-            } else {
-                io.emit('startBuzzerCountdown', { seconds: duration });
-            }
+            emitToRoomReliable(socket, 'startBuzzerCountdown', { seconds: duration, stateVersion: verOpen }, roomPin);
         } else {
             // Setting "Không chạy thanh thời gian ở 5s bấm chuông": giữ thanh đứng yên tại vị trí hiện tại (100% hoặc vị trí dừng)!
-            if (roomPin) io.to(roomPin).emit('pauseCountdown');
-            else io.emit('pauseCountdown');
+            emitToRoomReliable(socket, 'pauseCountdown', undefined, roomPin);
         }
 
         setRoomBuzzerTimeout(roomPin, setTimeout(() => {
-            if (!state.isBuzzerLocked && state.buzzedTeam === null) {
+            if (!state.isBuzzerLocked && state.buzzedTeam === null && !state.pendingBuzzerTeam) {
                 state.isBuzzerLocked = true;
-                const lockPayload = { pin: roomPin };
-                if (roomPin) {
-                    io.to(roomPin).emit('lockBuzzer', lockPayload);
-                    io.sockets.sockets.forEach(s => {
-                        if (s.currentRoomPin === roomPin) s.emit('lockBuzzer', lockPayload);
-                    });
-                } else {
-                    io.emit('lockBuzzer', lockPayload);
-                }
-                broadcastState(socket);
+                const verLock = bumpStateVersion(state);
+                const lockPayload = { pin: roomPin, stateVersion: verLock };
+                emitToRoomReliable(null, 'lockBuzzer', lockPayload, roomPin);
+                broadcastState(socket, 'updateState', state, true);
             }
         }, duration * 1000));
     });
@@ -5119,6 +5137,8 @@ if (newCount < 2 || newCount > 6) return;
 
     // --- THÍ SINH: Bấm chuông ---
     socket.on('buzz', (data, tokenArg) => {
+        const ackCb = (typeof tokenArg === 'function') ? tokenArg : null;
+        const replyAck = (payload) => { if (ackCb) { try { ackCb(payload); } catch(_) {} } };
         let teamId, token, clientId, pin;
         if (typeof data === 'object' && data !== null) {
             teamId = parseInt(data.teamId);
@@ -5127,7 +5147,7 @@ if (newCount < 2 || newCount > 6) return;
             pin = data.pin;
         } else {
             teamId = parseInt(data);
-            token = tokenArg;
+            token = (typeof tokenArg === 'string') ? tokenArg : null;
         }
 
         if (pin && !socket.currentRoomPin) {
@@ -5137,13 +5157,13 @@ if (newCount < 2 || newCount > 6) return;
         }
 
         const state = getActiveState(socket);
-        if (!state) return;
+        if (!state) return replyAck({ success: false, reason: 'no_state' });
         
         // Chống gian lận: Yêu cầu phải gửi kèm buzzToken khớp với server
         if (state.buzzToken && token && token !== state.buzzToken) {
             console.log(`[BUZZ] Token mismatch for team ${teamId} (client token: ${token}, server token: ${state.buzzToken}).`);
-            if (state.isBuzzerLocked || state.buzzedTeam !== null) {
-                return;
+            if (state.isBuzzerLocked || state.buzzedTeam !== null || state.pendingBuzzerTeam !== null) {
+                return replyAck({ success: false, reason: 'stale_token', stateVersion: state.stateVersion || 0 });
             }
         }
         
@@ -5163,7 +5183,7 @@ if (newCount < 2 || newCount > 6) return;
                 claim.socketId = socket.id;
                 if (clientId) claim.clientId = clientId;
             } else {
-                return;
+                return replyAck({ success: false, reason: 'not_owner' });
             }
         }
         
@@ -5173,14 +5193,16 @@ if (newCount < 2 || newCount > 6) return;
             const elig = Array.isArray(state.tieBreak.eligibleTeamIds) ? state.tieBreak.eligibleTeamIds.map(Number) : [];
             const elim = Array.isArray(state.tieBreak.eliminatedTeamIds) ? state.tieBreak.eliminatedTeamIds.map(Number) : [];
             if (!elig.includes(Number(teamId)) || elim.includes(Number(teamId))) {
-                return;
+                return replyAck({ success: false, reason: 'not_eligible' });
             }
         } else {
             // Ngăn đội chính bấm chuông giành quyền trong câu hỏi của chính họ
-            if (state.currentQuestion && state.currentQuestion.active && state.currentQuestion.mainTeamId != null && Number(state.currentQuestion.mainTeamId) === Number(teamId)) return;
+            if (state.currentQuestion && state.currentQuestion.active && state.currentQuestion.mainTeamId != null && Number(state.currentQuestion.mainTeamId) === Number(teamId)) {
+                return replyAck({ success: false, reason: 'main_team' });
+            }
         }
 
-        const maxBuzzWindowMs = isTieBreakBuzz ? ((state.tieBreak.durationMs || 15000) + 1500) : 5000;
+        const maxBuzzWindowMs = isTieBreakBuzz ? ((state.tieBreak.durationMs || 15000) + 1500) : ((state.buzzerDurationMs || 5000) + 1500);
 
         let isNewBuzz = false;
         if (state.buzzerUnlockTime && state.buzzTimes && typeof state.buzzTimes[teamId] !== 'number') {
@@ -5192,82 +5214,80 @@ if (newCount < 2 || newCount > 6) return;
         }
 
         if (!state.isBuzzerLocked && state.buzzedTeam === null && !state.pendingBuzzerTeam) {
-            playSoundInRoom(socket, 'buzzed');
             const roomPin = socket.currentRoomPin || (state && state.roomPIN) || null;
+            clearRoomBuzzerTimeout(roomPin);
+            playSoundInRoom(socket, 'buzzed', roomPin);
 
             if (isTieBreakBuzz) {
                 // Câu hỏi phụ: dừng đồng hồ tức thì, lưu thời gian còn lại, khóa chuông và công bố ngay đội bấm!
                 pauseTieBreakTimerForRoom(roomPin, state);
                 state.isBuzzerLocked = true;
                 state.buzzedTeam = teamId;
+                state.pendingBuzzerTeam = null;
+                const verTb = bumpStateVersion(state);
                 const buzzedPayload = {
                     buzzedTeam: teamId,
                     buzzTimes: state.buzzTimes,
                     pin: roomPin,
                     isTieBreak: true,
-                    remainingMs: state.tieBreak.remainingMs
+                    remainingMs: state.tieBreak.remainingMs,
+                    stateVersion: verTb
                 };
                 const pausePayload = makeTieBreakPausePayload(state);
-                if (roomPin) {
-                    io.to(roomPin).emit('buzzed', buzzedPayload);
-                    io.to(roomPin).emit('pauseCountdown', pausePayload);
-                    io.sockets.sockets.forEach(s => {
-                        if (s.currentRoomPin === roomPin) {
-                            s.emit('buzzed', buzzedPayload);
-                            s.emit('pauseCountdown', pausePayload);
-                        }
-                    });
-                } else {
-                    io.emit('buzzed', buzzedPayload);
-                    io.emit('pauseCountdown', pausePayload);
-                }
-                broadcastState(socket);
-                return;
+                emitToRoomReliable(socket, 'buzzed', buzzedPayload, roomPin);
+                emitToRoomReliable(socket, 'pauseCountdown', pausePayload, roomPin);
+                broadcastState(socket, 'updateState', state, true);
+                return replyAck({ success: true, buzzedTeam: teamId, timeMs: state.buzzTimes[teamId], stateVersion: verTb });
             }
+
+            // Vòng 2 thường: dừng thanh thời gian ngay tại vị trí bấm & khóa chuông tức thì!
+            const pausePayload = makeBuzzerPausePayload(state);
+            emitToRoomReliable(socket, 'pauseCountdown', pausePayload, roomPin);
 
             let delay = state.settings && state.settings.buzzerDelayMs !== undefined ? state.settings.buzzerDelayMs : 500;
             if (delay > 0) {
+                state.isBuzzerLocked = true;
                 state.pendingBuzzerTeam = teamId;
+                const verPending = bumpStateVersion(state);
+                broadcastState(socket, 'updateState', state, true);
                 setRoomBuzzerDelayTimer(roomPin, setTimeout(() => {
                     if (state.pendingBuzzerTeam === teamId) {
                         state.buzzedTeam = teamId;
                         state.pendingBuzzerTeam = null;
+                        state.isBuzzerLocked = true;
+                        const verFinal = bumpStateVersion(state);
                         const buzzedPayload = {
                             buzzedTeam: teamId,
                             buzzTimes: state.buzzTimes,
-                            pin: roomPin
+                            pin: roomPin,
+                            stateVersion: verFinal
                         };
-                        if (roomPin) {
-                            io.to(roomPin).emit('buzzed', buzzedPayload);
-                            io.sockets.sockets.forEach(s => {
-                                if (s.currentRoomPin === roomPin) s.emit('buzzed', buzzedPayload);
-                            });
-                        } else {
-                            io.emit('buzzed', buzzedPayload);
-                        }
-                        broadcastState(socket);
+                        emitToRoomReliable(socket, 'buzzed', buzzedPayload, roomPin);
+                        broadcastState(socket, 'updateState', state, true);
                     }
                 }, delay));
+                return replyAck({ success: true, pending: true, buzzedTeam: null, timeMs: state.buzzTimes[teamId], stateVersion: verPending });
             } else {
+                state.isBuzzerLocked = true;
                 state.buzzedTeam = teamId;
+                state.pendingBuzzerTeam = null;
+                const verFinal = bumpStateVersion(state);
                 const buzzedPayload = {
                     buzzedTeam: teamId,
                     buzzTimes: state.buzzTimes,
-                    pin: roomPin
+                    pin: roomPin,
+                    stateVersion: verFinal
                 };
-                if (roomPin) {
-                    io.to(roomPin).emit('buzzed', buzzedPayload);
-                    io.sockets.sockets.forEach(s => {
-                        if (s.currentRoomPin === roomPin) s.emit('buzzed', buzzedPayload);
-                    });
-                } else {
-                    io.emit('buzzed', buzzedPayload);
-                }
-                broadcastState(socket);
+                emitToRoomReliable(socket, 'buzzed', buzzedPayload, roomPin);
+                broadcastState(socket, 'updateState', state, true);
+                return replyAck({ success: true, buzzedTeam: teamId, timeMs: state.buzzTimes[teamId], stateVersion: verFinal });
             }
         } else if (isNewBuzz) {
             // Cập nhật lại cho admin thấy thời gian của các đội khác
             broadcastState(socket);
+            return replyAck({ success: true, buzzedTeam: state.buzzedTeam, timeMs: state.buzzTimes[teamId], stateVersion: state.stateVersion || 0 });
+        } else {
+            return replyAck({ success: false, reason: 'locked', buzzedTeam: state.buzzedTeam, stateVersion: state.stateVersion || 0 });
         }
     });
 

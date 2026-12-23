@@ -824,6 +824,13 @@
         let isRoomJoined = false; // Track WebSocket joinRoom completion
         let pendingClaimTeamId = null; // Queue claimTeam if fired before joinRoom completes
         let currentTeamCount = null;
+        let lastAppliedStateVersion = 0;
+        let lastBuzzSentToken = null;
+        let lastBuzzSentAt = 0;
+        let buzzFallbackTimer = null;
+        let lastCountdownToken = null;
+        let lastBuzzerUiSig = '';
+        let timerIsBuzzerMode = false;
 
         // FAILSAFE: If skeleton still showing after 10s, retry fetch up to 3 times
         let skeletonTimeoutId = null;
@@ -874,6 +881,8 @@
 
         function onJoinRoomSuccess(gameState) {
             isRoomJoined = true;
+            lastAppliedStateVersion = 0;
+            lastBuzzerUiSig = '';
             if (gameState) {
                 // Nếu trước đó tab này từng chọn đội, kiểm tra xem đội đó có thuộc về client này không
                 if (myTeamId !== null && gameState.claimedTeams && gameState.claimedTeams[myTeamId]) {
@@ -1419,6 +1428,7 @@
             const timerBar = document.getElementById('timerBar');
             if (!timerBar) return;
 
+            timerIsBuzzerMode = !!isBuzzerMode;
             timerBar.classList.add('active');
             timerBar.classList.toggle('buzzer-mode', !!isBuzzerMode);
             let duration = (typeof seconds === 'number' && seconds > 0) ? seconds * 1000 : 5000;
@@ -1508,48 +1518,73 @@
         }
 
         function tryBuzz() {
-            if (window.currentState && window.currentState.isBuzzerLocked) {
+            const st = window.currentState;
+            if (st && (st.isBuzzerLocked || st.buzzedTeam != null || st.pendingBuzzerTeam != null)) {
                 return;
             }
-            if (myTeamId !== null && !isBanned) {
-                // Do not lock locally to allow subsequent buzzes
-                
-                try { if (navigator.vibrate) navigator.vibrate([60]); } catch(e) {}
-                const token = window.currentState ? window.currentState.buzzToken : null;
+            if (myTeamId === null || isBanned) return;
 
-                // 1. Gửi qua WebSocket ngay tức thì
-                socket.emit('buzz', { teamId: myTeamId, token: token, clientId: myClientId, pin: roomPin });
+            const token = st ? st.buzzToken : null;
+            const now = Date.now();
+            if (token && lastBuzzSentToken === token) return;
+            if (!token && (now - lastBuzzSentAt < 250)) return;
+            lastBuzzSentToken = token || ('t_' + now);
+            lastBuzzSentAt = now;
 
-                // 2. Gửi dự phòng HTTP POST để đảm bảo 100% không bao giờ rớt tín hiệu
-                if (roomPin) {
-                    fetch('/api/room/buzz', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ pin: roomPin, teamId: myTeamId, token: token, clientId: myClientId })
-                    }).then(r => r.json()).then(res => {
-                        if (res && res.success) {
-                            renderBuzzerUI();
-                        }
-                    }).catch(() => {});
-                }
+            try { if (navigator.vibrate) navigator.vibrate([60]); } catch(e) {}
+            const payload = { teamId: myTeamId, token: token, clientId: myClientId, pin: roomPin };
 
-                // 3. Phản hồi xúc giác tức thì trên UI
-                if (buzzBtn && !buzzBtn.classList.contains('locked') && !buzzBtn.classList.contains('success')) {
-                    // Do not change UI immediately per user request. Wait for server confirmation.
-                }
+            const sendHttpFallback = () => {
+                if (!roomPin) return;
+                fetch('/api/room/buzz', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                }).then(r => r.json()).then(res => {
+                    if (res && typeof res.stateVersion === 'number' && res.stateVersion > lastAppliedStateVersion) {
+                        lastAppliedStateVersion = res.stateVersion;
+                    }
+                    if (res && res.success && res.buzzedTeam != null && window.currentState) {
+                        window.currentState.buzzedTeam = res.buzzedTeam;
+                        window.currentState.pendingBuzzerTeam = null;
+                        window.currentState.isBuzzerLocked = true;
+                        clearInterval(timerInterval);
+                        renderBuzzerUI();
+                    }
+                }).catch(() => {});
+            };
+
+            if (buzzFallbackTimer) { clearTimeout(buzzFallbackTimer); buzzFallbackTimer = null; }
+
+            if (socket && socket.connected) {
+                let acked = false;
+                buzzFallbackTimer = setTimeout(() => {
+                    buzzFallbackTimer = null;
+                    if (!acked) sendHttpFallback();
+                }, 260);
+                socket.emit('buzz', payload, (ack) => {
+                    acked = true;
+                    if (buzzFallbackTimer) { clearTimeout(buzzFallbackTimer); buzzFallbackTimer = null; }
+                    if (ack && typeof ack.stateVersion === 'number' && ack.stateVersion > lastAppliedStateVersion) {
+                        lastAppliedStateVersion = ack.stateVersion;
+                    }
+                });
+            } else {
+                sendHttpFallback();
             }
         }
 
         window.addEventListener('keydown', (e) => {
+            if (e.repeat) return;
             if (e.code === 'Space' || e.key === ' ' || e.code === 'Enter') {
-                if (window.currentState && window.currentState.isBuzzerLocked === false && !isBanned) {
+                if (window.currentState && window.currentState.isBuzzerLocked === false && window.currentState.buzzedTeam == null && window.currentState.pendingBuzzerTeam == null && !isBanned) {
                     e.preventDefault();
                     tryBuzz(e);
                 }
             }
         });
 
-        function renderBuzzerUI() {
+        function renderBuzzerUI(force = false) {
             if (!isSelected || myTeamId === null) return;
             const state = window.currentState || {};
             const buzzerContainer = document.getElementById('buzzerContainer');
@@ -1559,10 +1594,47 @@
             const statusText = document.getElementById('statusText');
             if (!buzzBtn || !btnIcon || !statusText || !buzzerContainer) return;
 
+            const lang = (state.settings && state.settings.language) || currentGlobalLang || 'vi';
+            const tb = state.tieBreak || {};
+            const q = state.currentQuestion || {};
+            const myTimeVal = (state.buzzTimes && typeof state.buzzTimes[myTeamId] === 'number') ? state.buzzTimes[myTeamId] : '';
+            const buzzedNameObj = (state.buzzedTeam != null && state.teams) ? state.teams.find(t => Number(t.id) === Number(state.buzzedTeam)) : null;
+            const mainNameObj = (q.active && q.mainTeamId != null && state.teams) ? state.teams.find(t => Number(t.id) === Number(q.mainTeamId)) : null;
+            const uiSig = [
+                state.buzzedTeam ?? '',
+                state.pendingBuzzerTeam ?? '',
+                state.isBuzzerLocked ? '1' : '0',
+                tb.active ? '1' : '0',
+                tb.winnerTeamId ?? '',
+                (tb.eligibleTeamIds || []).join(','),
+                (tb.eliminatedTeamIds || []).join(','),
+                q.active ? '1' : '0',
+                q.mainTeamId ?? '',
+                myTimeVal,
+                buzzedNameObj ? buzzedNameObj.name : '',
+                mainNameObj ? mainNameObj.name : '',
+                lang,
+                myTeamId
+            ].join('|');
+            if (!force && uiSig === lastBuzzerUiSig) return;
+            lastBuzzerUiSig = uiSig;
+
             buzzerContainer.style.display = 'flex';
             statusText.style.display = 'inline-flex';
             if (qBox) {
                 qBox.classList.remove('state-buzz-open', 'state-buzz-won');
+            }
+
+            // 0. ĐANG XÁC NHẬN TÍN HIỆU (trong cửa sổ buzzerDelayMs) -> Khóa mượt, không giật ngược!
+            if (state.buzzedTeam == null && state.pendingBuzzerTeam != null) {
+                buzzBtn.classList.remove('unlocked', 'success');
+                buzzBtn.classList.add('locked');
+                buzzRing.classList.remove('animating', 'active-success');
+                btnIcon.innerHTML = `<span class="buzz-icon-emoji">⚡</span><span class="buzz-icon-labels"><span class="buzz-main-label">ĐANG XÁC NHẬN CHUÔNG...</span><span class="buzz-sub-label">Đã ghi nhận tín hiệu giành quyền</span></span>`;
+                statusText.textContent = '⚡ ĐANG XÁC NHẬN ĐỘI GIÀNH QUYỀN...';
+                statusText.style.color = '#fcd34d';
+                statusText.style.borderColor = 'rgba(252, 211, 77, 0.65)';
+                return;
             }
 
             // 1. NẾU ĐÃ CÓ ĐỘI BẤM CHUÔNG
@@ -1711,11 +1783,21 @@
         }
 
         socket.on('openBuzzer', (data) => {
+            if (data && typeof data.stateVersion === 'number') {
+                if (data.stateVersion < lastAppliedStateVersion) return;
+                lastAppliedStateVersion = data.stateVersion;
+            }
             if (!window.currentState) window.currentState = {};
+            const prevToken = window.currentState.buzzToken;
             window.currentState.isBuzzerLocked = false;
             window.currentState.buzzedTeam = null;
+            window.currentState.pendingBuzzerTeam = null;
             if (data && data.buzzToken) window.currentState.buzzToken = data.buzzToken;
             if (data && data.buzzChallenge) window.currentState.buzzChallenge = data.buzzChallenge;
+            if (!data || !data.buzzToken || data.buzzToken !== prevToken) {
+                lastBuzzSentToken = null;
+                if (buzzFallbackTimer) { clearTimeout(buzzFallbackTimer); buzzFallbackTimer = null; }
+            }
             if (data && data.isTieBreak) {
                 if (!window.currentState.tieBreak) window.currentState.tieBreak = {};
                 window.currentState.tieBreak.active = true;
@@ -1728,40 +1810,52 @@
             }
             renderBuzzerUI();
             if (!(data && data.isTieBreak)) {
-                const dur = (data && typeof data.duration === 'number' && data.duration > 0) ? data.duration : 5;
-                startCountdownAnimation(dur, true);
+                const tok = (data && data.buzzToken) ? data.buzzToken : ('open_' + Date.now());
+                if (tok !== lastCountdownToken) {
+                    lastCountdownToken = tok;
+                    const dur = (data && typeof data.duration === 'number' && data.duration > 0) ? data.duration : 5;
+                    startCountdownAnimation(dur, true);
+                }
             }
         });
 
         socket.on('buzzed', (data) => {
+            if (data && typeof data.stateVersion === 'number') {
+                if (data.stateVersion < lastAppliedStateVersion) return;
+                lastAppliedStateVersion = data.stateVersion;
+            }
+            if (buzzFallbackTimer) { clearTimeout(buzzFallbackTimer); buzzFallbackTimer = null; }
+            clearInterval(timerInterval);
             if (!window.currentState) window.currentState = {};
             window.currentState.buzzedTeam = data ? data.buzzedTeam : null;
+            window.currentState.pendingBuzzerTeam = null;
             window.currentState.isBuzzerLocked = true;
             if (data && data.buzzTimes) window.currentState.buzzTimes = data.buzzTimes;
             renderBuzzerUI();
         });
 
-        socket.on('lockBuzzer', () => {
+        socket.on('lockBuzzer', (data) => {
+            if (data && typeof data.stateVersion === 'number') {
+                if (data.stateVersion < lastAppliedStateVersion) return;
+                lastAppliedStateVersion = data.stateVersion;
+            }
             if (window.currentState) {
                 window.currentState.isBuzzerLocked = true;
+                window.currentState.pendingBuzzerTeam = null;
             }
             renderBuzzerUI();
         });
 
-        // Self-healing State Heartbeat every 2s
+        // Self-healing State Fallback: CHỈ chạy khi WebSocket bị mất kết nối, luôn kiểm tra stateVersion chống giật lùi!
         setInterval(() => {
-            if (!roomPin || !isSelected) return;
+            if (!roomPin || !isSelected || (socket && socket.connected)) return;
             fetch('/api/room/state?pin=' + encodeURIComponent(roomPin))
                 .then(r => r.json())
                 .then(data => {
                     if (data && data.success && data.gameState) {
                         const st = data.gameState;
-                        if (!window.currentState || 
-                            window.currentState.isBuzzerLocked !== st.isBuzzerLocked || 
-                            window.currentState.buzzedTeam !== st.buzzedTeam ||
-                            (st.currentQuestion && (!window.currentState.currentQuestion || window.currentState.currentQuestion.text !== st.currentQuestion.text))) {
-                            handleUpdateState(st);
-                        }
+                        if (typeof st.stateVersion === 'number' && st.stateVersion <= lastAppliedStateVersion) return;
+                        handleUpdateState(st);
                     }
                 })
                 .catch(() => {});
@@ -1773,6 +1867,7 @@
             alert('Quản trị viên đã giải phóng thiết bị của đội bạn. Vui lòng chọn lại đội.');
             isSelected = false;
             myTeamId = null;
+            lastBuzzerUiSig = '';
             sessionStorage.removeItem('claimedTeamId_' + roomPin);
             selectScreen.style.display = 'flex';
             buzzScreen.style.display = 'none';
@@ -1781,6 +1876,17 @@
 
         function handleUpdateState(state) {
             if (!state) return;
+            if (typeof state.stateVersion === 'number') {
+                if (state.stateVersion < lastAppliedStateVersion) return;
+                lastAppliedStateVersion = state.stateVersion;
+            }
+            if (window.currentState && state.buzzToken && state.buzzToken !== window.currentState.buzzToken) {
+                lastBuzzSentToken = null;
+                if (buzzFallbackTimer) { clearTimeout(buzzFallbackTimer); buzzFallbackTimer = null; }
+            }
+            if (timerIsBuzzerMode && (state.buzzedTeam != null || state.pendingBuzzerTeam != null || state.isBuzzerLocked)) {
+                clearInterval(timerInterval);
+            }
             window.currentState = state;
 
             // ================= FONT LOGIC (CACHED) =================

@@ -740,6 +740,7 @@
                 if (roomPin) {
                     socket.emit('joinRoom', { pin: roomPin, displayKey: displayKey }, (res) => {
                         if (res && res.gameState) {
+                            window.__lastAppliedStateVersion = 0;
                             if (typeof handleUpdateState === 'function') handleUpdateState(res.gameState);
                             else window.pendingInitialState = res.gameState;
                         }
@@ -1919,6 +1920,10 @@
         
         function handleUpdateState(state) {
             if (!state) return;
+            if (typeof state.stateVersion === 'number') {
+                if (typeof window.__lastAppliedStateVersion === 'number' && state.stateVersion < window.__lastAppliedStateVersion) return;
+                window.__lastAppliedStateVersion = state.stateVersion;
+            }
             window.currentState = state;
             var qId = (state.currentQuestion && state.currentQuestion.active) ? (state.currentQuestion.id || state.currentQuestion._id || state.currentQuestion.questionId || state.currentQuestion.idx) : null;
             var buzzed = state.buzzedTeam;

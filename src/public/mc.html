@@ -767,7 +767,13 @@
         socket.on('ppt-status', (status) => applyMcSlidePreview(status));
 
         // === STATE UPDATE ===
+        socket.on('connect', () => { window.__lastAppliedStateVersion = 0; });
         socket.on('updateState', (state) => {
+            if (!state) return;
+            if (typeof state.stateVersion === 'number') {
+                if (typeof window.__lastAppliedStateVersion === 'number' && state.stateVersion < window.__lastAppliedStateVersion) return;
+                window.__lastAppliedStateVersion = state.stateVersion;
+            }
             currentState = state;
             syncMcRound1UI(state);
             // ================= FONT LOGIC =================
