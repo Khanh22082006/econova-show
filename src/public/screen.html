@@ -1580,7 +1580,7 @@
                 _riActiveIntroId = introId;
                 const variant = (payload && payload.variant === 'crimson') ? 'crimson' : 'sapphire';
                 const canWebm = !!(_riVideo.canPlayType && _riVideo.canPlayType('video/webm; codecs="vp9,opus"'));
-                const url = `/intros/intro_${introId}_${variant}.${canWebm ? 'webm' : 'mp4'}?v=10`;
+                const url = `/intros/intro_${introId}_${variant}.${canWebm ? 'webm' : 'mp4'}?v=11`;
                 _riCurrentStartedAt = (payload && payload.startedAt) || Date.now();
                 _riCtx.clearRect(0, 0, _riCanvas.width, _riCanvas.height);
                 _riLayer.style.transition = 'none';
