@@ -1458,11 +1458,15 @@
         });
 
         socket.on('pauseCountdown', (data) => {
-            const p = (data && typeof data.progress === 'number') ? data.progress : undefined;
+            const holdBuzzerBar = Boolean(
+                data && (data.holdBar || (data.isBuzzer && typeof currentState !== 'undefined' && currentState && currentState.settings && currentState.settings.disableBuzzerTimerBar))
+            );
+            const p = (!holdBuzzerBar && data && typeof data.progress === 'number') ? data.progress : undefined;
             pauseCountdown(p);
         });
 
         socket.on('startBuzzerCountdown', (data) => {
+            if (typeof currentState !== 'undefined' && currentState && currentState.settings && currentState.settings.disableBuzzerTimerBar) return;
             const secs = (data && data.seconds) ? data.seconds : 5;
             runCountdownBar(secs, true);
         });

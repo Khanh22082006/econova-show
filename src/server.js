@@ -2721,6 +2721,13 @@ function emitToSocketFiltered(targetSocket, event, data) {
 }
 
 function makeBuzzerPausePayload(targetState) {
+    if (targetState && targetState.settings && targetState.settings.disableBuzzerTimerBar) {
+        return {
+            isBuzzer: true,
+            holdBar: true,
+            serverNow: Date.now()
+        };
+    }
     const totalMs = (targetState && targetState.buzzerDurationMs) ? targetState.buzzerDurationMs : 5000;
     const unlockAt = (targetState && targetState.buzzerUnlockTime) ? targetState.buzzerUnlockTime : Date.now();
     const elapsedMs = Math.max(0, Math.min(totalMs, Date.now() - unlockAt));
