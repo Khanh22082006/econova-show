@@ -1959,54 +1959,58 @@
                 var fTeam = s.fontTeamName || 'Be Vietnam Pro';
                 var fScore = s.fontScore || 'Montserrat';
                 
-                var styleEl = document.getElementById('dynamic-font-styles-global');
-                if (!styleEl) {
-                    styleEl = document.createElement('style');
-                    styleEl.id = 'dynamic-font-styles-global';
-                    document.head.appendChild(styleEl);
-                }
-                
-                var rules = '';
-                if (globalEnabled) {
-                    rules += `@font-face { font-family: 'CustomFontGlobal'; src: url('/font/${encodeURIComponent(fGlobal)}'); }\n`;
-                    rules += `:root { 
-                        --font-general: 'CustomFontGlobal', '${fGlobal}', '${fGlobal.replace(/\s+/g, '')}', 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
-                        --font-team-name: 'CustomFontGlobal', '${fGlobal}', '${fGlobal.replace(/\s+/g, '')}', 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
-                        --font-score: 'CustomFontGlobal', '${fGlobal}', 'Montserrat', 'Be Vietnam Pro', 'Segoe UI', sans-serif;
-                        --font-question: 'CustomFontGlobal', '${fGlobal}', '${fGlobal.replace(/\s+/g, '')}', 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
-                    }`;
-                } else {
-                    rules += `@font-face { font-family: 'CustomFontGeneral'; src: url('/font/${encodeURIComponent(fGeneral)}'); }\n`;
-                    rules += `@font-face { font-family: 'CustomFontQuestion'; src: url('/font/${encodeURIComponent(fQuestion)}'); }\n`;
-                    rules += `@font-face { font-family: 'CustomFontTeamName'; src: url('/font/${encodeURIComponent(fTeam)}'); }\n`;
-                    rules += `@font-face { font-family: 'CustomFontScore'; src: url('/font/${encodeURIComponent(fScore)}'); }\n`;
+                var fontCacheKey = `${globalEnabled}_${fGlobal}_${fGeneral}_${fQuestion}_${fTeam}_${fScore}`;
+                if (window.lastFontCacheKey !== fontCacheKey) {
+                    window.lastFontCacheKey = fontCacheKey;
+                    var styleEl = document.getElementById('dynamic-font-styles-global');
+                    if (!styleEl) {
+                        styleEl = document.createElement('style');
+                        styleEl.id = 'dynamic-font-styles-global';
+                        document.head.appendChild(styleEl);
+                    }
                     
-                    rules += `:root { 
-                        --font-general: 'CustomFontGeneral', '${fGeneral}', '${fGeneral.replace(/\s+/g, '')}', 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
-                        --font-team-name: 'CustomFontTeamName', '${fTeam}', '${fTeam.replace(/\s+/g, '')}', 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
-                        --font-score: 'CustomFontScore', '${fScore}', '${fScore.replace(/\s+/g, '')}', 'Montserrat', 'Be Vietnam Pro', 'Segoe UI', sans-serif;
-                        --font-question: 'CustomFontQuestion', '${fQuestion}', '${fQuestion.replace(/\s+/g, '')}', 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
-                    }`;
-                }
-                
-                if (styleEl.innerHTML !== rules) {
-                    styleEl.innerHTML = rules;
-                    let loadGF = (fName) => {
-                        if (!fName) return;
-                        let sName = fName.replace(/['"]/g, '').trim();
-                        let lId = 'gf-' + sName.replace(/\s+/g, '-').toLowerCase();
-                        if (!document.getElementById(lId)) {
-                            let l = document.createElement('link'); l.id = lId; l.rel = 'stylesheet';
-                            l.href = 'https://fonts.googleapis.com/css2?family=' + sName.replace(/\s+/g, '+') + ':ital,wght@0,400;0,700;0,900;1,400;1,700;1,900&display=swap';
-                            document.head.appendChild(l);
+                    var rules = '';
+                    if (globalEnabled) {
+                        rules += `@font-face { font-family: 'CustomFontGlobal'; src: url('/font/${encodeURIComponent(fGlobal)}'); }\n`;
+                        rules += `:root { 
+                            --font-general: 'CustomFontGlobal', '${fGlobal}', '${fGlobal.replace(/\s+/g, '')}', 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+                            --font-team-name: 'CustomFontGlobal', '${fGlobal}', '${fGlobal.replace(/\s+/g, '')}', 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+                            --font-score: 'CustomFontGlobal', '${fGlobal}', 'Montserrat', 'Be Vietnam Pro', 'Segoe UI', sans-serif;
+                            --font-question: 'CustomFontGlobal', '${fGlobal}', '${fGlobal.replace(/\s+/g, '')}', 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+                        }`;
+                    } else {
+                        rules += `@font-face { font-family: 'CustomFontGeneral'; src: url('/font/${encodeURIComponent(fGeneral)}'); }\n`;
+                        rules += `@font-face { font-family: 'CustomFontQuestion'; src: url('/font/${encodeURIComponent(fQuestion)}'); }\n`;
+                        rules += `@font-face { font-family: 'CustomFontTeamName'; src: url('/font/${encodeURIComponent(fTeam)}'); }\n`;
+                        rules += `@font-face { font-family: 'CustomFontScore'; src: url('/font/${encodeURIComponent(fScore)}'); }\n`;
+                        
+                        rules += `:root { 
+                            --font-general: 'CustomFontGeneral', '${fGeneral}', '${fGeneral.replace(/\s+/g, '')}', 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+                            --font-team-name: 'CustomFontTeamName', '${fTeam}', '${fTeam.replace(/\s+/g, '')}', 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+                            --font-score: 'CustomFontScore', '${fScore}', '${fScore.replace(/\s+/g, '')}', 'Montserrat', 'Be Vietnam Pro', 'Segoe UI', sans-serif;
+                            --font-question: 'CustomFontQuestion', '${fQuestion}', '${fQuestion.replace(/\s+/g, '')}', 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+                        }`;
+                    }
+                    
+                    if (styleEl.textContent !== rules) {
+                        styleEl.textContent = rules;
+                        let loadGF = (fName) => {
+                            if (!fName) return;
+                            let sName = fName.replace(/['"]/g, '').trim();
+                            let lId = 'gf-' + sName.replace(/\s+/g, '-').toLowerCase();
+                            if (!document.getElementById(lId)) {
+                                let l = document.createElement('link'); l.id = lId; l.rel = 'stylesheet';
+                                l.href = 'https://fonts.googleapis.com/css2?family=' + sName.replace(/\s+/g, '+') + ':ital,wght@0,400;0,700;0,900;1,400;1,700;1,900&display=swap';
+                                document.head.appendChild(l);
+                            }
+                        };
+                        if (typeof globalEnabled !== 'undefined' && globalEnabled) { loadGF(typeof fGlobal !== 'undefined' ? fGlobal : null); }
+                        else {
+                            if (typeof fGeneral !== 'undefined') loadGF(fGeneral);
+                            if (typeof fQuestion !== 'undefined') loadGF(fQuestion);
+                            if (typeof fTeam !== 'undefined') loadGF(fTeam);
+                            if (typeof fScore !== 'undefined') loadGF(fScore);
                         }
-                    };
-                    if (typeof globalEnabled !== 'undefined' && globalEnabled) { loadGF(typeof fGlobal !== 'undefined' ? fGlobal : null); }
-                    else {
-                        if (typeof fGeneral !== 'undefined') loadGF(fGeneral);
-                        if (typeof fQuestion !== 'undefined') loadGF(fQuestion);
-                        if (typeof fTeam !== 'undefined') loadGF(fTeam);
-                        if (typeof fScore !== 'undefined') loadGF(fScore);
                     }
                 }
             }
@@ -2851,12 +2855,15 @@
             window.pendingInitialState = null;
         }
 
-        function autoResizeText() {
+        function autoResizeText(force) {
             var theme = currentTheme || 'default';
-            if (theme === 'v3') return;
+            if (theme === 'v3' || theme === 'o27_sapphire' || theme === 'o27_crimson') return;
             var textId = theme === 'ascend_2026' ? 'ascendQText' : 'defaultQText';
             var el = document.getElementById(textId);
-            if (!el) return;
+            if (!el || el.clientWidth <= 0) return;
+            var fitKey = theme + '|' + el.innerHTML + '|' + el.clientWidth + '|' + (window.lastFontCacheKey || '');
+            if (!force && el._lastFitKey === fitKey) return;
+            el._lastFitKey = fitKey;
             var maxH = theme === 'ascend_2026' ? 320 : 380;
             var startSize = 46;
             el.style.fontSize = startSize + 'px';
@@ -4230,49 +4237,58 @@ document.addEventListener('DOMContentLoaded', () => {
                     var textWidth = (gW - scoreW) - textLeft - 10;
                     wrapper.style.left = textLeft + 'px';
                     wrapper.style.width = textWidth + 'px';
-                    var doResize = () => {
-                        window.doResizeV3 = doResize;
-                        var fs = 48;
-                        qTextV3.style.setProperty('font-size', fs + 'px', 'important');
-                        qTextV3.style.lineHeight = '1.2';
-                        qTextV3.style.width = '100%';
-                        
-                        var maxH = 300; // Hardcode to 300px to avoid browser measurement quirks during transition
-                        
-                        void qTextV3.offsetHeight; // Force reflow
-                        
-                        while (qTextV3.scrollHeight > maxH && fs > 18) {
-                            fs -= 1;
+                    var v3FitKey = textHtml + '|' + Math.round(textWidth) + '|' + (window.lastFontCacheKey || '');
+                    if (qTextV3._v3FitKey !== v3FitKey) {
+                        qTextV3._v3FitKey = v3FitKey;
+                        if (Array.isArray(window._v3ResizeTimers)) {
+                            window._v3ResizeTimers.forEach(tId => clearTimeout(tId));
+                        }
+                        var doResize = () => {
+                            window.doResizeV3 = doResize;
+                            if (qTextV3._v3FitKey !== v3FitKey) return;
+                            var fs = 48;
                             qTextV3.style.setProperty('font-size', fs + 'px', 'important');
+                            qTextV3.style.lineHeight = '1.2';
+                            qTextV3.style.width = '100%';
+                            
+                            var maxH = 300; // Hardcode to 300px to avoid browser measurement quirks during transition
+                            
                             void qTextV3.offsetHeight; // Force reflow
-                        }
+                            
+                            while (qTextV3.scrollHeight > maxH && fs > 18) {
+                                fs -= 1;
+                                qTextV3.style.setProperty('font-size', fs + 'px', 'important');
+                                void qTextV3.offsetHeight; // Force reflow
+                            }
+                            
+                            qTextV3.style.setProperty('font-size', fs + 'px', 'important');
+                            qTextV3.style.lineHeight = '1.2';
+                            qTextV3.style.width = '100%';
+                            
+                            if (qTextV3.scrollHeight < maxH - 20) {
+                                wrapper.style.alignItems = 'center';
+                                wrapper.style.paddingTop = '0px';
+                            } else {
+                                wrapper.style.alignItems = 'flex-start';
+                                wrapper.style.paddingTop = '10px';
+                            }
+                        };
                         
-                        qTextV3.style.setProperty('font-size', fs + 'px', 'important');
-                        qTextV3.style.lineHeight = '1.2';
-                        qTextV3.style.width = '100%';
-                        
-                        if (qTextV3.scrollHeight < maxH - 20) {
-                            wrapper.style.alignItems = 'center';
-                            wrapper.style.paddingTop = '0px';
-                        } else {
-                            wrapper.style.alignItems = 'flex-start';
-                            wrapper.style.paddingTop = '10px';
+                        doResize();
+                        requestAnimationFrame(doResize);
+                        window._v3ResizeTimers = [
+                            setTimeout(doResize, 150),
+                            setTimeout(doResize, 600)
+                        ];
+                        if (document.fonts && document.fonts.ready) {
+                            document.fonts.ready.then(doResize);
                         }
-                    };
-                    
-                    doResize();
-                    requestAnimationFrame(doResize);
-                    setTimeout(doResize, 150);
-                    setTimeout(doResize, 600);
-                    setTimeout(doResize, 1300);
-                    setTimeout(doResize, 2000);
-                    if (document.fonts && document.fonts.ready) {
-                        document.fonts.ready.then(doResize);
                     }
                 }
             } else {
                 qTextV3.innerHTML = '';
                 qTextV3.removeAttribute('data-raw');
+                qTextV3._v3FitKey = '';
             }
         }
 

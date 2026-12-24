@@ -3469,33 +3469,8 @@ html.o3d-hud-on .ov-shutter-door {
         }
 
         _syncTypographyEffects(isHidden) {
-            const qSpecs = [
-                { id: 'lsQText', max: 42, min: 24 },
-                { id: 'lfQText', max: 42, min: 24 },
-                { id: 'lgQText', max: 34, min: 20 },
-                { id: 'lmQText', max: 34, min: 20 },
-                { id: 'ovKdQText', max: 28, min: 18 },
-                { id: 'ovVdQText', max: 28, min: 18 },
-                { id: 'ovVcnvQText', max: 34, min: 20 }
-            ];
-            for (const { id, max, min } of qSpecs) {
-                const el = document.getElementById(id);
-                if (!el) continue;
-                const txt = el.textContent || '';
-                const ch = el.clientHeight || 0;
-                const cw = el.clientWidth || 0;
-                if (txt && ch > 10 && (el._o3dLastTxt !== txt || el._o3dLastH !== ch || el._o3dLastW !== cw)) {
-                    el._o3dLastTxt = txt;
-                    el._o3dLastH = ch;
-                    el._o3dLastW = cw;
-                    let fs = max;
-                    el.style.fontSize = fs + 'px';
-                    while (fs > min && el.scrollHeight > el.clientHeight + 2) {
-                        fs -= 2;
-                        el.style.fontSize = fs + 'px';
-                    }
-                }
-            }
+            // Question auto-fit is owned exclusively by o27_bridge.js (setQuestionAutoFit)
+            // so Display/Overlay never fight over two font-size ceilings after grading or buzzing!
             if (isHidden) return;
             const sIds = ['lsMainScoreVal', 'lfMainScoreVal', 'ovKdMainScoreVal', 'ovVdMainScoreVal'];
             for (const id of sIds) {

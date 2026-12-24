@@ -559,8 +559,17 @@
         };
     }
 
-    function setQuestionAutoFit(el, text, maxHeightPx, startSize = 50, minSize = 20) {
+    let o27FontsLoaded = Boolean(document.fonts && document.fonts.status === 'loaded');
+    if (document.fonts && document.fonts.ready && !o27FontsLoaded) {
+        document.fonts.ready.then(() => {
+            o27FontsLoaded = true;
+            if (currentState) applyEconovaState(currentState);
+        });
+    }
+
+    function setQuestionAutoFit(el, text, maxHeightPx, startSize = 42, minSize = 24) {
         if (!el) return;
+        const cleanText = text || '';
         let inner = el.querySelector('.o27-q-inner');
         if (!inner) {
             el.innerHTML = '';
@@ -568,14 +577,22 @@
             inner.className = 'o27-q-inner';
             el.appendChild(inner);
         }
-        inner.textContent = text || '';
+        if (!cleanText) {
+            if (inner.textContent !== '') inner.textContent = '';
+            el._o27FitKey = '';
+            return;
+        }
+        const availW = Math.round(el.clientWidth || 0);
+        const availH = Math.round(el.clientHeight > 40 ? el.clientHeight : maxHeightPx);
+        const fitKey = `${cleanText}|${availW}x${availH}|${startSize}|${minSize}|${o27FontsLoaded ? 1 : 0}`;
+        // Lock computed font-size per (question text + container dimensions) -> ZERO jump on grading/buzzing/score updates!
+        if (el._o27FitKey === fitKey) return;
+        el._o27FitKey = fitKey;
+
+        if (inner.textContent !== cleanText) inner.textContent = cleanText;
         let sz = startSize;
-        const len = (text || '').length;
-        if (len > 340) sz = Math.round(startSize * 0.72);
-        else if (len > 240) sz = Math.round(startSize * 0.82);
-        else if (len > 170) sz = Math.round(startSize * 0.90);
         el.style.fontSize = sz + 'px';
-        while (inner.offsetHeight > maxHeightPx && sz > minSize) {
+        while ((inner.offsetHeight > availH + 2 || el.scrollHeight > availH + 2) && sz > minSize) {
             sz -= 2;
             el.style.fontSize = sz + 'px';
         }
@@ -742,7 +759,7 @@
                 lsQArea.classList.add('kd-active', 'visible');
             }
             if (lsQText) {
-                setQuestionAutoFit(lsQText, isRevealed ? (q.text || '') : '', 390, 50, 26);
+                setQuestionAutoFit(lsQText, isRevealed ? (q.text || '') : '', 390, 42, 24);
             }
             return;
         }
@@ -874,7 +891,7 @@
             qArea.classList.toggle('has-hope-star', hopeActive);
         }
         if (qEl) {
-            setQuestionAutoFit(qEl, isRevealed ? (q.text || '') : '', 390, 50, 26);
+            setQuestionAutoFit(qEl, isRevealed ? (q.text || '') : '', 390, 42, 24);
         }
     }
 
@@ -984,7 +1001,7 @@
 
             const ovKdQText = document.getElementById('ovKdQText');
             if (ovKdQText) {
-                setQuestionAutoFit(ovKdQText, isRevealed ? (q.text || '') : '', 148, 29, 18);
+                setQuestionAutoFit(ovKdQText, isRevealed ? (q.text || '') : '', 148, 28, 18);
             }
             return;
         }
@@ -1112,7 +1129,7 @@
 
         const ovQText = document.getElementById('ovVdQText');
         if (ovQText) {
-            setQuestionAutoFit(ovQText, isRevealed ? (q.text || '') : '', 148, 29, 18);
+            setQuestionAutoFit(ovQText, isRevealed ? (q.text || '') : '', 148, 28, 18);
         }
     }
 
