@@ -9,6 +9,62 @@
     background: transparent;
     z-index: 45;
     pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.14s ease;
+}
+
+#o27StageFrame.ready {
+    opacity: 1;
+}
+
+/* Strict zero-flash boot curtain while resolving theme */
+body.theme-booting #main-container,
+body.theme-booting #v3-wrapper,
+body.theme-booting #v3-wrapper-overlay,
+body.theme-booting #v3MasterContainer,
+body.theme-booting #o27StageFrame,
+body.theme-booting .bg-grid {
+    display: none !important;
+}
+body.theme-booting.main-screen {
+    background: #040814 !important;
+}
+body.theme-booting.overlay-mode {
+    background: transparent !important;
+}
+
+/* Strict 5-theme DOM & background isolation */
+body.default #v3-wrapper,
+body.default #v3-wrapper-overlay,
+body.default #v3MasterContainer,
+body.default #o27StageFrame,
+body.default .ascend-only {
+    display: none !important;
+}
+body.ascend_2026 #v3-wrapper,
+body.ascend_2026 #v3-wrapper-overlay,
+body.ascend_2026 #v3MasterContainer,
+body.ascend_2026 #o27StageFrame,
+body.ascend_2026 .default-only,
+body.ascend_2026 .bg-grid {
+    display: none !important;
+}
+body.v3 #o27StageFrame,
+body.v3 .default-only,
+body.v3 .ascend-only,
+body.v3 .bg-grid,
+body.v3 #ascendFrame,
+body.v3 #defaultQuestionArea,
+body.v3 #defaultScoreboard,
+body.v3 #qGrid {
+    display: none !important;
+}
+
+body.o27_sapphire.main-screen {
+    background: #030a1c !important;
+}
+body.o27_crimson.main-screen {
+    background: #16040a !important;
 }
 
 body.o27_sapphire #main-container,

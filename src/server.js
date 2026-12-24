@@ -1132,6 +1132,71 @@ app.delete('/api/video/custom/:id', (req, res) => {
     }
 });
 
+// Server-Side Zero-Flash Theme Injection for Display / Overlay / Scoreboard
+function normalizePublicTheme(raw) {
+    const t = String(raw || '').trim();
+    if (t === 'v4_crystal') return 'o27_sapphire';
+    if (['default', 'ascend_2026', 'v3', 'o27_sapphire', 'o27_crimson'].includes(t)) return t;
+    return '';
+}
+
+async function resolveInitialThemeForRequest(req) {
+    try {
+        const rawPin = req.query && req.query.pin ? String(req.query.pin).trim().replace(/\D/g, '') : '';
+        if (rawPin) {
+            const cleanPin = rawPin.padStart(6, '0');
+            const room = await getOrRestoreRoom(cleanPin);
+            if (room && room.gameState && room.gameState.settings && room.gameState.settings.theme) {
+                return normalizePublicTheme(room.gameState.settings.theme);
+            }
+            if (room && room.theme) {
+                return normalizePublicTheme(room.theme);
+            }
+        }
+        // Desktop single-room fallback (only when no explicit cloud PIN is provided)
+        if (!rawPin && gameState && gameState.settings && gameState.settings.theme) {
+            return normalizePublicTheme(gameState.settings.theme);
+        }
+    } catch (_) {}
+    return '';
+}
+
+const themeHtmlCache = new Map();
+function readPublicHtmlFresh(fileName) {
+    const fullPath = path.join(__dirname, 'public', fileName);
+    const stat = fs.statSync(fullPath);
+    const cached = themeHtmlCache.get(fileName);
+    if (cached && cached.mtimeMs === stat.mtimeMs) return cached.content;
+    const content = fs.readFileSync(fullPath, 'utf8');
+    themeHtmlCache.set(fileName, { mtimeMs: stat.mtimeMs, content });
+    return content;
+}
+
+app.get(['/screen.html', '/overlay.html', '/scoreboard.html'], async (req, res, next) => {
+    try {
+        const fileName = req.path.replace(/^\/+/, '');
+        let html = readPublicHtmlFresh(fileName);
+        const resolvedTheme = await resolveInitialThemeForRequest(req);
+        const bootClass = resolvedTheme || 'theme-booting';
+        const injectScript = `<script>window.__INITIAL_ROOM_THEME__=${JSON.stringify(resolvedTheme)};</script>`;
+        html = html.replace('<head>', '<head>\n    ' + injectScript);
+        if (fileName === 'screen.html') {
+            html = html.replace(/<body[^>]*>/i, `<body class="${bootClass} main-screen">`);
+        } else if (fileName === 'overlay.html') {
+            html = html.replace(/<body[^>]*>/i, `<body class="${bootClass} overlay-mode">`);
+        } else if (fileName === 'scoreboard.html') {
+            html = html.replace(/<body[^>]*>/i, `<body class="${bootClass} scoreboard-page">`);
+        }
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.setHeader('Pragma', 'no-cache');
+        res.setHeader('Expires', '0');
+        return res.send(html);
+    } catch (err) {
+        return next();
+    }
+});
+
 // Static file serving AFTER all API routes (so /api/* requests reach handlers first)
 const staticOptions = {
     setHeaders: (res, path) => {

@@ -56,7 +56,10 @@
     }
 
     let activeEngine = null; // 'realtime3d' | 'webm_alpha'
-    let activeO27Theme = 'sapphire3d';
+    let activeO27Theme = (window.__O27_INIT_THEME === 'crimson3d') ? 'crimson3d' : 'sapphire3d';
+    document.documentElement.setAttribute('data-theme', activeO27Theme);
+    document.body.classList.remove('theme-sapphire3d', 'theme-crimson3d');
+    document.body.classList.add(`theme-${activeO27Theme}`);
     let olympia3D = null;
     let currentState = null;
     let currentStageKind = 'hidden';

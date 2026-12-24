@@ -17,11 +17,16 @@
         return theme === 'o27_sapphire' || theme === 'o27_crimson' || theme === 'v4_crystal';
     }
 
-    function ensureFrame() {
+    function toStageThemeParam(theme) {
+        return theme === 'o27_crimson' ? 'crimson3d' : 'sapphire3d';
+    }
+
+    function ensureFrame(preferredTheme) {
         if (frame) return frame;
+        const tParam = toStageThemeParam(preferredTheme);
         frame = document.createElement('iframe');
         frame.id = 'o27StageFrame';
-        frame.src = `/o27/stage.html?mode=${mode}`;
+        frame.src = `/o27/stage.html?mode=${mode}&theme=${tParam}`;
         frame.setAttribute('allow', 'autoplay');
         frame.setAttribute('allowtransparency', 'true');
         document.body.appendChild(frame);
@@ -37,11 +42,19 @@
     window.addEventListener('message', (ev) => {
         if (ev && ev.data && ev.data.type === 'o27:ready') {
             frameReady = true;
+            if (frame) frame.classList.add('ready');
             if (latestState) {
                 postToFrame({ type: 'o27:state', state: latestState });
             }
         }
     });
+
+    // Zero-flash pre-mount: if server-injected or cached initial theme is already O27, start loading exact Crimson/Sapphire iframe immediately!
+    const initTheme = window.__INITIAL_ROOM_THEME__ || (document.body.classList.contains('o27_crimson') ? 'o27_crimson' : (document.body.classList.contains('o27_sapphire') ? 'o27_sapphire' : ''));
+    if (isO27Theme(initTheme)) {
+        const f0 = ensureFrame(initTheme);
+        f0.classList.add('active');
+    }
 
     window.EconovaO27 = {
         handleState(state) {
@@ -70,7 +83,7 @@
                 state.activeRound === 1
             );
 
-            const f = ensureFrame();
+            const f = ensureFrame(normalizedTheme);
             f.classList.toggle('active', !shouldHideForOther);
             postToFrame({ type: 'o27:state', state });
         },

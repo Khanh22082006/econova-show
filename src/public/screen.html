@@ -504,7 +504,20 @@
     <link rel="stylesheet" href="/o27/o27_host.css">
     <script src="/o27/o27_host.js" defer></script>
 </head>
-<body class="default main-screen">
+<body class="theme-booting main-screen">
+    <script>
+        (function () {
+            try {
+                var p = new URLSearchParams(window.location.search).get('pin') || sessionStorage.getItem('currentRoomPin') || '';
+                var t = window.__INITIAL_ROOM_THEME__ || localStorage.getItem('econova_theme_' + (p || 'local')) || '';
+                if (t === 'v4_crystal') t = 'o27_sapphire';
+                if (['default', 'ascend_2026', 'v3', 'o27_sapphire', 'o27_crimson'].indexOf(t) !== -1) {
+                    window.__INITIAL_ROOM_THEME__ = t;
+                    document.body.className = t + ' main-screen';
+                }
+            } catch (_) {}
+        })();
+    </script>
     <div id="qrCodeOverlay" onclick="this.style.display='none'">
         <div class="qr-title">QUÉT MÃ ĐỂ VÀO PHÒNG THI</div>
         <div id="qrCodeContainer"></div>
@@ -711,7 +724,7 @@
     <!-- Anti-IDM: Audio played exclusively via WebAudio / detached JS Audio() — zero DOM <audio> elements -->
 
     <script>
-        var currentTheme = 'o27_sapphire';
+        var currentTheme = window.__INITIAL_ROOM_THEME__ || 'theme-booting';
         var currentState = null;
         var timerInterval = null;
 
@@ -2013,7 +2026,28 @@
                 syncRound1BroadcastView(state);
             }
 
-            if (state.activeRound === 1) {
+            if (state.settings) {
+                var rawTheme = state.settings.theme || 'default';
+                if (rawTheme === 'v4_crystal') rawTheme = 'o27_sapphire';
+                currentTheme = rawTheme;
+                window.__INITIAL_ROOM_THEME__ = currentTheme;
+                try {
+                    var cachePin = new URLSearchParams(window.location.search).get('pin') || sessionStorage.getItem('currentRoomPin') || '';
+                    localStorage.setItem('econova_theme_' + (cachePin || 'local'), currentTheme);
+                } catch (_) {}
+                document.body.className = currentTheme + ' main-screen';
+                document.body.style.filter = `brightness(${(state.settings.brightness || 100) / 100})`;
+                autoScale();
+            }
+            var isO27Active = (currentTheme === 'o27_sapphire' || currentTheme === 'o27_crimson');
+            if (isO27Active) {
+                hideAllThemeElements();
+            }
+            if (window.EconovaO27) {
+                window.EconovaO27.handleState(state);
+            }
+
+            if (state.activeRound === 1 || isO27Active || currentTheme === 'ascend_2026' || currentTheme === 'v3') {
                 var bgGrid = document.querySelector('.bg-grid');
                 if (bgGrid) bgGrid.style.display = 'none';
             } else {
@@ -2021,16 +2055,6 @@
                 document.documentElement.style.background = '';
                 var bgGrid2 = document.querySelector('.bg-grid');
                 if (bgGrid2) bgGrid2.style.display = '';
-            }
-
-            if (state.settings) {
-                currentTheme = state.settings.theme || 'default';
-                document.body.className = currentTheme + ' main-screen';
-                document.body.style.filter = `brightness(${(state.settings.brightness || 100) / 100})`;
-                autoScale();
-            }
-            if (window.EconovaO27) {
-                window.EconovaO27.handleState(state);
             }
 
             var tbState = state.tieBreak || {};
@@ -2190,6 +2214,11 @@
                 });
             } else {
                 document.getElementById('overallScoreboardOverlay').style.display = 'none';
+            }
+
+            // Strict 5-theme isolation: O27 3D themes render 100% inside isolated iframe -> skip legacy Classic/Ascend/V3 DOM updates!
+            if (isO27Active) {
+                return;
             }
 
             if (currentTheme === 'ascend_2026') {

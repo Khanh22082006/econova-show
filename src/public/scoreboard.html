@@ -237,9 +237,49 @@
         font-display: swap;
     }
 
+        body.theme-booting {
+            background: #040814 !important;
+            background-image: none !important;
+        }
+        body.theme-booting .bg-grid,
+        body.theme-booting #main-container {
+            opacity: 0 !important;
+        }
+        body.o27_crimson {
+            background-color: #140409 !important;
+            background-image:
+                radial-gradient(ellipse 65% 50% at 12% 0%, rgba(225, 29, 72, 0.28) 0%, transparent 60%),
+                radial-gradient(ellipse 55% 45% at 88% 15%, rgba(245, 158, 11, 0.16) 0%, transparent 55%),
+                radial-gradient(ellipse 50% 45% at 50% 100%, rgba(159, 18, 57, 0.22) 0%, transparent 60%) !important;
+        }
+        body.o27_crimson .bg-grid {
+            background-image:
+                linear-gradient(rgba(244, 63, 94, 0.045) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(244, 63, 94, 0.045) 1px, transparent 1px) !important;
+        }
+        body.o27_sapphire {
+            background-color: #030a1c !important;
+            background-image:
+                radial-gradient(ellipse 65% 50% at 12% 0%, rgba(37, 99, 235, 0.28) 0%, transparent 60%),
+                radial-gradient(ellipse 55% 45% at 88% 15%, rgba(6, 182, 212, 0.20) 0%, transparent 55%),
+                radial-gradient(ellipse 50% 45% at 50% 100%, rgba(14, 165, 233, 0.14) 0%, transparent 60%) !important;
+        }
     </style>
 </head>
-<body>
+<body class="theme-booting scoreboard-page">
+    <script>
+        (function () {
+            try {
+                var p = new URLSearchParams(window.location.search).get('pin') || sessionStorage.getItem('currentRoomPin') || '';
+                var t = window.__INITIAL_ROOM_THEME__ || localStorage.getItem('econova_theme_' + (p || 'local')) || '';
+                if (t === 'v4_crystal') t = 'o27_sapphire';
+                if (['default', 'ascend_2026', 'v3', 'o27_sapphire', 'o27_crimson'].indexOf(t) !== -1) {
+                    window.__INITIAL_ROOM_THEME__ = t;
+                    document.body.className = t + ' scoreboard-page';
+                }
+            } catch (_) {}
+        })();
+    </script>
     <div class="bg-grid"></div>
 
     <div id="main-container">
@@ -416,6 +456,16 @@
             }
             // ===============================================
 
+            if (state.settings && state.settings.theme) {
+                let sbTheme = state.settings.theme === 'v4_crystal' ? 'o27_sapphire' : state.settings.theme;
+                document.body.className = sbTheme + ' scoreboard-page';
+                try {
+                    const sbPin = new URLSearchParams(window.location.search).get('pin') || sessionStorage.getItem('currentRoomPin') || '';
+                    localStorage.setItem('econova_theme_' + (sbPin || 'local'), sbTheme);
+                } catch (_) {}
+            } else if (document.body.classList.contains('theme-booting')) {
+                document.body.className = 'default scoreboard-page';
+            }
             if (state.settings && state.settings.language) {
                 currentGlobalLang = state.settings.language;
             }

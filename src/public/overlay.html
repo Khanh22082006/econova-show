@@ -432,7 +432,20 @@
     <link rel="stylesheet" href="/o27/o27_host.css">
     <script src="/o27/o27_host.js" defer></script>
 </head>
-<body class="default">
+<body class="theme-booting overlay-mode">
+    <script>
+        (function () {
+            try {
+                var p = new URLSearchParams(window.location.search).get('pin') || sessionStorage.getItem('currentRoomPin') || '';
+                var t = window.__INITIAL_ROOM_THEME__ || localStorage.getItem('econova_theme_' + (p || 'local')) || '';
+                if (t === 'v4_crystal') t = 'o27_sapphire';
+                if (['default', 'ascend_2026', 'v3', 'o27_sapphire', 'o27_crimson'].indexOf(t) !== -1) {
+                    window.__INITIAL_ROOM_THEME__ = t;
+                    document.body.className = t + ' overlay-mode';
+                }
+            } catch (_) {}
+        })();
+    </script>
     
     <div id="videoOverlay">
         <canvas id="mainVideoCanvas" width="1920" height="1080" style="width: 100%; height: 100%; object-fit: contain; display: block;"></canvas>
@@ -502,6 +515,21 @@
 
     <script>
         const socket = io();
+        (function prefetchOverlayState() {
+            const params = new URLSearchParams(window.location.search);
+            const roomPin = params.get('pin') || sessionStorage.getItem('currentRoomPin') || '';
+            if (roomPin) {
+                fetch('/api/room/state?pin=' + encodeURIComponent(roomPin))
+                    .then(r => r.json())
+                    .then(data => {
+                        if (data && data.success && data.gameState) {
+                            if (typeof handleUpdateState === 'function') handleUpdateState(data.gameState);
+                            else window.pendingInitialState = data.gameState;
+                        }
+                    })
+                    .catch(() => {});
+            }
+        })();
         function doJoinRoom() {
             const params = new URLSearchParams(window.location.search);
             const roomPin = params.get('pin') || sessionStorage.getItem('currentRoomPin') || '';
@@ -522,7 +550,7 @@
             doJoinRoom();
         }
         socket.on('connect', doJoinRoom);
-        var currentTheme = 'o27_sapphire';
+        var currentTheme = window.__INITIAL_ROOM_THEME__ || 'theme-booting';
         function autoResizeText() {
             if (typeof currentTheme === 'undefined') return;
             if (currentTheme === 'v3') return;
@@ -1465,7 +1493,14 @@
             lastQuestionId = qId;
             lastBuzzedTeam = buzzed;
             if (state.settings) {
-                currentTheme = state.settings.theme || 'default';
+                var rawOvTheme = state.settings.theme || 'default';
+                if (rawOvTheme === 'v4_crystal') rawOvTheme = 'o27_sapphire';
+                currentTheme = rawOvTheme;
+                window.__INITIAL_ROOM_THEME__ = currentTheme;
+                try {
+                    var ovPin = new URLSearchParams(window.location.search).get('pin') || sessionStorage.getItem('currentRoomPin') || '';
+                    localStorage.setItem('econova_theme_' + (ovPin || 'local'), currentTheme);
+                } catch (_) {}
                 document.body.className = currentTheme + ' overlay-mode';
                 if (typeof window.autoScale === 'function') {
                     window.autoScale();
@@ -1541,6 +1576,16 @@
             const qGrid = document.getElementById('qGrid');
             const ascendFrame = document.getElementById('ascendFrame');
             const defaultScoreboard = document.getElementById('defaultScoreboard');
+
+            if (currentTheme === 'o27_sapphire' || currentTheme === 'o27_crimson') {
+                if (v3Wrapper) v3Wrapper.style.display = 'none';
+                if (v3Master) v3Master.style.display = 'none';
+                if (qArea) qArea.style.display = 'none';
+                if (qGrid) qGrid.style.display = 'none';
+                if (ascendFrame) ascendFrame.style.display = 'none';
+                if (defaultScoreboard) defaultScoreboard.style.display = 'none';
+                return;
+            }
 
             if (currentTheme === 'v3') {
                 if (qArea) qArea.style.display = 'none';
@@ -2023,6 +2068,10 @@
             }
         }
         socket.on('updateState', handleUpdateState);
+        if (window.pendingInitialState) {
+            handleUpdateState(window.pendingInitialState);
+            window.pendingInitialState = null;
+        }
 
         function applyVisibility(state) {
             const ascendFrame = document.getElementById('ascendFrame');
