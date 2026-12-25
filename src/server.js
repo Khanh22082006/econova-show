@@ -1514,7 +1514,18 @@ function streamVideoFile(filePath, req, res) {
         if (!fs.existsSync(filePath)) {
             return res.status(404).send('Video not found');
         }
+        const ext = path.extname(filePath).toLowerCase();
+        const mimeMap = {
+            '.mp4': 'video/mp4',
+            '.m4v': 'video/mp4',
+            '.webm': 'video/webm',
+            '.ogg': 'video/ogg',
+            '.mov': 'video/quicktime'
+        };
+        if (mimeMap[ext]) res.setHeader('Content-Type', mimeMap[ext]);
         res.setHeader('Access-Control-Allow-Origin', '*');
+        res.setHeader('Accept-Ranges', 'bytes');
+        res.setHeader('X-Accel-Buffering', 'no');
         res.setHeader('Cache-Control', 'public, max-age=86400, immutable');
         res.sendFile(path.resolve(filePath), {
             acceptRanges: true,
@@ -1530,6 +1541,38 @@ function streamVideoFile(filePath, req, res) {
         console.error('Lỗi khi stream video:', err);
         if (!res.headersSent) res.status(500).send('Internal video stream error');
     }
+}
+
+// Tự động tối ưu MP4 sau khi upload (đẩy moov lên đầu -movflags +faststart để phát tức thì, không khựng!)
+function optimizeUploadedVideoAsync(filePaths) {
+    try {
+        const list = Array.isArray(filePaths) ? filePaths.filter(p => p && fs.existsSync(p)) : [];
+        if (list.length === 0) return;
+        const primary = list[0];
+        const ext = path.extname(primary).toLowerCase();
+        if (!['.mp4', '.m4v', '.mov'].includes(ext)) return;
+        const { execFile } = require('child_process');
+        const tmpOut = `${primary}.faststart${ext}`;
+        execFile('ffmpeg', ['-y', '-i', primary, '-c', 'copy', '-movflags', '+faststart', tmpOut], { timeout: 60000 }, (err) => {
+            if (err || !fs.existsSync(tmpOut)) {
+                try { if (fs.existsSync(tmpOut)) fs.unlinkSync(tmpOut); } catch (_) {}
+                return;
+            }
+            try {
+                if (fs.statSync(tmpOut).size > 1024) {
+                    fs.renameSync(tmpOut, primary);
+                    for (let i = 1; i < list.length; i++) {
+                        try { fs.copyFileSync(primary, list[i]); } catch (_) {}
+                    }
+                    console.log(`[VideoFastStart] Đã tối ưu moov faststart cho ${path.basename(primary)}`);
+                } else {
+                    fs.unlinkSync(tmpOut);
+                }
+            } catch (e) {
+                try { if (fs.existsSync(tmpOut)) fs.unlinkSync(tmpOut); } catch (_) {}
+            }
+        });
+    } catch (_) {}
 }
 
 const videosDir1 = path.join(__dirname, 'public', 'videos');
@@ -1601,7 +1644,12 @@ app.get('/videos/:filename', (req, res) => {
         }
     }
 
-    // 3. Prefix search in directory
+    // 3. Unicode NFC/NFD + accent-stripped + prefix search in directory (tránh 404 do tiếng Việt có dấu / khác chuẩn NFC-NFD)
+    const cleanNfc = (s) => String(s || '').normalize('NFC').toLowerCase().trim();
+    const stripAccents = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/đ/g, 'd').replace(/[^a-z0-9]/g, '');
+    const reqNfc = cleanNfc(fn);
+    const reqBaseNfc = cleanNfc(basePrefix);
+    const reqStripped = stripAccents(basePrefix);
     for (const dir of checkDirs) {
         if (fs.existsSync(dir)) {
             try {
@@ -1609,7 +1657,17 @@ app.get('/videos/:filename', (req, res) => {
                 const found = files.find(f => {
                     const fExt = path.extname(f).toLowerCase();
                     const fBase = path.basename(f, fExt);
-                    return (fBase === basePrefix || fBase.startsWith(basePrefix + '_') || fBase.startsWith(basePrefix)) && (fExt === ext || fExt === '.mp4');
+                    const fBaseNoTs = fBase.replace(/_\d{10,}$/, '');
+                    if (cleanNfc(f) === reqNfc) return true;
+                    if ((fExt === ext || fExt === '.mp4') && (
+                        cleanNfc(fBase) === reqBaseNfc ||
+                        cleanNfc(fBaseNoTs) === reqBaseNfc ||
+                        stripAccents(fBaseNoTs) === reqStripped ||
+                        fBase === basePrefix ||
+                        fBase.startsWith(basePrefix + '_') ||
+                        fBase.startsWith(basePrefix)
+                    )) return true;
+                    return false;
                 });
                 if (found) {
                     return streamVideoFile(path.join(dir, found), req, res);
@@ -1655,13 +1713,20 @@ app.post('/api/video/upload_raw', (req, res) => {
         
         writeStream.on('finish', () => {
             if (aborted) return;
+            const savedCopies = [target1];
             try {
-                fs.copyFileSync(target1, path.join(videosDir1, exactName));
+                const copyExact1 = path.join(videosDir1, exactName);
+                fs.copyFileSync(target1, copyExact1);
+                savedCopies.push(copyExact1);
                 if (videosDir1 !== videosDir2) {
-                    fs.copyFileSync(target1, path.join(videosDir2, finalName));
-                    fs.copyFileSync(target1, path.join(videosDir2, exactName));
+                    const copyFinal2 = path.join(videosDir2, finalName);
+                    const copyExact2 = path.join(videosDir2, exactName);
+                    fs.copyFileSync(target1, copyFinal2);
+                    fs.copyFileSync(target1, copyExact2);
+                    savedCopies.push(copyFinal2, copyExact2);
                 }
             } catch(e) {}
+            optimizeUploadedVideoAsync(savedCopies);
             
             const publicUrl = `/videos/${finalName}`;
             console.log(`[VideoUploadRaw] Đã lưu video thành công: ${publicUrl}`);
@@ -1701,14 +1766,21 @@ app.post('/api/video/upload', (req, res) => {
         if (buf.length > MAX_VIDEO_UPLOAD_BYTES) {
             return res.status(413).json({ success: false, message: 'Video vượt quá giới hạn 150MB!' });
         }
-        fs.writeFileSync(path.join(videosDir1, finalName), buf);
-        fs.writeFileSync(path.join(videosDir1, exactName), buf);
+        const savedPath1 = path.join(videosDir1, finalName);
+        const savedExact1 = path.join(videosDir1, exactName);
+        fs.writeFileSync(savedPath1, buf);
+        fs.writeFileSync(savedExact1, buf);
+        const savedCopies = [savedPath1, savedExact1];
         if (videosDir1 !== videosDir2) {
             try { 
-                fs.writeFileSync(path.join(videosDir2, finalName), buf); 
-                fs.writeFileSync(path.join(videosDir2, exactName), buf);
+                const p2 = path.join(videosDir2, finalName);
+                const e2 = path.join(videosDir2, exactName);
+                fs.writeFileSync(p2, buf); 
+                fs.writeFileSync(e2, buf);
+                savedCopies.push(p2, e2);
             } catch(e) {}
         }
+        optimizeUploadedVideoAsync(savedCopies);
         
         const publicUrl = `/videos/${finalName}`;
         console.log(`[VideoUpload] Đã lưu video mới: ${publicUrl}`);
@@ -5311,6 +5383,7 @@ if (newCount < 2 || newCount > 6) return;
         if (state) {
             state.activeIntro = null;
             state.activeVideoUrl = url;
+            state.isVideoPlaying = true;
             broadcastState(socket);
         }
         emitToRoomReliable(socket, 'stopRoundIntro');
@@ -5323,6 +5396,7 @@ if (newCount < 2 || newCount > 6) return;
         authorizedVideoPath = null;
         if (state) {
             state.activeVideoUrl = null;
+            state.isVideoPlaying = false;
             broadcastState(socket);
         }
         emitToRoomReliable(socket, 'closeVideo');
