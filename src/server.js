@@ -2120,8 +2120,9 @@ app.delete('/api/questions/:setId', (req, res) => {
         const room = roomManager.getRoom(cleanPin);
         if (room && room.gameState && String(room.gameState.activeBankSlot || '') === setIdStr) {
             room.gameState.activeBankSlot = null;
+            if (!room.gameState.roomPIN) room.gameState.roomPIN = cleanPin;
             scheduleSaveRooms(150);
-            io.to(cleanPin).emit('updateState', getSafeState(room.gameState, 'admin'));
+            broadcastState(null, 'updateState', room.gameState);
         }
     } else if (String(gameState.activeBankSlot || '') === setIdStr) {
         gameState.activeBankSlot = null;
