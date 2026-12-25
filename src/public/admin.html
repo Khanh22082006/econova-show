@@ -533,7 +533,8 @@
         .quick-link-card .ql-actions button { padding: 3px 7px; font-size: 10.5px; border-radius: 6px; }
 
         /* Slot Grid & Horizontal Auto-Condense Titles */
-        .slot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 8px; margin-top: 6px; }
+        .slot-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin-top: 6px; }
+        @media (max-width: 640px) { .slot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         .slot-card {
             position: relative;
             background: var(--eco-sub);
@@ -587,6 +588,15 @@
         .slot-badge.custom { background: rgba(99,102,241,0.28); color: #c7d2fe; }
         .slot-badge.draft { background: rgba(245,158,11,0.25); color: #fde68a; }
         .slot-badge.active { background: #06b6d4; color: #04131a; }
+        .slot-active-dot {
+            display: inline-block;
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #22d3ee;
+            box-shadow: 0 0 8px #22d3ee;
+            flex-shrink: 0;
+        }
         .slot-card-actions {
             display: inline-flex;
             align-items: center;
@@ -751,7 +761,7 @@
             #tab-main, .r1-grid, #tab-settings { grid-template-columns: 1fr !important; }
             .quick-links-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             .grid { grid-template-columns: repeat(2, 1fr); }
-            .slot-grid { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); }
+            .slot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
             .role-badges-row { grid-template-columns: repeat(2, 1fr); }
         }
         @media (max-height: 760px) and (min-width: 1100px) {
@@ -2390,12 +2400,12 @@
                 .replace(/'/g, '&#039;');
         }
 
-        // === AUTO HORIZONTAL CONDENSE ENGINE (ScaleX, fixed single-line height) ===
-        function fitHorizontalTitle(boxEl, minScale = 0.55) {
+        // === AUTO HORIZONTAL CONDENSE ENGINE (ScaleX, fixed single-line height, NO ellipsis clipping) ===
+        function fitHorizontalTitle(boxEl, minScale = 0.32) {
             if (!boxEl) return;
             const textEl = boxEl.querySelector('.bank-title-fit-text');
             if (!textEl) return;
-            const availW = boxEl.clientWidth - 2;
+            const availW = boxEl.clientWidth - 4;
             if (availW <= 4) return;
             textEl.style.transform = 'none';
             textEl.style.maxWidth = 'none';
@@ -2407,26 +2417,16 @@
                 textEl.dataset.scaleX = '1';
                 return;
             }
-            const rawRatio = availW / naturalW;
-            if (rawRatio >= minScale) {
-                const s = Number(rawRatio.toFixed(4));
-                textEl.style.transform = `scaleX(${s})`;
-                textEl.dataset.scaleX = String(s);
-            } else {
-                const maxW = Math.max(24, Math.floor(availW / minScale));
-                textEl.style.maxWidth = maxW + 'px';
-                textEl.style.overflow = 'hidden';
-                textEl.style.textOverflow = 'ellipsis';
-                textEl.style.transform = `scaleX(${minScale})`;
-                textEl.dataset.scaleX = String(minScale);
-            }
+            const s = Number(Math.max(minScale, availW / naturalW).toFixed(4));
+            textEl.style.transform = `scaleX(${s})`;
+            textEl.dataset.scaleX = String(s);
         }
         let _fitBankTitlesRaf = 0;
         function fitAllBankTitles() {
             if (_fitBankTitlesRaf) cancelAnimationFrame(_fitBankTitlesRaf);
             _fitBankTitlesRaf = requestAnimationFrame(() => {
                 _fitBankTitlesRaf = 0;
-                document.querySelectorAll('.bank-title-fit-box').forEach(el => fitHorizontalTitle(el, 0.55));
+                document.querySelectorAll('.bank-title-fit-box').forEach(el => fitHorizontalTitle(el, 0.32));
             });
         }
         window.fitHorizontalTitle = fitHorizontalTitle;
@@ -3098,7 +3098,7 @@
                     : (s.isCustom
                         ? `<span class="slot-badge custom">TÙY CHỈNH</span>`
                         : `<span class="slot-badge official">ĐỀ ${escapeBankHtml(idStr)}</span>`);
-                const activeBadge = isActive ? `<span class="slot-badge active">ĐANG DÙNG</span>` : '';
+                const activeBadge = isActive ? `<span class="slot-active-dot" title="Đang dùng"></span>` : '';
 
                 const safeIdJs = idStr.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
                 const safeNameJs = displayName.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
