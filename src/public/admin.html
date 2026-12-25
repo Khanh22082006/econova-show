@@ -5975,7 +5975,7 @@
                                 ? ` <span style="font-size:11.5px; color:#94a3b8;">(+${(deltaMs / 1000).toFixed(3)}s)</span>`
                                 : '';
                             let tr = document.createElement('tr');
-                            if (isWrong) tr.style.opacity = '0.55';
+                            if (isWrong) { tr.style.opacity = '0.5'; tr.style.textDecoration = 'line-through'; }
                             tr.innerHTML = `
                                 <td style="padding: 8px 10px; border-bottom: 1px solid #576574;">${idx + 1}</td>
                                 <td style="padding: 8px 10px; border-bottom: 1px solid #576574; font-weight: bold; color: ${isWinner ? '#ff9f43' : '#e2e8f0'};">${escapeBankHtml(bz.name)}</td>

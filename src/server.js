@@ -722,7 +722,7 @@ app.get('/api/room/state', async (req, res) => {
 // HTTP Buzzer Fallback: Cho phép thí sinh bấm chuông qua HTTP POST nếu Socket gián đoạn
 app.post('/api/room/buzz', async (req, res) => {
     try {
-        const { pin, teamId, token, clientId } = req.body || {};
+        const { pin, teamId, token, clientId, clientReactionMs, rttMs } = req.body || {};
         const normalizedPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0');
         const room = await getOrRestoreRoom(normalizedPin);
         if (!room || !room.gameState) {
@@ -761,21 +761,27 @@ app.post('/api/room/buzz', async (req, res) => {
         const hasWinnerAlready = state.buzzedTeam !== null || state.pendingBuzzerTeam !== null;
         if (!state.roomPIN && normalizedPin) state.roomPIN = normalizedPin;
 
+        const isPendingArbitration = Boolean(!isTieBreakBuzz && state.buzzedTeam === null && state.pendingBuzzerTeam !== null);
+        const isOpenNow = Boolean(!state.isBuzzerLocked && state.buzzedTeam === null && !state.pendingBuzzerTeam);
+
         let isNewBuzz = false;
+        let verifiedMs = null;
         if (isLiveQuestion && state.buzzerUnlockTime && state.buzzTimes && typeof state.buzzTimes[tid] !== 'number') {
-            let elapsed = Math.max(0, Date.now() - state.buzzerUnlockTime);
+            const rawServerElapsed = getRoomServerElapsedMs(normalizedPin, state);
             const lateLogLimitMs = hasWinnerAlready ? Math.max(maxBuzzWindowMs, 30000) : maxBuzzWindowMs;
-            if (elapsed <= lateLogLimitMs) {
-                state.buzzTimes[tid] = elapsed;
+            if (rawServerElapsed <= lateLogLimitMs) {
+                verifiedMs = computeVerifiedBuzzTimeMs(normalizedPin, state, null, clientReactionMs, rttMs, !(isOpenNow || isPendingArbitration));
+                state.buzzTimes[tid] = verifiedMs;
                 isNewBuzz = true;
             }
         }
 
-        if (!state.isBuzzerLocked && state.buzzedTeam === null && !state.pendingBuzzerTeam) {
+        if (isOpenNow) {
             clearRoomBuzzerTimeout(normalizedPin);
             playSoundInRoom(null, 'buzzed', normalizedPin);
+            const winMs = (typeof verifiedMs === 'number') ? verifiedMs : getRoomServerElapsedMs(normalizedPin, state);
             if (isTieBreakBuzz) {
-                pauseTieBreakTimerForRoom(normalizedPin, state);
+                pauseTieBreakTimerForRoom(normalizedPin, state, winMs);
                 state.isBuzzerLocked = true;
                 state.buzzedTeam = tid;
                 state.pendingBuzzerTeam = null;
@@ -795,27 +801,32 @@ app.post('/api/room/buzz', async (req, res) => {
                 return res.json({ success: true, buzzedTeam: tid, timeMs: state.buzzTimes[tid], remainingMs: state.tieBreak.remainingMs, stateVersion: ver });
             }
 
-            const pausePayload = makeBuzzerPausePayload(state);
+            const pausePayload = makeBuzzerPausePayload(state, winMs);
             emitToRoomReliable(null, 'pauseCountdown', pausePayload, normalizedPin);
 
             let delay = state.settings && state.settings.buzzerDelayMs !== undefined ? state.settings.buzzerDelayMs : 500;
             if (delay > 0) {
                 state.isBuzzerLocked = true;
                 state.pendingBuzzerTeam = tid;
+                addRoomBuzzCandidate(normalizedPin, tid, winMs);
                 const verPending = bumpStateVersion(state);
                 broadcastState(null, 'updateState', state, true);
                 setRoomBuzzerDelayTimer(normalizedPin, setTimeout(() => {
-                    if (state.pendingBuzzerTeam === tid) {
-                        state.buzzedTeam = tid;
+                    if (state.pendingBuzzerTeam !== null) {
+                        const best = pickFastestBuzzCandidate(normalizedPin, state.pendingBuzzerTeam, winMs);
+                        const winnerId = best.teamId;
+                        const winnerMs = best.timeMs;
+                        state.buzzedTeam = winnerId;
                         state.pendingBuzzerTeam = null;
                         state.isBuzzerLocked = true;
                         const verFinal = bumpStateVersion(state);
                         const buzzedPayload = {
-                            buzzedTeam: tid,
+                            buzzedTeam: winnerId,
                             buzzTimes: state.buzzTimes,
                             pin: normalizedPin,
                             stateVersion: verFinal
                         };
+                        emitToRoomReliable(null, 'pauseCountdown', makeBuzzerPausePayload(state, winnerMs), normalizedPin);
                         emitToRoomReliable(null, 'buzzed', buzzedPayload, normalizedPin);
                         broadcastState(null, 'updateState', state, true);
                     }
@@ -836,6 +847,10 @@ app.post('/api/room/buzz', async (req, res) => {
                 broadcastState(null, 'updateState', state, true);
                 return res.json({ success: true, buzzedTeam: tid, timeMs: state.buzzTimes[tid], stateVersion: verFinal });
             }
+        } else if (isPendingArbitration && isNewBuzz) {
+            addRoomBuzzCandidate(normalizedPin, tid, verifiedMs);
+            broadcastState(null, 'updateState', state);
+            res.json({ success: true, buzzedTeam: null, pending: true, timeMs: state.buzzTimes[tid], stateVersion: state.stateVersion || 0 });
         } else if (isNewBuzz) {
             broadcastState(null, 'updateState', state);
             res.json({ success: true, buzzedTeam: state.buzzedTeam, timeMs: state.buzzTimes[tid], stateVersion: state.stateVersion || 0 });
@@ -2615,8 +2630,110 @@ function clearRoomBuzzerDelayTimer(pin) {
     setRoomBuzzerDelayTimer(pin, null);
 }
 
+const roomBuzzerTimingMeta = new Map();
+
+function initRoomBuzzerTiming(roomPin, { baseElapsedMs = 0, totalMs = 5000, isTieBreak = false } = {}) {
+    const key = roomPin || '__DEFAULT__';
+    roomBuzzerTimingMeta.set(key, {
+        unlockHrNs: process.hrtime.bigint(),
+        baseElapsedMs: Math.max(0, Math.round(baseElapsedMs)),
+        totalMs: Math.max(1000, Math.round(totalMs)),
+        isTieBreak: Boolean(isTieBreak),
+        candidates: new Map()
+    });
+}
+
+function clearRoomBuzzerTiming(roomPin) {
+    roomBuzzerTimingMeta.delete(roomPin || '__DEFAULT__');
+}
+
+function addRoomBuzzCandidate(roomPin, teamId, timeMs) {
+    const key = roomPin || '__DEFAULT__';
+    const meta = roomBuzzerTimingMeta.get(key);
+    if (!meta) return;
+    if (!meta.candidates) meta.candidates = new Map();
+    const tid = Number(teamId);
+    if (!meta.candidates.has(tid) || timeMs < meta.candidates.get(tid)) {
+        meta.candidates.set(tid, timeMs);
+    }
+}
+
+function pickFastestBuzzCandidate(roomPin, fallbackTeamId, fallbackTimeMs) {
+    const key = roomPin || '__DEFAULT__';
+    const meta = roomBuzzerTimingMeta.get(key);
+    if (!meta || !meta.candidates || meta.candidates.size === 0) {
+        return { teamId: Number(fallbackTeamId), timeMs: fallbackTimeMs };
+    }
+    let bestId = Number(fallbackTeamId);
+    let bestMs = Infinity;
+    for (const [tid, ms] of meta.candidates.entries()) {
+        if (typeof ms === 'number' && ms < bestMs) {
+            bestMs = ms;
+            bestId = tid;
+        }
+    }
+    if (!isFinite(bestMs)) bestMs = fallbackTimeMs;
+    return { teamId: bestId, timeMs: bestMs };
+}
+
+function getRoomServerElapsedMs(roomPin, state) {
+    const key = roomPin || '__DEFAULT__';
+    const meta = roomBuzzerTimingMeta.get(key);
+    if (meta && typeof meta.unlockHrNs === 'bigint') {
+        const deltaMs = Number(process.hrtime.bigint() - meta.unlockHrNs) / 1e6;
+        return Math.max(meta.baseElapsedMs, Math.round(meta.baseElapsedMs + Math.max(0, deltaMs)));
+    }
+    if (state && state.buzzerUnlockTime) {
+        return Math.max(0, Math.round(Date.now() - state.buzzerUnlockTime));
+    }
+    return 0;
+}
+
+function computeVerifiedBuzzTimeMs(roomPin, state, socket, clientReactionMs, clientRttMs, isLateAfterLock) {
+    const key = roomPin || '__DEFAULT__';
+    const meta = roomBuzzerTimingMeta.get(key);
+    const baseElapsedMs = meta ? meta.baseElapsedMs : 0;
+    const totalMs = meta ? meta.totalMs : ((state && state.buzzerDurationMs) || 5000);
+    const serverElapsedMs = getRoomServerElapsedMs(roomPin, state);
+
+    // Ưu tiên RTT do Server trực tiếp đo bằng clockProbe, dự phòng rttMs từ client (kẹp cứng [0, 450] ms)
+    let rtt = 50;
+    if (socket && typeof socket.measuredRttMs === 'number' && isFinite(socket.measuredRttMs) && socket.measuredRttMs >= 0) {
+        rtt = socket.measuredRttMs;
+    } else if (typeof clientRttMs === 'number' && isFinite(clientRttMs) && clientRttMs >= 0) {
+        rtt = clientRttMs;
+    }
+    const clampedRtt = Math.max(0, Math.min(450, Math.round(rtt)));
+    // Mức bù tối đa hợp lệ theo vật lý mạng (1.15 * RTT + 65ms jitter, trần 450ms -> chống gian lận sửa giờ giả)
+    const maxCompMs = Math.min(450, Math.round(clampedRtt * 1.15 + 65));
+
+    let verifiedMs;
+    const hasClientMs = typeof clientReactionMs === 'number' && isFinite(clientReactionMs) && clientReactionMs >= baseElapsedMs;
+    if (hasClientMs) {
+        const cMs = Math.round(clientReactionMs);
+        const minAllowed = Math.max(baseElapsedMs, serverElapsedMs - maxCompMs);
+        const maxAllowed = serverElapsedMs + 30;
+        if (cMs >= minAllowed && cMs <= maxAllowed) {
+            verifiedMs = cMs;
+        } else if (cMs < minAllowed) {
+            // Chống gian lận: client gửi thời gian nhỏ phi vật lý vượt quá RTT thực tế
+            verifiedMs = minAllowed;
+        } else {
+            verifiedMs = Math.max(baseElapsedMs, serverElapsedMs - clampedRtt);
+        }
+    } else {
+        verifiedMs = Math.max(baseElapsedMs, serverElapsedMs - clampedRtt);
+    }
+
+    if (!isLateAfterLock && verifiedMs > totalMs) {
+        verifiedMs = totalMs;
+    }
+    return Math.max(baseElapsedMs, Math.round(verifiedMs));
+}
+
 function resetBuzzerState(state, pin = null) {
     if (!state) state = gameState;
+    const targetPin = pin || state.roomPIN;
     state.buzzedTeam = null;
     state.pendingBuzzerTeam = null;
     state.isBuzzerLocked = true;
@@ -2625,7 +2742,8 @@ function resetBuzzerState(state, pin = null) {
     state.wrongBuzzes = [];
     delete state.buzzerTimeout;
     delete state.buzzerDelayTimer;
-    clearRoomBuzzerDelayTimer(pin || state.roomPIN);
+    clearRoomBuzzerDelayTimer(targetPin);
+    clearRoomBuzzerTiming(targetPin);
 }
 
 function clearBuzzerTimeout(state, pin = null) {
@@ -2723,10 +2841,13 @@ function clearTieBreakTimerForRoom(roomPin) {
         roomTieBreakTimers.delete(key);
     }
 }
-function pauseTieBreakTimerForRoom(roomPin, targetState) {
+function pauseTieBreakTimerForRoom(roomPin, targetState, exactElapsedMs = null) {
     clearTieBreakTimerForRoom(roomPin);
     if (!targetState || !targetState.tieBreak) return;
-    if (targetState.tieBreak.timerRunning && targetState.tieBreak.timerEndTime) {
+    const totalMs = targetState.tieBreak.durationMs || 15000;
+    if (typeof exactElapsedMs === 'number' && isFinite(exactElapsedMs)) {
+        targetState.tieBreak.remainingMs = Math.max(0, Math.min(totalMs, Math.round(totalMs - exactElapsedMs)));
+    } else if (targetState.tieBreak.timerRunning && targetState.tieBreak.timerEndTime) {
         const rem = Math.max(0, targetState.tieBreak.timerEndTime - Date.now());
         targetState.tieBreak.remainingMs = rem;
     }
@@ -3009,7 +3130,7 @@ function emitToSocketFiltered(targetSocket, event, data) {
     targetSocket.emit(event, data);
 }
 
-function makeBuzzerPausePayload(targetState) {
+function makeBuzzerPausePayload(targetState, exactElapsedMs = null) {
     if (targetState && targetState.settings && targetState.settings.disableBuzzerTimerBar) {
         return {
             isBuzzer: true,
@@ -3018,8 +3139,11 @@ function makeBuzzerPausePayload(targetState) {
         };
     }
     const totalMs = (targetState && targetState.buzzerDurationMs) ? targetState.buzzerDurationMs : 5000;
-    const unlockAt = (targetState && targetState.buzzerUnlockTime) ? targetState.buzzerUnlockTime : Date.now();
-    const elapsedMs = Math.max(0, Math.min(totalMs, Date.now() - unlockAt));
+    const pin = (targetState && targetState.roomPIN) || null;
+    const rawElapsed = (typeof exactElapsedMs === 'number' && isFinite(exactElapsedMs))
+        ? exactElapsedMs
+        : getRoomServerElapsedMs(pin, targetState);
+    const elapsedMs = Math.max(0, Math.min(totalMs, Math.round(rawElapsed)));
     const remMs = Math.max(0, totalMs - elapsedMs);
     return {
         isBuzzer: true,
@@ -3112,6 +3236,34 @@ function playSoundInRoom(socket, sound, explicitPin = null) {
 }
 
 io.on('connection', (socket) => {
+    // --- PRECISION CLOCK & RTT CALIBRATION (Đo RTT thật từ phía Server, chống giả mạo độ trễ) ---
+    socket._rttSamples = [];
+    socket.measuredRttMs = null;
+    function recordSocketRtt(rttMs) {
+        if (typeof rttMs !== 'number' || !isFinite(rttMs) || rttMs < 0 || rttMs > 2000) return;
+        socket._rttSamples.push(Math.round(rttMs));
+        if (socket._rttSamples.length > 5) socket._rttSamples.shift();
+        const sorted = [...socket._rttSamples].sort((a, b) => a - b);
+        socket.measuredRttMs = sorted[Math.floor(sorted.length / 2)];
+    }
+    function runClockProbe() {
+        if (!socket.connected) return;
+        const t0 = process.hrtime.bigint();
+        socket.timeout(3000).emit('clockProbe', Date.now(), (err) => {
+            if (!err) {
+                const rttMs = Number(process.hrtime.bigint() - t0) / 1e6;
+                recordSocketRtt(rttMs);
+            }
+        });
+    }
+    socket.on('syncClock', (clientSendMs, ack) => {
+        if (typeof ack === 'function') {
+            ack({ serverNow: Date.now(), clientSendMs, measuredRttMs: socket.measuredRttMs });
+        }
+    });
+    setTimeout(runClockProbe, 350);
+    setTimeout(runClockProbe, 1200);
+    socket._clockProbeInterval = setInterval(runClockProbe, 10000);
 
     // --- MULTI-ROOM SOCKET JOIN & AUTH HANDLERS ---
     socket.on('joinRoom', async (pinOrOpts, callback) => {
@@ -3643,6 +3795,7 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
             remMs = totalMs;
         }
         const elapsedMs = Math.max(0, totalMs - remMs);
+        const isFreshStart = elapsedMs <= 150;
         const nowServer = Date.now();
 
         tb.remainingMs = remMs;
@@ -3652,9 +3805,14 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         state.buzzedTeam = null;
         state.pendingBuzzerTeam = null;
         state.isBuzzerLocked = false;
-        state.buzzerUnlockTime = nowServer;
+        // Đồng bộ mốc chuẩn theo đồng hồ tổng 15s (không reset về 0 khi chạy tiếp sau đội bấm sai!)
+        state.buzzerUnlockTime = nowServer - elapsedMs;
         state.buzzToken = require('crypto').randomUUID();
-        state.buzzTimes = {};
+        if (isFreshStart || !state.buzzTimes || typeof state.buzzTimes !== 'object') {
+            state.buzzTimes = {};
+            state.wrongBuzzes = [];
+        }
+        initRoomBuzzerTiming(roomPin, { baseElapsedMs: elapsedMs, totalMs: totalMs, isTieBreak: true });
 
         const verTbOpen = bumpStateVersion(state);
         const tbPayload = {
@@ -3786,6 +3944,10 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         const wrongId = state.buzzedTeam;
         if (wrongId && !tb.eliminatedTeamIds.includes(Number(wrongId))) {
             tb.eliminatedTeamIds.push(Number(wrongId));
+        }
+        if (wrongId) {
+            if (!Array.isArray(state.wrongBuzzes)) state.wrongBuzzes = [];
+            if (!state.wrongBuzzes.includes(Number(wrongId))) state.wrongBuzzes.push(Number(wrongId));
         }
         state.buzzedTeam = null;
         state.isBuzzerLocked = true;
@@ -4554,15 +4716,19 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         state.buzzedTeam = null;
         state.pendingBuzzerTeam = null;
         state.isBuzzerLocked = false;
-        state.buzzerUnlockTime = Date.now();
         state.buzzerDurationMs = duration * 1000;
         state.buzzToken = require('crypto').randomUUID();
         state.buzzChallenge = require('crypto').randomBytes(8).toString('hex');
         state.buzzTimes = {};
+        state.wrongBuzzes = [];
+        state.buzzerUnlockTime = Date.now();
+        initRoomBuzzerTiming(roomPin, { baseElapsedMs: 0, totalMs: duration * 1000, isTieBreak: false });
         const verOpen = bumpStateVersion(state);
 
         const buzzerPayload = {
             duration: duration,
+            totalMs: duration * 1000,
+            elapsedMs: 0,
             buzzToken: state.buzzToken,
             buzzChallenge: state.buzzChallenge,
             mainTeamId: (state.currentQuestion && state.currentQuestion.mainTeamId) || null,
@@ -5507,12 +5673,14 @@ if (newCount < 2 || newCount > 6) return;
     socket.on('buzz', (data, tokenArg) => {
         const ackCb = (typeof tokenArg === 'function') ? tokenArg : null;
         const replyAck = (payload) => { if (ackCb) { try { ackCb(payload); } catch(_) {} } };
-        let teamId, token, clientId, pin;
+        let teamId, token, clientId, pin, clientReactionMs, clientRttMs;
         if (typeof data === 'object' && data !== null) {
             teamId = parseInt(data.teamId);
             token = data.token;
             clientId = data.clientId;
             pin = data.pin;
+            clientReactionMs = (typeof data.clientReactionMs === 'number') ? data.clientReactionMs : null;
+            clientRttMs = (typeof data.rttMs === 'number') ? data.rttMs : null;
         } else {
             teamId = parseInt(data);
             token = (typeof tokenArg === 'string') ? tokenArg : null;
@@ -5570,28 +5738,33 @@ if (newCount < 2 || newCount > 6) return;
             }
         }
 
+        const roomPin = socket.currentRoomPin || (state && state.roomPIN) || null;
         const maxBuzzWindowMs = isTieBreakBuzz ? ((state.tieBreak.durationMs || 15000) + 1500) : ((state.buzzerDurationMs || 5000) + 1500);
         const isLiveQuestion = isTieBreakBuzz || Boolean(state.currentQuestion && state.currentQuestion.active && !state.currentQuestion.resolved);
         const hasWinnerAlready = state.buzzedTeam !== null || state.pendingBuzzerTeam !== null;
+        const isPendingArbitration = Boolean(!isTieBreakBuzz && state.buzzedTeam === null && state.pendingBuzzerTeam !== null);
+        const isOpenNow = Boolean(!state.isBuzzerLocked && state.buzzedTeam === null && !state.pendingBuzzerTeam);
 
         let isNewBuzz = false;
+        let verifiedMs = null;
         if (isLiveQuestion && state.buzzerUnlockTime && state.buzzTimes && typeof state.buzzTimes[teamId] !== 'number') {
-            let elapsed = Math.max(0, Date.now() - state.buzzerUnlockTime);
+            const rawServerElapsed = getRoomServerElapsedMs(roomPin, state);
             const lateLogLimitMs = hasWinnerAlready ? Math.max(maxBuzzWindowMs, 30000) : maxBuzzWindowMs;
-            if (elapsed <= lateLogLimitMs) {
-                state.buzzTimes[teamId] = elapsed;
+            if (rawServerElapsed <= lateLogLimitMs) {
+                verifiedMs = computeVerifiedBuzzTimeMs(roomPin, state, socket, clientReactionMs, clientRttMs, !(isOpenNow || isPendingArbitration));
+                state.buzzTimes[teamId] = verifiedMs;
                 isNewBuzz = true;
             }
         }
 
-        if (!state.isBuzzerLocked && state.buzzedTeam === null && !state.pendingBuzzerTeam) {
-            const roomPin = socket.currentRoomPin || (state && state.roomPIN) || null;
+        if (isOpenNow) {
             clearRoomBuzzerTimeout(roomPin);
             playSoundInRoom(socket, 'buzzed', roomPin);
+            const winMs = (typeof verifiedMs === 'number') ? verifiedMs : getRoomServerElapsedMs(roomPin, state);
 
             if (isTieBreakBuzz) {
-                // Câu hỏi phụ: dừng đồng hồ tức thì, lưu thời gian còn lại, khóa chuông và công bố ngay đội bấm!
-                pauseTieBreakTimerForRoom(roomPin, state);
+                // Câu hỏi phụ: dừng đồng hồ chính xác tuyệt đối theo verifiedMs, lưu thời gian còn lại, khóa chuông và công bố ngay đội bấm!
+                pauseTieBreakTimerForRoom(roomPin, state, winMs);
                 state.isBuzzerLocked = true;
                 state.buzzedTeam = teamId;
                 state.pendingBuzzerTeam = null;
@@ -5612,27 +5785,32 @@ if (newCount < 2 || newCount > 6) return;
             }
 
             // Vòng 2 thường: dừng thanh thời gian ngay tại vị trí bấm & khóa chuông tức thì!
-            const pausePayload = makeBuzzerPausePayload(state);
+            const pausePayload = makeBuzzerPausePayload(state, winMs);
             emitToRoomReliable(socket, 'pauseCountdown', pausePayload, roomPin);
 
             let delay = state.settings && state.settings.buzzerDelayMs !== undefined ? state.settings.buzzerDelayMs : 500;
             if (delay > 0) {
                 state.isBuzzerLocked = true;
                 state.pendingBuzzerTeam = teamId;
+                addRoomBuzzCandidate(roomPin, teamId, winMs);
                 const verPending = bumpStateVersion(state);
                 broadcastState(socket, 'updateState', state, true);
                 setRoomBuzzerDelayTimer(roomPin, setTimeout(() => {
-                    if (state.pendingBuzzerTeam === teamId) {
-                        state.buzzedTeam = teamId;
+                    if (state.pendingBuzzerTeam !== null) {
+                        const best = pickFastestBuzzCandidate(roomPin, state.pendingBuzzerTeam, winMs);
+                        const winnerId = best.teamId;
+                        const winnerMs = best.timeMs;
+                        state.buzzedTeam = winnerId;
                         state.pendingBuzzerTeam = null;
                         state.isBuzzerLocked = true;
                         const verFinal = bumpStateVersion(state);
                         const buzzedPayload = {
-                            buzzedTeam: teamId,
+                            buzzedTeam: winnerId,
                             buzzTimes: state.buzzTimes,
                             pin: roomPin,
                             stateVersion: verFinal
                         };
+                        emitToRoomReliable(socket, 'pauseCountdown', makeBuzzerPausePayload(state, winnerMs), roomPin);
                         emitToRoomReliable(socket, 'buzzed', buzzedPayload, roomPin);
                         broadcastState(socket, 'updateState', state, true);
                     }
@@ -5653,8 +5831,13 @@ if (newCount < 2 || newCount > 6) return;
                 broadcastState(socket, 'updateState', state, true);
                 return replyAck({ success: true, buzzedTeam: teamId, timeMs: state.buzzTimes[teamId], stateVersion: verFinal });
             }
+        } else if (isPendingArbitration && isNewBuzz) {
+            // Cửa sổ tranh chấp công bằng buzzerDelayMs: thêm ứng viên để so sánh thời gian phản xạ thực nhanh nhất!
+            addRoomBuzzCandidate(roomPin, teamId, verifiedMs);
+            broadcastState(socket);
+            return replyAck({ success: true, pending: true, buzzedTeam: null, timeMs: state.buzzTimes[teamId], stateVersion: state.stateVersion || 0 });
         } else if (isNewBuzz) {
-            // Cập nhật lại cho admin thấy thời gian của các đội khác
+            // Cập nhật lại cho admin thấy thời gian của các đội bấm sau
             broadcastState(socket);
             return replyAck({ success: true, buzzedTeam: state.buzzedTeam, timeMs: state.buzzTimes[teamId], stateVersion: state.stateVersion || 0 });
         } else {
@@ -5664,6 +5847,10 @@ if (newCount < 2 || newCount > 6) return;
 
     // --- NGẮT KẾT NỐI -> Xử lý giải phóng đội an toàn (có grace period) ---
     socket.on('disconnect', () => {
+        if (socket._clockProbeInterval) {
+            clearInterval(socket._clockProbeInterval);
+            socket._clockProbeInterval = null;
+        }
         const roomPin = socket.currentRoomPin;
         if (roomPin) {
             const room = roomManager.getRoom(roomPin);

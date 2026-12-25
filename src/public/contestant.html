@@ -1422,8 +1422,48 @@
             });
         }
 
-        // Xử lý đếm ngược thanh thời gian (hỗ trợ cả Câu hỏi phụ tạm dừng & chạy tiếp từ elapsedMs)
-        function startCountdownAnimation(seconds, isBuzzerMode = false, totalSeconds = null) {
+        // === MONOTONIC CLOCK & RTT CALIBRATION (Chống lệch thời gian bấm chuông thực tế) ===
+        let myMeasuredRttMs = null;
+        let myRttSamples = [];
+        let localBuzzerOpenPerfMs = null;
+        let localBuzzerBaseElapsedMs = 0;
+        let localBuzzerOpenToken = null;
+        let countdownRafId = null;
+
+        function recordClientRtt(rtt) {
+            if (typeof rtt !== 'number' || !isFinite(rtt) || rtt < 0 || rtt > 2000) return;
+            myRttSamples.push(Math.round(rtt));
+            if (myRttSamples.length > 5) myRttSamples.shift();
+            const sorted = [...myRttSamples].sort((a, b) => a - b);
+            myMeasuredRttMs = sorted[Math.floor(sorted.length / 2)];
+        }
+        function runClientClockSync() {
+            if (!socket || !socket.connected) return;
+            const t0 = performance.now();
+            socket.emit('syncClock', Date.now(), (res) => {
+                const rtt = performance.now() - t0;
+                recordClientRtt(rtt);
+                if (res && typeof res.measuredRttMs === 'number' && myMeasuredRttMs === null) {
+                    recordClientRtt(res.measuredRttMs);
+                }
+            });
+        }
+        socket.on('clockProbe', (ts, cb) => {
+            if (typeof cb === 'function') cb();
+        });
+        socket.on('connect', () => {
+            setTimeout(runClientClockSync, 200);
+            setTimeout(runClientClockSync, 1000);
+        });
+        setInterval(runClientClockSync, 10000);
+
+        function stopCountdownLoop() {
+            if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+            if (countdownRafId) { cancelAnimationFrame(countdownRafId); countdownRafId = null; }
+        }
+
+        // Xử lý đếm ngược thanh thời gian bằng đồng hồ đơn điệu performance.now() + requestAnimationFrame
+        function startCountdownAnimation(seconds, isBuzzerMode = false, totalSeconds = null, anchorPerfMs = null) {
             if (!isSelected) return;
             const timerBar = document.getElementById('timerBar');
             if (!timerBar) return;
@@ -1431,19 +1471,20 @@
             timerIsBuzzerMode = !!isBuzzerMode;
             timerBar.classList.add('active');
             timerBar.classList.toggle('buzzer-mode', !!isBuzzerMode);
-            let duration = (typeof seconds === 'number' && seconds > 0) ? seconds * 1000 : 5000;
-            let totalDur = (typeof totalSeconds === 'number' && totalSeconds > 0) ? totalSeconds * 1000 : duration;
-            let baseElapsed = Math.max(0, totalDur - duration);
+            const duration = (typeof seconds === 'number' && seconds > 0) ? seconds * 1000 : 5000;
+            const totalDur = (typeof totalSeconds === 'number' && totalSeconds > 0) ? totalSeconds * 1000 : duration;
+            const baseElapsed = Math.max(0, totalDur - duration);
             timerBar.style.width = ((baseElapsed / totalDur) * 100) + '%';
-            let startTime = Date.now();
-            
-            clearInterval(timerInterval);
-            timerInterval = setInterval(() => {
-                let elapsed = Date.now() - startTime;
-                let remaining = Math.max(0, (duration - elapsed) / 1000);
-                let percent = Math.min(100, ((baseElapsed + elapsed) / totalDur) * 100);
-                
-                // Nếu chuông đang mở và là đội được bấm -> cập nhật số giây còn lại trực tiếp lên statusText!
+            const startPerf = (typeof anchorPerfMs === 'number') ? anchorPerfMs : performance.now();
+
+            stopCountdownLoop();
+            let lastStatusTxt = '';
+            const tick = () => {
+                const elapsed = Math.max(0, performance.now() - startPerf);
+                const remaining = Math.max(0, (duration - elapsed) / 1000);
+                const percent = Math.min(100, ((baseElapsed + elapsed) / totalDur) * 100);
+                timerBar.style.width = percent.toFixed(2) + '%';
+
                 if (window.currentState && window.currentState.isBuzzerLocked === false && window.currentState.buzzedTeam === null) {
                     const tb = window.currentState.tieBreak;
                     const isTB = Boolean(tb && tb.active);
@@ -1458,24 +1499,29 @@
                     }
                     const statusText = document.getElementById('statusText');
                     if (canBuzzNow && statusText) {
-                        statusText.textContent = isTB
+                        const nextTxt = isTB
                             ? `⚡ CÂU HỎI PHỤ — CÒN ${remaining.toFixed(1)}S (BẤM NGAY)!`
                             : `🚨 CHUÔNG ĐANG MỞ: ${remaining.toFixed(1)}S (BẤM NGAY)!`;
-                        statusText.style.color = '#34d399';
-                        statusText.style.borderColor = 'rgba(52, 211, 153, 0.7)';
+                        if (nextTxt !== lastStatusTxt) {
+                            lastStatusTxt = nextTxt;
+                            statusText.textContent = nextTxt;
+                            statusText.style.color = '#34d399';
+                            statusText.style.borderColor = 'rgba(52, 211, 153, 0.7)';
+                        }
                     }
                 }
 
                 if (percent >= 100) {
-                    percent = 100;
-                    clearInterval(timerInterval);
-                    setTimeout(() => { 
+                    stopCountdownLoop();
+                    setTimeout(() => {
                         timerBar.classList.remove('active', 'buzzer-mode');
-                        timerBar.style.width = '0%'; 
+                        timerBar.style.width = '0%';
                     }, 500);
+                    return;
                 }
-                timerBar.style.width = percent + '%';
-            }, 50);
+                countdownRafId = requestAnimationFrame(tick);
+            };
+            countdownRafId = requestAnimationFrame(tick);
         }
 
         socket.on('startCountdown', (sec) => startCountdownAnimation(sec, false));
@@ -1483,16 +1529,24 @@
             if (!data) return;
             const totMs = Number(data.totalMs) || 15000;
             const remMs = (typeof data.remainingMs === 'number') ? Math.max(0, Math.min(totMs, data.remainingMs)) : totMs;
-            startCountdownAnimation(Math.max(0.05, remMs / 1000), true, totMs / 1000);
+            const baseEl = (typeof data.elapsedMs === 'number') ? Math.max(0, data.elapsedMs) : Math.max(0, totMs - remMs);
+            const tok = data.buzzToken || ('tb_' + totMs + '_' + remMs);
+            if (localBuzzerOpenToken !== tok || localBuzzerOpenPerfMs === null) {
+                localBuzzerOpenPerfMs = performance.now();
+                localBuzzerBaseElapsedMs = baseEl;
+                localBuzzerOpenToken = tok;
+            }
+            startCountdownAnimation(Math.max(0.05, remMs / 1000), true, totMs / 1000, localBuzzerOpenPerfMs);
         });
         socket.on('pauseCountdown', (data) => {
-            clearInterval(timerInterval);
+            stopCountdownLoop();
             if (data && typeof data.progress === 'number') {
                 const timerBar = document.getElementById('timerBar');
                 if (timerBar) timerBar.style.width = (Math.max(0, Math.min(1, data.progress)) * 100) + '%';
             }
         });
         socket.on('stopCountdown', () => {
+            stopCountdownLoop();
             clearInterval(timerInterval);
             const timerBar = document.getElementById('timerBar');
             if (timerBar) {
@@ -1553,8 +1607,23 @@
             lastBuzzSentToken = token || ('t_' + now);
             lastBuzzSentAt = now;
 
+            // Đo thời gian phản xạ đơn điệu chính xác đến từng mili-giây ngay tại thời điểm chạm nút!
+            const pressPerf = performance.now();
+            let clientReactionMs = null;
+            if (localBuzzerOpenPerfMs !== null && (!token || !localBuzzerOpenToken || localBuzzerOpenToken === token)) {
+                clientReactionMs = Math.max(localBuzzerBaseElapsedMs, Math.round(localBuzzerBaseElapsedMs + Math.max(0, pressPerf - localBuzzerOpenPerfMs)));
+            }
+
             try { if (navigator.vibrate) navigator.vibrate([isLateSignal ? 25 : 60]); } catch(e) {}
-            const payload = { teamId: myTeamId, token: token, clientId: myClientId, pin: roomPin, lateSignal: isLateSignal };
+            const payload = {
+                teamId: myTeamId,
+                token: token,
+                clientId: myClientId,
+                pin: roomPin,
+                lateSignal: isLateSignal,
+                clientReactionMs: clientReactionMs,
+                rttMs: myMeasuredRttMs
+            };
 
             const sendHttpFallback = () => {
                 if (!roomPin) return;
@@ -1838,8 +1907,12 @@
             window.currentState.pendingBuzzerTeam = null;
             if (data && data.buzzToken) window.currentState.buzzToken = data.buzzToken;
             if (data && data.buzzChallenge) window.currentState.buzzChallenge = data.buzzChallenge;
+            const openTok = (data && data.buzzToken) ? data.buzzToken : ('open_' + Date.now());
             if (!data || !data.buzzToken || data.buzzToken !== prevToken) {
                 lastBuzzSentToken = null;
+                localBuzzerOpenPerfMs = performance.now();
+                localBuzzerBaseElapsedMs = (data && typeof data.elapsedMs === 'number') ? Math.max(0, data.elapsedMs) : 0;
+                localBuzzerOpenToken = openTok;
                 if (buzzFallbackTimer) { clearTimeout(buzzFallbackTimer); buzzFallbackTimer = null; }
             }
             if (data && data.isTieBreak) {
@@ -1854,11 +1927,10 @@
             }
             renderBuzzerUI();
             if (!(data && data.isTieBreak)) {
-                const tok = (data && data.buzzToken) ? data.buzzToken : ('open_' + Date.now());
-                if (tok !== lastCountdownToken) {
-                    lastCountdownToken = tok;
+                if (openTok !== lastCountdownToken) {
+                    lastCountdownToken = openTok;
                     const dur = (data && typeof data.duration === 'number' && data.duration > 0) ? data.duration : 5;
-                    startCountdownAnimation(dur, true);
+                    startCountdownAnimation(dur, true, dur, localBuzzerOpenPerfMs);
                 }
             }
         });
@@ -1869,7 +1941,7 @@
                 lastAppliedStateVersion = data.stateVersion;
             }
             if (buzzFallbackTimer) { clearTimeout(buzzFallbackTimer); buzzFallbackTimer = null; }
-            clearInterval(timerInterval);
+            stopCountdownLoop();
             if (!window.currentState) window.currentState = {};
             window.currentState.buzzedTeam = data ? data.buzzedTeam : null;
             window.currentState.pendingBuzzerTeam = null;
@@ -1929,7 +2001,7 @@
                 if (buzzFallbackTimer) { clearTimeout(buzzFallbackTimer); buzzFallbackTimer = null; }
             }
             if (timerIsBuzzerMode && (state.buzzedTeam != null || state.pendingBuzzerTeam != null || state.isBuzzerLocked)) {
-                clearInterval(timerInterval);
+                stopCountdownLoop();
             }
             window.currentState = state;
 
