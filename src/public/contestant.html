@@ -1535,7 +1535,7 @@
             if (st.buzzTimes && typeof st.buzzTimes[myTeamId] === 'number') return false;
             // Cho phép gửi khi chuông đang mở HOẶC đã có đội khác bấm trước đó trong cùng lượt chuông (để Admin & MC ghi nhận đủ tín hiệu đến sau!)
             const isOpen = st.isBuzzerLocked === false && st.buzzedTeam == null && st.pendingBuzzerTeam == null;
-            const isLateAfterWinner = Boolean((st.buzzedTeam != null || st.pendingBuzzerTeam != null) && st.buzzToken);
+            const isLateAfterWinner = Boolean(st.buzzedTeam != null || st.pendingBuzzerTeam != null);
             return isOpen || isLateAfterWinner;
         }
 
@@ -1566,12 +1566,18 @@
                     if (res && typeof res.stateVersion === 'number' && res.stateVersion > lastAppliedStateVersion) {
                         lastAppliedStateVersion = res.stateVersion;
                     }
-                    if (res && res.success && res.buzzedTeam != null && window.currentState) {
-                        window.currentState.buzzedTeam = res.buzzedTeam;
-                        window.currentState.pendingBuzzerTeam = null;
-                        window.currentState.isBuzzerLocked = true;
-                        clearInterval(timerInterval);
-                        renderBuzzerUI();
+                    if (res && res.success && window.currentState) {
+                        if (typeof res.timeMs === 'number') {
+                            if (!window.currentState.buzzTimes) window.currentState.buzzTimes = {};
+                            window.currentState.buzzTimes[myTeamId] = res.timeMs;
+                        }
+                        if (res.buzzedTeam != null) {
+                            window.currentState.buzzedTeam = res.buzzedTeam;
+                            window.currentState.pendingBuzzerTeam = null;
+                            window.currentState.isBuzzerLocked = true;
+                            clearInterval(timerInterval);
+                        }
+                        renderBuzzerUI(true);
                     }
                 }).catch(() => {});
             };
@@ -1589,6 +1595,11 @@
                     if (buzzFallbackTimer) { clearTimeout(buzzFallbackTimer); buzzFallbackTimer = null; }
                     if (ack && typeof ack.stateVersion === 'number' && ack.stateVersion > lastAppliedStateVersion) {
                         lastAppliedStateVersion = ack.stateVersion;
+                    }
+                    if (ack && typeof ack.timeMs === 'number' && window.currentState) {
+                        if (!window.currentState.buzzTimes) window.currentState.buzzTimes = {};
+                        window.currentState.buzzTimes[myTeamId] = ack.timeMs;
+                        renderBuzzerUI(true);
                     }
                 });
             } else {
@@ -1643,6 +1654,7 @@
 
             buzzerContainer.style.display = 'flex';
             statusText.style.display = 'inline-flex';
+            buzzBtn.style.cursor = '';
             if (qBox) {
                 qBox.classList.remove('state-buzz-open', 'state-buzz-won');
             }
@@ -1680,7 +1692,17 @@
                     buzzBtn.classList.remove('success');
                     let buzzedTeamObj = state.teams ? state.teams.find(t => Number(t.id) === Number(state.buzzedTeam)) : null;
                     let buzzedName = buzzedTeamObj ? buzzedTeamObj.name : ('Đội ' + state.buzzedTeam);
-                    btnIcon.innerHTML = `<span class="buzz-icon-emoji">🔒</span><span class="buzz-icon-labels"><span class="buzz-main-label">ĐỘI KHÁC ĐÃ BẤM</span><span class="buzz-sub-label">${buzzedName} giành quyền</span></span>`;
+                    let myLateMs = (state.buzzTimes && typeof state.buzzTimes[myTeamId] === 'number') ? state.buzzTimes[myTeamId] : null;
+                    let winMs = (state.buzzTimes && typeof state.buzzTimes[state.buzzedTeam] === 'number') ? state.buzzTimes[state.buzzedTeam] : null;
+                    let subMsg = `${buzzedName} giành quyền`;
+                    if (myLateMs !== null) {
+                        const mySec = (myLateMs / 1000).toFixed(3) + 's';
+                        const deltaSec = (winMs !== null && myLateMs >= winMs) ? ` (+${((myLateMs - winMs) / 1000).toFixed(3)}s)` : '';
+                        subMsg = `${buzzedName} giành quyền · Bạn: ${mySec}${deltaSec}`;
+                    } else if (canSendBuzzSignal(state)) {
+                        buzzBtn.style.cursor = 'pointer';
+                    }
+                    btnIcon.innerHTML = `<span class="buzz-icon-emoji">🔒</span><span class="buzz-icon-labels"><span class="buzz-main-label">ĐỘI KHÁC ĐÃ BẤM</span><span class="buzz-sub-label">${subMsg}</span></span>`;
                     statusText.textContent = `🔒 ${buzzedName.toUpperCase()} ĐÃ GIÀNH QUYỀN TRẢ LỜI`;
                     statusText.style.color = 'rgba(226, 232, 240, 0.75)';
                     statusText.style.borderColor = 'rgba(148, 163, 184, 0.25)';
