@@ -559,6 +559,33 @@ app.post('/api/room/create', async (req, res) => {
         if (newRoom.error) {
             return res.status(400).json({ success: false, message: newRoom.message });
         }
+        // Nếu người tạo phòng tải sẵn bộ đề lúc tạo phòng -> lưu vào Đề 1 riêng của phòng đó
+        if (newRoom.gameState && newRoom.gameState.questionBank && !Array.isArray(newRoom.gameState.questionBank)) {
+            try {
+                const normBank = normalizeQuestionBankServer(newRoom.gameState.questionBank);
+                const totalUploaded = normBank["10"].length + normBank["20"].length + normBank["40"].length;
+                if (totalUploaded > 0) {
+                    const roomQDir = path.join(basePath, 'questions', `room_${newRoom.pin}`, 'de1');
+                    fs.mkdirSync(roomQDir, { recursive: true });
+                    const tomb = path.join(roomQDir, '.deleted');
+                    if (fs.existsSync(tomb)) { try { fs.unlinkSync(tomb); } catch (_) {} }
+                    const initName = (newRoom.name ? `Bộ đề ${newRoom.name}` : 'Đề 1').slice(0, 140);
+                    fs.writeFileSync(
+                        path.join(roomQDir, 'data.json'),
+                        JSON.stringify({ name: initName, questions: normBank, updatedAt: Date.now() }, null, 2),
+                        'utf8'
+                    );
+                    newRoom.gameState.activeBankSlot = '1';
+                    newRoom.gameState.questionCount = {
+                        "10": normBank["10"].length,
+                        "20": normBank["20"].length,
+                        "40": normBank["40"].length
+                    };
+                }
+            } catch (qErr) {
+                console.warn('[Rooms] Không thể lưu bộ đề khởi tạo cho phòng:', qErr.message);
+            }
+        }
         userManager.audit('ROOM_CREATED', { pin: newRoom.pin, name: newRoom.name, owner: newRoom.ownerUsername || 'guest', ip });
         // Persist immediately: disk + cloud
         await saveRooms();
@@ -730,11 +757,15 @@ app.post('/api/room/buzz', async (req, res) => {
 
         const isTieBreakBuzz = Boolean(state.tieBreak && state.tieBreak.active);
         const maxBuzzWindowMs = isTieBreakBuzz ? ((state.tieBreak.durationMs || 15000) + 1500) : ((state.buzzerDurationMs || 5000) + 1500);
+        const isLiveQuestion = isTieBreakBuzz || Boolean(state.currentQuestion && state.currentQuestion.active && !state.currentQuestion.resolved);
+        const hasWinnerAlready = state.buzzedTeam !== null || state.pendingBuzzerTeam !== null;
+        if (!state.roomPIN && normalizedPin) state.roomPIN = normalizedPin;
 
         let isNewBuzz = false;
-        if (state.buzzerUnlockTime && state.buzzTimes && typeof state.buzzTimes[tid] !== 'number') {
-            let elapsed = Date.now() - state.buzzerUnlockTime;
-            if (elapsed <= maxBuzzWindowMs) {
+        if (isLiveQuestion && state.buzzerUnlockTime && state.buzzTimes && typeof state.buzzTimes[tid] !== 'number') {
+            let elapsed = Math.max(0, Date.now() - state.buzzerUnlockTime);
+            const lateLogLimitMs = hasWinnerAlready ? Math.max(maxBuzzWindowMs, 30000) : maxBuzzWindowMs;
+            if (elapsed <= lateLogLimitMs) {
                 state.buzzTimes[tid] = elapsed;
                 isNewBuzz = true;
             }
@@ -1287,9 +1318,39 @@ function getScopedQuestionsDir(req) {
 
 function resolveValidSetDirName(setIdStr) {
     if (!setIdStr || typeof setIdStr !== 'string') return null;
-    if (/^draft_[a-zA-Z0-9_-]{1,40}$/.test(setIdStr)) return setIdStr;
+    if (/^draft_[a-zA-Z0-9_-]{1,48}$/.test(setIdStr)) return setIdStr;
+    if (/^custom_[a-zA-Z0-9_-]{1,48}$/.test(setIdStr)) return setIdStr;
     if (/^[1-6]$/.test(setIdStr)) return `de${setIdStr}`;
     return null;
+}
+
+function normalizeQuestionBankServer(raw) {
+    const out = { "10": [], "20": [], "40": [] };
+    if (!raw || typeof raw !== 'object') return out;
+    ["10", "20", "40"].forEach(pts => {
+        const list = raw[pts] || raw[Number(pts)] || [];
+        if (!Array.isArray(list)) return;
+        list.forEach((item, idx) => {
+            if (!item || typeof item !== 'object') return;
+            const q = String(item.q || '').replace(/\r\n/g, '\n').trim();
+            const a = String(item.a || '').replace(/\r\n/g, '\n').trim();
+            const vid = String(item.vid || '').trim();
+            if (!q && !a && !vid) return;
+            out[pts].push({
+                stt: item.stt !== undefined && item.stt !== null && String(item.stt).trim() !== '' ? item.stt : (idx + 1),
+                q,
+                a,
+                vid
+            });
+        });
+    });
+    return out;
+}
+
+function writeJsonAtomicSync(filePath, obj) {
+    const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(obj, null, 2), 'utf8');
+    fs.renameSync(tmpPath, filePath);
 }
 
 const ALLOWED_VIDEO_EXTS = new Set(['.mp4', '.webm', '.ogg', '.mov', '.m4v']);
@@ -1811,108 +1872,263 @@ dirs.forEach(d => {
 // REST API: Quản lý ngân hàng câu hỏi
 // =============================================
 
-// Liệt kê các bộ đề đã lưu (tách riêng theo phòng, fallback đọc đề mẫu)
+// Liệt kê các bộ đề đã lưu (tách riêng theo phòng, hỗ trợ 6 ô chính thức + bộ đề tùy chỉnh/nháp + tombstone chống đề ma)
 app.get('/api/questions', (req, res) => {
     if (!verifyAdminHeader(req)) return res.status(401).json({ error: 'Unauthorized' });
     const sets = [];
     const scopedDir = getScopedQuestionsDir(req);
     const sharedDir = path.join(basePath, 'questions');
+    const isRoomScoped = scopedDir !== sharedDir;
     if (!fs.existsSync(scopedDir)) fs.mkdirSync(scopedDir, { recursive: true });
 
     for (let i = 1; i <= 6; i++) {
-        let jsonPath = path.join(scopedDir, `de${i}`, 'data.json');
-        if (!fs.existsSync(jsonPath) && scopedDir !== sharedDir) {
+        const scopedSlotDir = path.join(scopedDir, `de${i}`);
+        const tombstonePath = path.join(scopedSlotDir, '.deleted');
+        const scopedJson = path.join(scopedSlotDir, 'data.json');
+        let jsonPath = null;
+        let isSharedFallback = false;
+
+        if (fs.existsSync(scopedJson)) {
+            jsonPath = scopedJson;
+        } else if (isRoomScoped && !fs.existsSync(tombstonePath)) {
             const fallbackPath = path.join(sharedDir, `de${i}`, 'data.json');
-            if (fs.existsSync(fallbackPath)) jsonPath = fallbackPath;
+            if (fs.existsSync(fallbackPath)) {
+                jsonPath = fallbackPath;
+                isSharedFallback = true;
+            }
         }
-        if (fs.existsSync(jsonPath)) {
+
+        if (jsonPath) {
             try {
-                const data = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
-                const count10 = data.questions?.["10"]?.length || 0;
-                const count20 = data.questions?.["20"]?.length || 0;
-                const count40 = data.questions?.["40"]?.length || 0;
-                sets.push({ id: i.toString(), name: data.name || `Đề ${i}`, isDraft: false, hasData: true, count10, count20, count40 });
+                const raw = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+                const norm = normalizeQuestionBankServer(raw.questions);
+                const count10 = norm["10"].length;
+                const count20 = norm["20"].length;
+                const count40 = norm["40"].length;
+                const totalCount = count10 + count20 + count40;
+                const stat = fs.statSync(jsonPath);
+                sets.push({
+                    id: i.toString(),
+                    name: String(raw.name || `Đề ${i}`).trim() || `Đề ${i}`,
+                    isDraft: false,
+                    isCustom: false,
+                    isSharedFallback,
+                    hasData: totalCount > 0,
+                    count10,
+                    count20,
+                    count40,
+                    totalCount,
+                    updatedAt: raw.updatedAt || stat.mtimeMs || 0
+                });
             } catch (e) {
-                sets.push({ id: i.toString(), name: `Đề ${i}`, isDraft: false, hasData: false });
+                sets.push({ id: i.toString(), name: `Đề ${i}`, isDraft: false, isCustom: false, isSharedFallback: false, hasData: false, count10: 0, count20: 0, count40: 0, totalCount: 0, updatedAt: 0 });
             }
         } else {
-            sets.push({ id: i.toString(), name: `Đề ${i}`, isDraft: false, hasData: false });
+            sets.push({ id: i.toString(), name: `Đề ${i}`, isDraft: false, isCustom: false, isSharedFallback: false, hasData: false, count10: 0, count20: 0, count40: 0, totalCount: 0, updatedAt: 0 });
         }
     }
 
+    const extraSets = [];
     try {
-        const draftDirs = fs.readdirSync(scopedDir).filter(d => d.startsWith('draft_'));
-        for (const d of draftDirs) {
+        const extraDirs = fs.readdirSync(scopedDir).filter(d => d.startsWith('custom_') || d.startsWith('draft_'));
+        for (const d of extraDirs) {
             const jsonPath = path.join(scopedDir, d, 'data.json');
             if (fs.existsSync(jsonPath)) {
                 try {
-                    const data = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
-                    const count10 = data.questions?.["10"]?.length || 0;
-                    const count20 = data.questions?.["20"]?.length || 0;
-                    const count40 = data.questions?.["40"]?.length || 0;
-                    sets.push({ id: d, name: data.name || `Nháp`, isDraft: true, hasData: true, count10, count20, count40 });
+                    const raw = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+                    const norm = normalizeQuestionBankServer(raw.questions);
+                    const count10 = norm["10"].length;
+                    const count20 = norm["20"].length;
+                    const count40 = norm["40"].length;
+                    const totalCount = count10 + count20 + count40;
+                    const stat = fs.statSync(jsonPath);
+                    const isDraft = d.startsWith('draft_');
+                    extraSets.push({
+                        id: d,
+                        name: String(raw.name || (isDraft ? 'Bản Nháp' : 'Bộ đề tùy chỉnh')).trim(),
+                        isDraft,
+                        isCustom: d.startsWith('custom_'),
+                        isSharedFallback: false,
+                        hasData: totalCount > 0,
+                        count10,
+                        count20,
+                        count40,
+                        totalCount,
+                        updatedAt: raw.updatedAt || stat.mtimeMs || 0
+                    });
                 } catch (e) {}
             }
         }
     } catch (e) {}
-    res.json(sets);
+    extraSets.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    res.json([...sets, ...extraSets]);
 });
 
-// Lưu bộ đề (hỗ trợ cả Web Admin theo phòng & Desktop Admin)
+// Lưu bộ đề (hỗ trợ 6 ô chính thức + bộ đề tùy chỉnh + bản nháp, ghi atomic & gỡ tombstone)
 app.post('/api/questions/:setId', (req, res) => {
     if (!verifyAdminHeader(req)) return res.status(401).json({ error: 'Unauthorized' });
-    const setIdStr = req.params.setId;
+    const setIdStr = String(req.params.setId || '').trim();
     const dirName = resolveValidSetDirName(setIdStr);
-    if (!dirName) return res.status(400).json({ error: 'Set ID phải từ 1-6 hoặc bắt đầu bằng draft_' });
+    if (!dirName) return res.status(400).json({ error: 'Set ID phải từ 1-6, hoặc bắt đầu bằng custom_ / draft_' });
+
+    const normQuestions = normalizeQuestionBankServer(req.body && req.body.questions);
+    const count10 = normQuestions["10"].length;
+    const count20 = normQuestions["20"].length;
+    const count40 = normQuestions["40"].length;
+    const totalCount = count10 + count20 + count40;
+    if (totalCount === 0) {
+        return res.status(400).json({ error: 'Bộ đề trống, chưa có câu hỏi nào để lưu!' });
+    }
 
     const scopedDir = getScopedQuestionsDir(req);
     const dirPath = path.join(scopedDir, dirName);
     if (!isPathInsideDir(dirPath, scopedDir)) return res.status(400).json({ error: 'Đường dẫn không hợp lệ' });
     if (!fs.existsSync(dirPath)) fs.mkdirSync(dirPath, { recursive: true });
 
-    fs.writeFileSync(path.join(dirPath, 'data.json'), JSON.stringify(req.body, null, 2), 'utf8');
-    res.json({ success: true, setId: setIdStr });
+    // Gỡ tombstone .deleted nếu slot từng bị xoá trước đó
+    const tombstonePath = path.join(dirPath, '.deleted');
+    if (fs.existsSync(tombstonePath)) {
+        try { fs.unlinkSync(tombstonePath); } catch (_) {}
+    }
+
+    const defaultName = /^[1-6]$/.test(setIdStr)
+        ? `Đề ${setIdStr}`
+        : (setIdStr.startsWith('draft_') ? 'Bản Nháp' : 'Bộ đề tùy chỉnh');
+    const cleanName = String((req.body && req.body.name) || '').trim().slice(0, 140) || defaultName;
+    const updatedAt = Date.now();
+
+    writeJsonAtomicSync(path.join(dirPath, 'data.json'), {
+        name: cleanName,
+        questions: normQuestions,
+        updatedAt
+    });
+    res.json({ success: true, setId: setIdStr, name: cleanName, count10, count20, count40, totalCount, updatedAt });
 });
 
-// Đọc bộ đề
+// Đổi tên bộ đề trực tiếp (không làm ảnh hưởng đề mẫu dùng chung của phòng khác)
+app.patch('/api/questions/:setId/rename', (req, res) => {
+    if (!verifyAdminHeader(req)) return res.status(401).json({ error: 'Unauthorized' });
+    const setIdStr = String(req.params.setId || '').trim();
+    const dirName = resolveValidSetDirName(setIdStr);
+    if (!dirName) return res.status(400).json({ error: 'Set ID không hợp lệ' });
+
+    const newName = String((req.body && req.body.name) || '').trim().slice(0, 140);
+    if (!newName) return res.status(400).json({ error: 'Tên bộ đề không được để trống!' });
+
+    const scopedDir = getScopedQuestionsDir(req);
+    const sharedDir = path.join(basePath, 'questions');
+    const isRoomScoped = scopedDir !== sharedDir;
+    const scopedSlotDir = path.join(scopedDir, dirName);
+    if (!isPathInsideDir(scopedSlotDir, scopedDir)) return res.status(400).json({ error: 'Đường dẫn không hợp lệ' });
+
+    const tombstonePath = path.join(scopedSlotDir, '.deleted');
+    const scopedJson = path.join(scopedSlotDir, 'data.json');
+    let srcJson = null;
+
+    if (fs.existsSync(scopedJson)) {
+        srcJson = scopedJson;
+    } else if (isRoomScoped && !fs.existsSync(tombstonePath)) {
+        const fallbackPath = path.join(sharedDir, dirName, 'data.json');
+        if (fs.existsSync(fallbackPath)) srcJson = fallbackPath;
+    }
+
+    if (!srcJson) return res.status(404).json({ error: 'Bộ đề không tồn tại hoặc chưa có dữ liệu' });
+
+    try {
+        const raw = JSON.parse(fs.readFileSync(srcJson, 'utf8'));
+        const normQuestions = normalizeQuestionBankServer(raw.questions);
+        if (!fs.existsSync(scopedSlotDir)) fs.mkdirSync(scopedSlotDir, { recursive: true });
+        if (fs.existsSync(tombstonePath)) { try { fs.unlinkSync(tombstonePath); } catch (_) {} }
+        const updatedAt = Date.now();
+        writeJsonAtomicSync(scopedJson, {
+            name: newName,
+            questions: normQuestions,
+            updatedAt
+        });
+        res.json({ success: true, setId: setIdStr, name: newName, updatedAt });
+    } catch (e) {
+        res.status(500).json({ error: 'Lỗi khi đổi tên bộ đề: ' + e.message });
+    }
+});
+
+// Đọc bộ đề (tôn trọng tombstone .deleted trên Web Room)
 app.get('/api/questions/:setId', (req, res) => {
     if (!verifyAdminHeader(req)) return res.status(401).json({ error: 'Unauthorized' });
-    const setIdStr = req.params.setId;
+    const setIdStr = String(req.params.setId || '').trim();
     const dirName = resolveValidSetDirName(setIdStr);
     if (!dirName) return res.status(400).json({ error: 'Set ID không hợp lệ' });
 
     const scopedDir = getScopedQuestionsDir(req);
     const sharedDir = path.join(basePath, 'questions');
-    let jsonPath = path.join(scopedDir, dirName, 'data.json');
-    if (!fs.existsSync(jsonPath) && scopedDir !== sharedDir) {
+    const isRoomScoped = scopedDir !== sharedDir;
+    const scopedSlotDir = path.join(scopedDir, dirName);
+    if (!isPathInsideDir(scopedSlotDir, scopedDir)) return res.status(400).json({ error: 'Đường dẫn không hợp lệ' });
+
+    const tombstonePath = path.join(scopedSlotDir, '.deleted');
+    const scopedJson = path.join(scopedSlotDir, 'data.json');
+    let jsonPath = null;
+
+    if (fs.existsSync(scopedJson)) {
+        jsonPath = scopedJson;
+    } else if (isRoomScoped && !fs.existsSync(tombstonePath)) {
         const fallbackPath = path.join(sharedDir, dirName, 'data.json');
         if (fs.existsSync(fallbackPath)) jsonPath = fallbackPath;
     }
-    if (!fs.existsSync(jsonPath)) return res.status(404).json({ error: 'Chưa có dữ liệu' });
+    if (!jsonPath) return res.status(404).json({ error: 'Chưa có dữ liệu' });
 
     try {
         const data = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
-        res.json(data);
+        const normQuestions = normalizeQuestionBankServer(data.questions);
+        res.json({
+            name: String(data.name || setIdStr).trim(),
+            questions: normQuestions,
+            updatedAt: data.updatedAt || 0
+        });
     } catch (e) {
         res.status(500).json({ error: 'Lỗi đọc file' });
     }
 });
 
-// Xóa bộ đề (Chính thức & Nháp)
+// Xóa bộ đề (Chính thức 1-6 ghi tombstone cho phòng Web để không hiện lại đề mẫu; Tùy chỉnh & Nháp xoá hẳn thư mục)
 app.delete('/api/questions/:setId', (req, res) => {
     if (!verifyAdminHeader(req)) return res.status(401).json({ error: 'Unauthorized' });
-    const setIdStr = req.params.setId;
+    const setIdStr = String(req.params.setId || '').trim();
     const dirName = resolveValidSetDirName(setIdStr);
     if (!dirName) return res.status(400).json({ error: 'Set ID không hợp lệ' });
 
     const scopedDir = getScopedQuestionsDir(req);
+    const sharedDir = path.join(basePath, 'questions');
+    const isRoomScoped = scopedDir !== sharedDir;
     const dirPath = path.join(scopedDir, dirName);
     if (!isPathInsideDir(dirPath, scopedDir)) return res.status(400).json({ error: 'Đường dẫn không hợp lệ' });
-    
-    if (fs.existsSync(dirPath)) {
+
+    if (isRoomScoped && /^[1-6]$/.test(setIdStr)) {
+        if (!fs.existsSync(dirPath)) fs.mkdirSync(dirPath, { recursive: true });
+        const dataJson = path.join(dirPath, 'data.json');
+        if (fs.existsSync(dataJson)) {
+            try { fs.unlinkSync(dataJson); } catch (_) {}
+        }
+        fs.writeFileSync(path.join(dirPath, '.deleted'), String(Date.now()), 'utf8');
+    } else if (fs.existsSync(dirPath)) {
         fs.rmSync(dirPath, { recursive: true, force: true });
     }
-    res.json({ success: true });
+
+    // Nếu bộ đề vừa xoá đang là activeBankSlot của phòng này -> clear activeBankSlot
+    const rawPin = req.headers['x-room-pin'];
+    if (rawPin) {
+        const cleanPin = rawPin.toString().trim().replace(/\D/g, '').padStart(6, '0');
+        const room = roomManager.getRoom(cleanPin);
+        if (room && room.gameState && String(room.gameState.activeBankSlot || '') === setIdStr) {
+            room.gameState.activeBankSlot = null;
+            scheduleSaveRooms(150);
+            io.to(cleanPin).emit('updateState', getSafeState(room.gameState, 'admin'));
+        }
+    } else if (String(gameState.activeBankSlot || '') === setIdStr) {
+        gameState.activeBankSlot = null;
+        saveStateToDiskSync();
+    }
+
+    res.json({ success: true, setId: setIdStr });
 });
 
 // =============================================
@@ -4163,8 +4379,13 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
 
     socket.on('setActiveBankSlot', (slotId) => {
         const state = getActiveState(socket);
-state.activeBankSlot = slotId;
-        saveStateToDiskSync();
+        const cleanSlot = (slotId && typeof slotId === 'object') ? (slotId.slotId ?? null) : (slotId || null);
+        state.activeBankSlot = cleanSlot ? String(cleanSlot) : null;
+        if (socket.currentRoomPin) {
+            scheduleSaveRooms(150);
+        } else {
+            saveStateToDiskSync();
+        }
         broadcastState(socket);
     });
 
@@ -5275,11 +5496,14 @@ if (newCount < 2 || newCount > 6) return;
         }
 
         const maxBuzzWindowMs = isTieBreakBuzz ? ((state.tieBreak.durationMs || 15000) + 1500) : ((state.buzzerDurationMs || 5000) + 1500);
+        const isLiveQuestion = isTieBreakBuzz || Boolean(state.currentQuestion && state.currentQuestion.active && !state.currentQuestion.resolved);
+        const hasWinnerAlready = state.buzzedTeam !== null || state.pendingBuzzerTeam !== null;
 
         let isNewBuzz = false;
-        if (state.buzzerUnlockTime && state.buzzTimes && typeof state.buzzTimes[teamId] !== 'number') {
-            let elapsed = Date.now() - state.buzzerUnlockTime;
-            if (elapsed <= maxBuzzWindowMs) {
+        if (isLiveQuestion && state.buzzerUnlockTime && state.buzzTimes && typeof state.buzzTimes[teamId] !== 'number') {
+            let elapsed = Math.max(0, Date.now() - state.buzzerUnlockTime);
+            const lateLogLimitMs = hasWinnerAlready ? Math.max(maxBuzzWindowMs, 30000) : maxBuzzWindowMs;
+            if (elapsed <= lateLogLimitMs) {
                 state.buzzTimes[teamId] = elapsed;
                 isNewBuzz = true;
             }
@@ -5547,7 +5771,18 @@ state.showOverallScoreboard = show;
 
     socket.on('setQuestionCount', (counts) => {
         const state = getActiveState(socket);
-state.questionCount = counts;
+        if (counts && typeof counts === 'object') {
+            state.questionCount = {
+                "10": Math.max(0, parseInt(counts["10"], 10) || 0),
+                "20": Math.max(0, parseInt(counts["20"], 10) || 0),
+                "40": Math.max(0, parseInt(counts["40"], 10) || 0)
+            };
+        }
+        if (socket.currentRoomPin) {
+            scheduleSaveRooms(150);
+        } else {
+            saveStateToDiskSync();
+        }
         broadcastState(socket);
     });
 

@@ -190,8 +190,35 @@ class RoomManager {
         if (theme) {
             roomData.gameState.theme = theme;
         }
-        if (questions && Array.isArray(questions)) {
-            roomData.gameState.questionBank = questions;
+        if (questions && typeof questions === 'object') {
+            if (Array.isArray(questions)) {
+                roomData.gameState.questionBank = questions;
+            } else {
+                const normBank = { "10": [], "20": [], "40": [] };
+                ["10", "20", "40"].forEach(pts => {
+                    const arr = questions[pts] || questions[Number(pts)] || [];
+                    if (Array.isArray(arr)) {
+                        normBank[pts] = arr
+                            .filter(it => it && typeof it === 'object' && String(it.q || '').trim())
+                            .map((it, idx) => ({
+                                stt: it.stt || (idx + 1),
+                                q: String(it.q || '').trim(),
+                                a: String(it.a || '').trim(),
+                                vid: String(it.vid || '').trim()
+                            }));
+                    }
+                });
+                const totalQ = normBank["10"].length + normBank["20"].length + normBank["40"].length;
+                if (totalQ > 0) {
+                    roomData.gameState.questionBank = normBank;
+                    roomData.gameState.questionCount = {
+                        "10": normBank["10"].length,
+                        "20": normBank["20"].length,
+                        "40": normBank["40"].length
+                    };
+                    roomData.gameState.activeBankSlot = '1';
+                }
+            }
         }
 
         this.rooms.set(cleanPin, roomData);

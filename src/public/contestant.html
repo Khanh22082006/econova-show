@@ -1517,13 +1517,35 @@
             buzzBtn.addEventListener('mousedown', handleBuzz);
         }
 
+        function canSendBuzzSignal(st) {
+            if (!st || myTeamId === null || isBanned) return false;
+            const isTb = Boolean(st.tieBreak && st.tieBreak.active);
+            const isLiveQ = isTb || Boolean(st.currentQuestion && st.currentQuestion.active && !st.currentQuestion.resolved);
+            if (!isLiveQ) return false;
+            // Đội chính không bấm chuông câu của mình
+            if (!isTb && st.currentQuestion && st.currentQuestion.mainTeamId != null && Number(st.currentQuestion.mainTeamId) === Number(myTeamId)) {
+                return false;
+            }
+            if (isTb) {
+                const elig = Array.isArray(st.tieBreak.eligibleTeamIds) ? st.tieBreak.eligibleTeamIds.map(Number) : [];
+                const elim = Array.isArray(st.tieBreak.eliminatedTeamIds) ? st.tieBreak.eliminatedTeamIds.map(Number) : [];
+                if (!elig.includes(Number(myTeamId)) || elim.includes(Number(myTeamId))) return false;
+            }
+            // Nếu đã có bản ghi thời gian bấm của đội mình trong lượt chuông này rồi thì không gửi trùng
+            if (st.buzzTimes && typeof st.buzzTimes[myTeamId] === 'number') return false;
+            // Cho phép gửi khi chuông đang mở HOẶC đã có đội khác bấm trước đó trong cùng lượt chuông (để Admin & MC ghi nhận đủ tín hiệu đến sau!)
+            const isOpen = st.isBuzzerLocked === false && st.buzzedTeam == null && st.pendingBuzzerTeam == null;
+            const isLateAfterWinner = Boolean((st.buzzedTeam != null || st.pendingBuzzerTeam != null) && st.buzzToken);
+            return isOpen || isLateAfterWinner;
+        }
+
         function tryBuzz() {
             const st = window.currentState;
-            if (st && (st.isBuzzerLocked || st.buzzedTeam != null || st.pendingBuzzerTeam != null)) {
+            if (!canSendBuzzSignal(st)) {
                 return;
             }
-            if (myTeamId === null || isBanned) return;
 
+            const isLateSignal = Boolean(st.isBuzzerLocked || st.buzzedTeam != null || st.pendingBuzzerTeam != null);
             const token = st ? st.buzzToken : null;
             const now = Date.now();
             if (token && lastBuzzSentToken === token) return;
@@ -1531,8 +1553,8 @@
             lastBuzzSentToken = token || ('t_' + now);
             lastBuzzSentAt = now;
 
-            try { if (navigator.vibrate) navigator.vibrate([60]); } catch(e) {}
-            const payload = { teamId: myTeamId, token: token, clientId: myClientId, pin: roomPin };
+            try { if (navigator.vibrate) navigator.vibrate([isLateSignal ? 25 : 60]); } catch(e) {}
+            const payload = { teamId: myTeamId, token: token, clientId: myClientId, pin: roomPin, lateSignal: isLateSignal };
 
             const sendHttpFallback = () => {
                 if (!roomPin) return;
@@ -1577,7 +1599,7 @@
         window.addEventListener('keydown', (e) => {
             if (e.repeat) return;
             if (e.code === 'Space' || e.key === ' ' || e.code === 'Enter') {
-                if (window.currentState && window.currentState.isBuzzerLocked === false && window.currentState.buzzedTeam == null && window.currentState.pendingBuzzerTeam == null && !isBanned) {
+                if (canSendBuzzSignal(window.currentState)) {
                     e.preventDefault();
                     tryBuzz(e);
                 }

@@ -1,12 +1,13 @@
 /**
- * ECONOVA SHOW — SMART EXCEL / CSV / JSON IMPORT & PREVIEW MODAL
+ * ECONOVA SHOW — SMART EXCEL / CSV / JSON IMPORT & UNIFIED BANK EDITOR MODAL
  * Uses unified EconovaExcelParser (excel_parser.js) + Obsidian Aurora Glass UI
- * Fixed Web Cloud multi-layer authentication headers (Bearer + X-Admin-Pin + X-Room-Pin)
+ * Single-source-of-truth with admin.html (window.questionBank, applyLoadedQuestionBank, loadSlots)
  */
 
 let parsedExcelData = { 10: [], 20: [], 40: [] };
 let lastParseReport = null;
 let lastImportedFileName = '';
+let previewModalMode = 'import'; // 'import' | 'edit_bank'
 let currentPage = 1;
 const ROWS_PER_PAGE = 50;
 let flattenedData = [];
@@ -30,11 +31,11 @@ document.addEventListener('DOMContentLoaded', () => {
     <div id="excelPreviewModal" style="display:none; position:fixed; inset:0; background:rgba(2,6,23,0.82); backdrop-filter:blur(8px); z-index:9950; justify-content:center; align-items:center; padding:14px;">
         <div style="background:#0b101d; border:1px solid rgba(99,102,241,0.35); box-shadow:0 24px 60px rgba(0,0,0,0.7); width:min(1320px, 96vw); height:min(90vh, 860px); border-radius:16px; display:flex; flex-direction:column; padding:14px 18px; box-sizing:border-box; color:#f1f5f9;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; padding-bottom:10px; border-bottom:1px solid rgba(148,163,184,0.16); flex-wrap:wrap;">
-                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                    <h2 style="margin:0; border:none; padding:0; font-size:15px; color:#67e8f9;">📊 Preview &amp; Chỉnh Sửa Bộ Đề Nhập Vào</h2>
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; min-width:0; flex:1;">
+                    <h2 id="excelPreviewModalTitle" style="margin:0; border:none; padding:0; font-size:15px; color:#67e8f9; white-space:nowrap;">📊 Preview &amp; Chỉnh Sửa Bộ Đề</h2>
                     <span id="excelStatsChips" style="display:inline-flex; gap:6px; flex-wrap:wrap;"></span>
                 </div>
-                <div style="display:flex; gap:6px; align-items:center;">
+                <div style="display:flex; gap:6px; align-items:center; flex-shrink:0;">
                     <button type="button" class="btn-secondary" onclick="exportPreviewToXlsx()" title="Xuất bộ đề này thành file Excel chuẩn">📤 Xuất .xlsx</button>
                     <button type="button" class="btn-secondary" onclick="document.getElementById('excelPreviewModal').style.display='none'">✕ Đóng</button>
                 </div>
@@ -43,15 +44,16 @@ document.addEventListener('DOMContentLoaded', () => {
             <div id="excelDetectBanner" style="display:none; margin-bottom:10px; padding:8px 12px; border-radius:10px; background:rgba(6,182,212,0.1); border:1px solid rgba(6,182,212,0.32); font-size:12px; color:#bae6fd; line-height:1.45;"></div>
 
             <div style="margin-bottom:10px; display:flex; align-items:center; gap:7px; flex-wrap:wrap; background:rgba(8,12,22,0.75); padding:8px 10px; border-radius:10px; border:1px solid rgba(148,163,184,0.15);">
-                <button type="button" class="btn-blue" onclick="applyParsedImmediately()" style="padding:7px 13px;">⚡ NẠP DÙNG NGAY</button>
+                <button type="button" id="btnPreviewApplyNow" class="btn-blue" onclick="applyParsedImmediately()" style="padding:7px 13px;">⚡ NẠP DÙNG NGAY</button>
                 <button type="button" class="btn-green" onclick="saveParsedData('draft')" style="padding:7px 11px;">💾 Lưu Nháp</button>
                 <div style="width:1px; height:24px; background:rgba(148,163,184,0.22); margin:0 2px;"></div>
-                <select id="previewSaveSlot" style="width:auto; min-width:86px; margin:0; padding:6px 9px;">
+                <select id="previewSaveSlot" style="width:auto; min-width:170px; max-width:290px; margin:0; padding:6px 9px;">
                     <option value="1">Đề 1</option><option value="2">Đề 2</option><option value="3">Đề 3</option>
                     <option value="4">Đề 4</option><option value="5">Đề 5</option><option value="6">Đề 6</option>
+                    <option value="__new_custom__">➕ Tạo bộ đề mới (Tùy chỉnh)</option>
                 </select>
-                <input type="text" id="previewSaveName" placeholder="Tên bộ đề (VD: Vòng Chung Kết)" style="flex:1; min-width:170px; margin:0; padding:6px 10px;">
-                <button type="button" class="btn-orange" onclick="saveParsedData('official')" style="padding:7px 13px;">💾 Lưu Chính Thức</button>
+                <input type="text" id="previewSaveName" placeholder="Tên bộ đề (VD: Vòng Chung Kết)" maxlength="140" style="flex:1; min-width:170px; margin:0; padding:6px 10px;">
+                <button type="button" id="btnPreviewSaveOfficial" class="btn-orange" onclick="saveParsedData('official')" style="padding:7px 13px;">💾 Lưu Lên Server</button>
             </div>
 
             <div style="flex:1; overflow:auto; background:rgba(8,12,22,0.72); border:1px solid rgba(148,163,184,0.16); border-radius:10px;">
@@ -74,8 +76,10 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
 
             <div style="margin-top:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-                <div style="display:flex; gap:7px; align-items:center;">
-                    <button type="button" class="btn-secondary" onclick="addBlankPreviewRow()">➕ Thêm câu</button>
+                <div style="display:flex; gap:7px; align-items:center; flex-wrap:wrap;">
+                    <button type="button" class="btn-secondary" onclick="addBlankPreviewRow(10)">➕ Thêm câu 10đ</button>
+                    <button type="button" class="btn-secondary" onclick="addBlankPreviewRow(20)">➕ Thêm câu 20đ</button>
+                    <button type="button" class="btn-secondary" onclick="addBlankPreviewRow(40)">➕ Thêm câu 40đ</button>
                     <button type="button" class="btn-danger-ghost" onclick="deleteSelectedRows()">🗑️ Xóa dòng đã chọn</button>
                 </div>
                 <div id="paginationControls" style="color:#cbd5e1; display:flex; gap:8px; align-items:center; font-size:12px;"></div>
@@ -87,6 +91,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
     overrideAdminExcelLogic();
 });
+
+function syncPreviewSlotDropdown(preferredSlotId) {
+    const sel = document.getElementById('previewSaveSlot');
+    if (!sel) return;
+    if (typeof window.populateBankSlotSelect === 'function' && Array.isArray(window.savedBankSetsCache) && window.savedBankSetsCache.length > 0) {
+        window.populateBankSlotSelect(sel, window.savedBankSetsCache, preferredSlotId);
+    } else if (preferredSlotId) {
+        const hasOpt = Array.from(sel.options).some(o => o.value === String(preferredSlotId));
+        if (hasOpt) sel.value = String(preferredSlotId);
+    }
+}
 
 function overrideAdminExcelLogic() {
     window.loadExcel = function () {
@@ -150,53 +165,54 @@ function overrideAdminExcelLogic() {
         inputEl.value = '';
     };
 
-    window.loadSlots = function () {
-        fetch('/api/questions', { headers: getExcelAuthHeaders() })
-            .then(r => r.json())
-            .then(sets => {
-                if (!Array.isArray(sets)) return;
-                const grid = document.getElementById('slotGrid');
-                if (!grid) return;
-                grid.innerHTML = '';
-                sets.forEach(s => {
-                    let displayName = s.name;
-                    let i18nAttr = '';
-                    if (/^(Đề|Set)\s\d$/.test(displayName)) {
-                        i18nAttr = `data-i18n="adm_bank_slot_${s.id}"`;
-                        const language = document.getElementById('settingLanguage') ? document.getElementById('settingLanguage').value : 'vi';
-                        displayName = (typeof t === 'function') ? t('adm_save_name_prefix', language) + s.id : displayName;
-                    }
+    window.openUnifiedBankEditor = async function () {
+        const bank = window.questionBank || { 10: [], 20: [], 40: [] };
+        const total = (bank[10]?.length || 0) + (bank[20]?.length || 0) + (bank[40]?.length || 0);
+        if (total === 0) {
+            if (!confirm('Hiện chưa có câu hỏi nào trong bộ đề hiện tại. Bạn có muốn mở trình soạn thảo để tạo câu hỏi mới thủ công không?')) {
+                return;
+            }
+        }
 
-                    const tag = s.isDraft ? `<span style="background:#f59e0b; color:#0b101d; padding:1px 5px; border-radius:4px; font-size:9.5px; margin-left:4px; font-weight:800;">NHÁP</span>` : '';
+        previewModalMode = 'edit_bank';
+        lastParseReport = null;
+        lastImportedFileName = '';
 
-                    grid.innerHTML += `
-                        <div class="slot-card ${s.hasData ? 'has-data' : ''}" style="position:relative; padding-top:24px;">
-                            ${s.hasData ? `<button type="button" class="btn-danger-ghost" style="position:absolute; top:4px; right:4px; padding:2px 6px; font-size:10px;" onclick="deleteSet('${s.id}')">✕</button>` : ''}
-                            <h4 ${i18nAttr} style="margin:0 0 4px 0; font-size:12px;">${escapeHtml(displayName)} ${tag}</h4>
-                            <small style="font-size:11px;">${s.hasData ? (typeof t === 'function' ? t('adm_slot_txt', window.currentGlobalLang) : '10đ:{10} · 20đ:{20} · 40đ:{40}').replace('{10}', s.count10).replace('{20}', s.count20).replace('{40}', s.count40) : (typeof t === 'function' ? t('adm_slot_empty', window.currentGlobalLang) : 'Trống')}</small><br>
-                            <button type="button" class="btn-green" style="margin-top:6px; padding:4px 6px; font-size:11px; width:100%; ${s.hasData ? '' : 'opacity:0.3; pointer-events:none;'}"
-                                    onclick="loadFromSlot('${s.id}')">${typeof t === 'function' ? t('adm_slot_btn', window.currentGlobalLang) : 'Tải'}</button>
-                        </div>
-                    `;
+        parsedExcelData = { 10: [], 20: [], 40: [] };
+        [10, 20, 40].forEach(pts => {
+            const arr = bank[pts] || bank[String(pts)] || [];
+            arr.forEach((item, idx) => {
+                parsedExcelData[pts].push({
+                    id: `edit_${pts}_${idx}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                    stt: item.stt !== undefined && item.stt !== null ? String(item.stt) : String(idx + 1),
+                    q: String(item.q || ''),
+                    a: String(item.a || ''),
+                    vid: String(item.vid || ''),
+                    isValid: Boolean(String(item.q || '').trim())
                 });
-            })
-            .catch(err => console.error('loadSlots error:', err));
-    };
+            });
+        });
 
-    window.deleteSet = function (setId) {
-        if (!confirm('Bạn có chắc chắn muốn xóa bộ đề này? (Không thể hoàn tác)')) return;
-        fetch(`/api/questions/${encodeURIComponent(setId)}`, {
-            method: 'DELETE',
-            headers: getExcelAuthHeaders()
-        })
-            .then(r => {
-                if (!r.ok) throw new Error('Không có quyền hoặc lỗi server (' + r.status + ')');
-                return r.json();
-            })
-            .then(() => {
-                window.loadSlots();
-            })
-            .catch(e => alert('Lỗi khi xóa bộ đề: ' + e.message));
+        if (typeof window.loadSlots === 'function' && (!Array.isArray(window.savedBankSetsCache) || window.savedBankSetsCache.length === 0)) {
+            await window.loadSlots();
+        }
+
+        const currentSlot = (typeof window.activeBankSlotId !== 'undefined' && window.activeBankSlotId) ? String(window.activeBankSlotId) : '';
+        const currentName = (typeof window.activeBankName !== 'undefined' && window.activeBankName) ? String(window.activeBankName) : '';
+        const isValidSlot = /^[1-6]$/.test(currentSlot) || /^(custom|draft)_[a-zA-Z0-9_-]{1,48}$/.test(currentSlot);
+
+        syncPreviewSlotDropdown(isValidSlot ? currentSlot : '1');
+        const nameInput = document.getElementById('previewSaveName');
+        if (nameInput) nameInput.value = currentName || (isValidSlot && /^[1-6]$/.test(currentSlot) ? `Đề ${currentSlot}` : '');
+
+        const titleEl = document.getElementById('excelPreviewModalTitle');
+        if (titleEl) titleEl.textContent = '✏️ Chỉnh Sửa Ngân Hàng Đề Đang Nạp';
+        const btnApply = document.getElementById('btnPreviewApplyNow');
+        if (btnApply) btnApply.textContent = '⚡ ÁP DỤNG TẠM';
+        const btnSave = document.getElementById('btnPreviewSaveOfficial');
+        if (btnSave) btnSave.textContent = '💾 LƯU THAY ĐỔI LÊN SERVER';
+
+        openPreviewModal();
     };
 
     window.exportCurrentBankToXlsx = function () {
@@ -206,7 +222,9 @@ function overrideAdminExcelLogic() {
             return;
         }
         try {
-            window.EconovaExcelParser.exportQuestionBankToXlsx(bank, 'ECONOVA_Bo_De_Xuat.xlsx', window.XLSX);
+            const rawName = (typeof window.activeBankName !== 'undefined' && window.activeBankName) ? window.activeBankName : 'ECONOVA_Bo_De_Xuat';
+            const safeName = String(rawName).trim().replace(/[^\w\sÀ-ỹ\-]/g, '_') + '.xlsx';
+            window.EconovaExcelParser.exportQuestionBankToXlsx(bank, safeName, window.XLSX);
         } catch (err) {
             alert('Lỗi xuất Excel: ' + err.message);
         }
@@ -214,13 +232,22 @@ function overrideAdminExcelLogic() {
 }
 
 function handleParsedReport(report, fileName) {
+    previewModalMode = 'import';
     lastParseReport = report;
     parsedExcelData = report.questions;
-    const baseName = String(fileName || '').replace(/\.(xlsx|xls|csv|tsv|json)$/i, '');
+
+    const titleEl = document.getElementById('excelPreviewModalTitle');
+    if (titleEl) titleEl.textContent = '📊 Preview & Chỉnh Sửa Bộ Đề Nhập Vào';
+    const btnApply = document.getElementById('btnPreviewApplyNow');
+    if (btnApply) btnApply.textContent = '⚡ NẠP DÙNG NGAY';
+    const btnSave = document.getElementById('btnPreviewSaveOfficial');
+    if (btnSave) btnSave.textContent = '💾 Lưu Lên Server';
+
+    // Luôn cập nhật tên file mới nhập (không giữ tên cũ từ lần import trước!)
+    const baseName = String(fileName || '').replace(/\.(xlsx|xls|csv|tsv|json)$/i, '').trim().slice(0, 140);
     const nameInput = document.getElementById('previewSaveName');
-    if (nameInput && !nameInput.value.trim() && baseName) {
-        nameInput.value = baseName;
-    }
+    if (nameInput) nameInput.value = baseName;
+
     checkConflictsBeforePreview();
 }
 
@@ -228,7 +255,13 @@ function checkConflictsBeforePreview() {
     fetch('/api/questions', { headers: getExcelAuthHeaders() })
         .then(r => (r.ok ? r.json() : []))
         .then(sets => {
-            if (!Array.isArray(sets)) { openPreviewModal(); return; }
+            if (Array.isArray(sets)) {
+                window.savedBankSetsCache = sets;
+                syncPreviewSlotDropdown();
+            } else {
+                openPreviewModal();
+                return;
+            }
             const fetchPromises = sets.filter(s => s.hasData).map(s =>
                 fetch(`/api/questions/${encodeURIComponent(s.id)}`, { headers: getExcelAuthHeaders() })
                     .then(r => (r.ok ? r.json() : null))
@@ -239,7 +272,7 @@ function checkConflictsBeforePreview() {
                 let conflictName = null;
                 const currentStr = JSON.stringify(cleanParsedData(parsedExcelData));
                 for (const res of results) {
-                    if (res && JSON.stringify(res.data) === currentStr) {
+                    if (res && JSON.stringify(cleanParsedData(res.data || {})) === currentStr) {
                         conflictName = res.name;
                         break;
                     }
@@ -259,13 +292,18 @@ function checkConflictsBeforePreview() {
 function cleanParsedData(data) {
     const clone = { 10: [], 20: [], 40: [] };
     for (const pts of [10, 20, 40]) {
-        const list = data[pts] || [];
+        const list = (data && (data[pts] || data[String(pts)])) || [];
         list.forEach((item, idx) => {
+            if (!item || typeof item !== 'object') return;
+            const q = String(item.q || '').replace(/\r\n/g, '\n').trim();
+            const a = String(item.a || '').replace(/\r\n/g, '\n').trim();
+            const vid = String(item.vid || '').trim();
+            if (!q && !a && !vid) return;
             clone[pts].push({
-                stt: item.stt || (idx + 1),
-                q: String(item.q || '').trim(),
-                a: String(item.a || '').trim(),
-                vid: String(item.vid || '').trim()
+                stt: item.stt !== undefined && item.stt !== null && String(item.stt).trim() !== '' ? item.stt : (idx + 1),
+                q,
+                a,
+                vid
             });
         });
     }
@@ -290,6 +328,12 @@ function renderDetectBanner() {
     }
 
     if (!banner) return;
+    if (previewModalMode === 'edit_bank') {
+        const activeLabel = (typeof window.activeBankName !== 'undefined' && window.activeBankName) ? window.activeBankName : 'Bộ đề đang nạp';
+        banner.innerHTML = `<div>✏️ <b>Chế độ chỉnh sửa trực tiếp:</b> Đang mở bộ đề <b>${escapeHtml(activeLabel)}</b>. Bạn có thể sửa nội dung nhiều dòng, đổi gói điểm, thêm/xoá câu rồi bấm <b>💾 LƯU THAY ĐỔI LÊN SERVER</b> để cập nhật vĩnh viễn.</div>`;
+        banner.style.display = 'block';
+        return;
+    }
     if (!lastParseReport) {
         banner.style.display = 'none';
         return;
@@ -333,6 +377,10 @@ function renderPreviewTable() {
     const end = start + ROWS_PER_PAGE;
     const pageData = flattenedData.slice(start, end);
 
+    if (pageData.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="padding:24px; text-align:center; color:#94a3b8;">Chưa có câu hỏi nào. Bấm <b>➕ Thêm câu</b> ở góc dưới để thêm câu hỏi mới.</td></tr>`;
+    }
+
     pageData.forEach(item => {
         const errStyle = item.isValid ? '' : 'background:rgba(244,63,94,0.18);';
         const rowHtml = `
@@ -347,13 +395,13 @@ function renderPreviewTable() {
                 </td>
                 <td style="padding:6px; text-align:center; color:#94a3b8;">${escapeHtml(String(item.stt))}</td>
                 <td style="padding:6px;">
-                    <textarea rows="2" onchange="editPreviewField('${escapeHtml(item.id)}', ${item.pts}, 'q', this.value)" style="margin:0; padding:5px 7px; font-size:12px; resize:vertical; min-height:42px;">${escapeHtml(item.q)}</textarea>
+                    <textarea rows="2" oninput="editPreviewField('${escapeHtml(item.id)}', ${item.pts}, 'q', this.value)" style="margin:0; padding:5px 7px; font-size:12px; resize:vertical; min-height:42px;">${escapeHtml(item.q)}</textarea>
                 </td>
                 <td style="padding:6px;">
-                    <textarea rows="2" onchange="editPreviewField('${escapeHtml(item.id)}', ${item.pts}, 'a', this.value)" style="margin:0; padding:5px 7px; font-size:12px; resize:vertical; min-height:42px;">${escapeHtml(item.a)}</textarea>
+                    <textarea rows="2" oninput="editPreviewField('${escapeHtml(item.id)}', ${item.pts}, 'a', this.value)" style="margin:0; padding:5px 7px; font-size:12px; resize:vertical; min-height:42px;">${escapeHtml(item.a)}</textarea>
                 </td>
                 <td style="padding:6px;">
-                    <input type="text" value="${escapeHtml(item.vid)}" onchange="editPreviewField('${escapeHtml(item.id)}', ${item.pts}, 'vid', this.value)" placeholder="/videos/..." style="margin:0; padding:5px 7px; font-size:11.5px;">
+                    <input type="text" value="${escapeHtml(item.vid)}" oninput="editPreviewField('${escapeHtml(item.id)}', ${item.pts}, 'vid', this.value)" placeholder="/videos/..." style="margin:0; padding:5px 7px; font-size:11.5px;">
                 </td>
                 <td style="padding:6px; text-align:center;">
                     <button type="button" class="btn-danger-ghost" style="padding:4px 7px; font-size:11px;" onclick="deleteSingleRow(${item.pts}, '${escapeHtml(item.id)}')">✕</button>
@@ -370,8 +418,10 @@ function renderPreviewTable() {
 window.editPreviewField = function (id, pts, field, val) {
     const item = (parsedExcelData[pts] || []).find(x => x.id === id);
     if (!item) return;
-    item[field] = String(val || '').replace(/\r\n/g, '\n').trim();
-    item.isValid = Boolean(item.q);
+    item[field] = String(val || '').replace(/\r\n/g, '\n');
+    item.isValid = Boolean(String(item.q || '').trim());
+    const row = document.querySelector(`tr[data-id="${CSS.escape ? CSS.escape(id) : id}"]`);
+    if (row) row.style.background = item.isValid ? '' : 'rgba(244,63,94,0.18)';
     updateFlattenedData();
 };
 
@@ -386,17 +436,20 @@ window.moveRowPoints = function (id, oldPts, newPts) {
     renderPreviewTable();
 };
 
-window.addBlankPreviewRow = function () {
+window.addBlankPreviewRow = function (pts = 10) {
+    const bucket = [10, 20, 40].includes(Number(pts)) ? Number(pts) : 10;
     const newId = 'q_new_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-    parsedExcelData[10].push({
+    parsedExcelData[bucket].push({
         id: newId,
-        stt: String(parsedExcelData[10].length + 1),
+        stt: String(parsedExcelData[bucket].length + 1),
         q: '',
         a: '',
         vid: '',
         isValid: false
     });
     updateFlattenedData();
+    const totalPages = Math.max(1, Math.ceil(flattenedData.length / ROWS_PER_PAGE));
+    currentPage = totalPages;
     renderPreviewTable();
 };
 
@@ -465,31 +518,19 @@ window.deleteSelectedRows = function () {
     renderPreviewTable();
 };
 
-function activateQuestionBankInAdmin(cleanedData, labelName, slotId) {
-    window.questionBank = cleanedData;
-    const statusEl = document.getElementById('excelStatus');
-    if (statusEl) {
-        statusEl.innerHTML = `<span style="color:#5eead4; font-weight:700;">✅ Đã nạp "${escapeHtml(labelName)}": 10đ (${cleanedData[10].length}) · 20đ (${cleanedData[20].length}) · 40đ (${cleanedData[40].length})</span>`;
-    }
-    if (typeof window.updateQuestionDropdown === 'function') window.updateQuestionDropdown();
-    if (typeof window.updateMaxQuestions === 'function') window.updateMaxQuestions();
-    if (typeof window.validateQuestionsPerTeam === 'function') window.validateQuestionsPerTeam();
-    if (typeof window.socket !== 'undefined' && window.socket && typeof window.socket.emit === 'function') {
-        window.socket.emit('setQuestionCount', {
-            '10': cleanedData[10].length,
-            '20': cleanedData[20].length,
-            '40': cleanedData[40].length
+function activateQuestionBankInAdmin(cleanedData, labelName, slotId, isManualSwitch = true) {
+    if (typeof window.applyLoadedQuestionBank === 'function') {
+        window.applyLoadedQuestionBank(cleanedData, labelName, slotId || '', {
+            isManualSwitch: Boolean(isManualSwitch),
+            clearServerSlot: !slotId
         });
-        if (slotId) window.socket.emit('setActiveBankSlot', slotId);
+    } else {
+        window.questionBank = cleanedData;
+    }
+    if (typeof window.socket !== 'undefined' && window.socket && typeof window.socket.emit === 'function') {
         if (lastParseReport && Array.isArray(lastParseReport.tiebreak) && lastParseReport.tiebreak.length > 0) {
             window.socket.emit('tieBreakConfigure', { questions: lastParseReport.tiebreak });
         }
-    }
-    if (typeof window.saveQuestionBankToLocalStorage === 'function') {
-        window.saveQuestionBankToLocalStorage(labelName, slotId || 'excel');
-    }
-    if (typeof window.checkLocalVideosNeeded === 'function') {
-        window.checkLocalVideosNeeded();
     }
 }
 
@@ -500,46 +541,92 @@ window.applyParsedImmediately = function () {
         alert('Chưa có câu hỏi nào để nạp!');
         return;
     }
-    const label = (document.getElementById('previewSaveName')?.value.trim()) || lastImportedFileName || 'Bộ đề vừa nhập';
-    activateQuestionBankInAdmin(cleanedData, label, null);
+    const label = (document.getElementById('previewSaveName')?.value.trim()) || lastImportedFileName || 'Bộ đề vừa chỉnh sửa';
+    const keepSlot = (previewModalMode === 'edit_bank' && window.activeBankSlotId) ? window.activeBankSlotId : '';
+    activateQuestionBankInAdmin(cleanedData, label, keepSlot, previewModalMode !== 'edit_bank');
     document.getElementById('excelPreviewModal').style.display = 'none';
-    alert(`Đã nạp trực tiếp ${total} câu hỏi vào trận đấu! (Bạn có thể bấm Lưu vào Slot nếu muốn dùng lại sau.)`);
+    if (typeof window.showAdminToast === 'function') {
+        window.showAdminToast(`Đã áp dụng ${total} câu hỏi "${label}" vào phiên hiện tại!`, 'success', 3400);
+    } else {
+        alert(`Đã nạp trực tiếp ${total} câu hỏi vào trận đấu!`);
+    }
 };
 
-window.saveParsedData = function (type) {
+window.saveParsedData = async function (type) {
+    const cleanedData = cleanParsedData(parsedExcelData);
+    const total = cleanedData[10].length + cleanedData[20].length + cleanedData[40].length;
+    if (total === 0) {
+        alert('Bộ đề đang trống, chưa có câu hỏi nào để lưu!');
+        return;
+    }
+
     const hasInvalid = flattenedData.some(item => !item.isValid);
     if (hasInvalid) {
-        if (!confirm('Cảnh báo: Có dòng bị thiếu nội dung câu hỏi (tô đỏ). Bạn vẫn muốn lưu chứ?')) {
+        if (!confirm('Cảnh báo: Có dòng bị thiếu nội dung câu hỏi (tô đỏ). Những dòng trống hoàn toàn sẽ bị bỏ qua. Bạn vẫn muốn lưu chứ?')) {
             return;
         }
     }
 
+    const nameInput = document.getElementById('previewSaveName');
+    const slotSelect = document.getElementById('previewSaveSlot');
     let setIdStr = '';
     let name = '';
+    let isNewTarget = false;
+
     if (type === 'draft') {
         setIdStr = 'draft_' + Date.now();
-        name = document.getElementById('previewSaveName').value.trim() || `Bản Nháp ${new Date().toLocaleString('vi-VN')}`;
+        isNewTarget = true;
+        name = (nameInput?.value.trim()) || `Bản Nháp ${new Date().toLocaleString('vi-VN', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' })}`;
     } else {
-        setIdStr = document.getElementById('previewSaveSlot').value;
-        name = document.getElementById('previewSaveName').value.trim() || ((typeof t === 'function' ? t('adm_save_name_prefix', window.currentGlobalLang) : 'Đề ') + setIdStr);
+        const chosen = slotSelect ? String(slotSelect.value || '1') : '1';
+        if (chosen === '__new_custom__') {
+            setIdStr = 'custom_' + Date.now();
+            isNewTarget = true;
+            name = (nameInput?.value.trim()) || `Bộ đề tùy chỉnh ${new Date().toLocaleString('vi-VN', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' })}`;
+        } else {
+            setIdStr = chosen;
+            name = (nameInput?.value.trim()) || (/^[1-6]$/.test(setIdStr)
+                ? ((typeof t === 'function' ? t('adm_save_name_prefix', window.currentGlobalLang) : 'Đề ') + setIdStr)
+                : 'Bộ đề tùy chỉnh');
+        }
     }
 
-    const cleanedData = cleanParsedData(parsedExcelData);
+    // Hỏi xác nhận rõ ràng nếu lưu đè lên một slot KHÁC đang có dữ liệu
+    const curActive = (typeof window.activeBankSlotId !== 'undefined') ? String(window.activeBankSlotId || '') : '';
+    if (!isNewTarget && setIdStr !== curActive && Array.isArray(window.savedBankSetsCache)) {
+        const existing = window.savedBankSetsCache.find(s => String(s.id) === setIdStr && s.hasData);
+        if (existing) {
+            const cnt = existing.totalCount || ((existing.count10||0)+(existing.count20||0)+(existing.count40||0));
+            const ok = confirm(`Vị trí "${existing.name}" hiện đang chứa ${cnt} câu hỏi.\nBạn có chắc chắn muốn GHI ĐÈ bằng bộ đề "${name}" (${total} câu) không?`);
+            if (!ok) return;
+        }
+    }
 
-    fetch(`/api/questions/${encodeURIComponent(setIdStr)}`, {
-        method: 'POST',
-        headers: getExcelAuthHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ name, questions: cleanedData })
-    })
-        .then(r => {
-            if (!r.ok) throw new Error('Không thể lưu bộ đề (HTTP ' + r.status + ')');
-            return r.json();
-        })
-        .then(() => {
-            document.getElementById('excelPreviewModal').style.display = 'none';
-            activateQuestionBankInAdmin(cleanedData, name, setIdStr);
-            window.loadSlots();
-            alert(`Lưu thành công bộ đề "${name}"!`);
-        })
-        .catch(e => alert('Lỗi khi lưu: ' + e.message));
+    try {
+        const resp = await fetch(`/api/questions/${encodeURIComponent(setIdStr)}`, {
+            method: 'POST',
+            headers: getExcelAuthHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ name, questions: cleanedData })
+        });
+        const payload = await resp.json().catch(() => ({}));
+        if (!resp.ok || payload.error) {
+            throw new Error(payload.error || `Không thể lưu bộ đề (HTTP ${resp.status})`);
+        }
+
+        const savedName = payload.name || name;
+        document.getElementById('excelPreviewModal').style.display = 'none';
+        activateQuestionBankInAdmin(cleanedData, savedName, setIdStr, previewModalMode !== 'edit_bank');
+        if (typeof window.loadSlots === 'function') {
+            await window.loadSlots(setIdStr);
+        }
+        if (typeof window.showAdminToast === 'function') {
+            window.showAdminToast(`Lưu thành công bộ đề "${savedName}" (${total} câu)!`, 'success', 3400);
+        } else {
+            alert(`Lưu thành công bộ đề "${savedName}"!`);
+        }
+    } catch (e) {
+        const msg = 'Lỗi khi lưu bộ đề: ' + e.message;
+        if (typeof window.showAdminToast === 'function') window.showAdminToast(msg, 'error', 4500);
+        alert(msg);
+    }
 };

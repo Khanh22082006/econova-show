@@ -979,21 +979,31 @@
                     btnRow.style.display = 'none';
                 }
 
-                // Buzz times table
+                // Buzz times table (ghi nhận đầy đủ cả đội #1 lẫn các đội bấm chậm hơn)
                 if (state.buzzTimes && Object.keys(state.buzzTimes).length > 0) {
                     let sorted = Object.entries(state.buzzTimes)
                         .sort((a, b) => a[1] - b[1]);
+                    const firstTime = sorted.length > 0 ? Number(sorted[0][1]) : 0;
+                    const winnerId = state.buzzedTeam != null ? Number(state.buzzedTeam) : (sorted[0] ? parseInt(sorted[0][0], 10) : null);
                     let rows = sorted.map((entry, i) => {
-                        let team = state.teams.find(t => t.id == entry[0]);
-                        let name = team ? team.name : `Đội ${entry[0]}`;
-                        let timeStr = entry[1] < 1000 
-                            ? `${entry[1]}ms` 
-                            : `${(entry[1] / 1000).toFixed(2)}s`;
-                        let isWrong = state.wrongBuzzes && state.wrongBuzzes.includes(parseInt(entry[0]));
-                        return `<tr${isWrong ? ' style="opacity:0.4; text-decoration: line-through;"' : ''}>
+                        const tid = parseInt(entry[0], 10);
+                        const msVal = Number(entry[1]);
+                        let team = state.teams.find(t => Number(t.id) === tid);
+                        let name = team ? team.name : `Đội ${tid}`;
+                        let timeStr = `${(msVal / 1000).toFixed(3)}s`;
+                        const deltaMs = i > 0 ? Math.max(0, msVal - firstTime) : 0;
+                        const deltaStr = i > 0 ? ` <span style="color:#94a3b8; font-size:11px;">(+${(deltaMs / 1000).toFixed(3)}s)</span>` : '';
+                        const isWinner = (winnerId != null && tid === winnerId);
+                        let isWrong = state.wrongBuzzes && state.wrongBuzzes.includes(tid);
+                        const badge = isWinner
+                            ? `<span style="margin-left:6px; padding:1px 5px; border-radius:4px; font-size:10px; font-weight:800; background:rgba(16,185,129,0.22); color:#6ee7b7;">GIÀNH QUYỀN</span>`
+                            : (isWrong
+                                ? `<span style="margin-left:6px; padding:1px 5px; border-radius:4px; font-size:10px; font-weight:700; background:rgba(244,63,94,0.2); color:#fda4af;">SAI</span>`
+                                : `<span style="margin-left:6px; padding:1px 5px; border-radius:4px; font-size:10px; font-weight:700; background:rgba(148,163,184,0.16); color:#cbd5e1;">CHẬM HƠN</span>`);
+                        return `<tr${isWrong ? ' style="opacity:0.45; text-decoration: line-through;"' : ''}>
                             <td>${i + 1}</td>
-                            <td>${name}</td>
-                            <td>${timeStr}</td>
+                            <td>${name}${badge}</td>
+                            <td style="font-variant-numeric: tabular-nums;">${timeStr}${deltaStr}</td>
                         </tr>`;
                     }).join('');
                     tableContainer.innerHTML = `
