@@ -248,6 +248,12 @@
             color: white;
             box-shadow: 0 4px 15px rgba(239, 68, 68, 0.3);
         }
+        .btn-blank-space {
+            background: linear-gradient(135deg, #475569, #334155);
+            color: #f8fafc;
+            border: 1px solid rgba(148, 163, 184, 0.45);
+            box-shadow: 0 4px 15px rgba(51, 65, 85, 0.3);
+        }
         .btn-countdown {
             background: linear-gradient(135deg, #2563eb, #3b82f6);
             color: white;
@@ -535,8 +541,11 @@
 
             <div id="activeActions" style="display: none;">
                 <div class="action-grid" id="mainActions">
-                    <button class="action-btn btn-correct" id="btnCorrectMain" onclick="correctMainTeam()">✅ ĐÚNG</button>
-                    <button class="action-btn btn-wrong" id="btnWrongMain" onclick="startBuzzer()">🚨 SAI → CHUÔNG 5S</button>
+                    <div style="grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr 0.85fr; gap: 12px;">
+                        <button class="action-btn btn-correct" id="btnCorrectMain" onclick="correctMainTeam()">✅ ĐÚNG</button>
+                        <button class="action-btn btn-wrong" id="btnWrongMain" onclick="startBuzzer()">🚨 SAI → CHUÔNG 5S</button>
+                        <button class="action-btn btn-blank-space" id="btnBlankSpaceMain" onclick="playBlankSpaceSound()" title="Phát âm thanh Ô trống (chỉ phát SFX, không đổi điểm và không mở chuông)">⬜ Ô TRỐNG</button>
+                    </div>
                     <button class="action-btn btn-countdown" onclick="startCountdown(10)">⏱️ 10 GIÂY</button>
                     <button class="action-btn btn-countdown" onclick="startCountdown(15)">⏱️ 15 GIÂY</button>
                     <button class="action-btn btn-countdown" onclick="startCountdown(20)">⏱️ 20 GIÂY</button>
@@ -680,6 +689,7 @@
         }
         function correctMainTeam() { socket.emit('correctMainTeam', { pin: getMcRoomPin() }); }
         function startBuzzer(duration) { socket.emit('startBuzzer', { duration: duration, pin: getMcRoomPin() }); }
+        function playBlankSpaceSound() { socket.emit('playSound', 'blank_space'); }
         function correctBuzzedTeam() { socket.emit('correctBuzzedTeam', { pin: getMcRoomPin() }); }
         function wrongBuzzedTeam() { socket.emit('wrongBuzzedTeam', { pin: getMcRoomPin() }); }
         function closeQuestion() { socket.emit('closeQuestion', { pin: getMcRoomPin() }); }
