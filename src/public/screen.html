@@ -980,12 +980,20 @@
             if (domEl) { try { domEl.pause(); domEl.currentTime = 0; } catch(e) {} }
         }
 
+        const SFX_VOLUME_SCALE = {
+            'buzzer_5s': 0.75
+        };
+        function getEffectiveSfxVolume(soundId) {
+            const scale = (soundId && typeof SFX_VOLUME_SCALE[soundId] === 'number') ? SFX_VOLUME_SCALE[soundId] : 1.0;
+            return Math.max(0, Math.min(1, audioMixerConfig.sfxVolume * scale));
+        }
+
         function playSfxFromUrl(url, sfxKey) {
             if (!url || audioMixerConfig.muted) return;
             const key = sfxKey || url;
             try {
                 const a = new Audio(url);
-                a.volume = Math.max(0, Math.min(1, audioMixerConfig.sfxVolume));
+                a.volume = getEffectiveSfxVolume(sfxKey);
                 activeSfxElements.add(a);
                 const cleanup = registerSfxStopper(key, () => {
                     try { a.pause(); a.currentTime = 0; } catch(e) {}
@@ -1122,7 +1130,7 @@
                     const source = audioCtx.createBufferSource();
                     source.buffer = audioBuffers[soundId];
                     const gainNode = audioCtx.createGain();
-                    gainNode.gain.value = Math.max(0, Math.min(1, audioMixerConfig.sfxVolume));
+                    gainNode.gain.value = getEffectiveSfxVolume(soundId);
                     source.connect(gainNode);
                     gainNode.connect(audioCtx.destination);
                     activeWebAudioSources.add(source);
@@ -1149,7 +1157,7 @@
             }
             const el = document.getElementById('snd_' + soundId);
             if (el) {
-                el.volume = Math.max(0, Math.min(1, audioMixerConfig.sfxVolume));
+                el.volume = getEffectiveSfxVolume(soundId);
                 el.currentTime = 0;
                 const cleanup = registerSfxStopper(soundId, () => {
                     try { el.pause(); el.currentTime = 0; } catch(e) {}
