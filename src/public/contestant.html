@@ -1536,13 +1536,19 @@
                 localBuzzerBaseElapsedMs = baseEl;
                 localBuzzerOpenToken = tok;
             }
-            startCountdownAnimation(Math.max(0.05, remMs / 1000), true, totMs / 1000, localBuzzerOpenPerfMs);
+            startCountdownAnimation(Math.max(0.01, remMs / 1000), true, totMs / 1000, localBuzzerOpenPerfMs);
         });
         socket.on('pauseCountdown', (data) => {
+            if (data && data.isBuzzer && !data.isTieBreak) return;
             stopCountdownLoop();
             if (data && typeof data.progress === 'number') {
                 const timerBar = document.getElementById('timerBar');
-                if (timerBar) timerBar.style.width = (Math.max(0, Math.min(1, data.progress)) * 100) + '%';
+                if (timerBar) {
+                    const curPct = parseFloat(timerBar.style.width) || 0;
+                    const srvPct = Math.max(0, Math.min(1, data.progress)) * 100;
+                    const finalPct = (curPct > 0.1 && srvPct < curPct && (curPct - srvPct) < 20) ? curPct : srvPct;
+                    timerBar.style.width = finalPct.toFixed(2) + '%';
+                }
             }
         });
         socket.on('stopCountdown', () => {

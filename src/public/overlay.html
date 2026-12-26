@@ -240,6 +240,9 @@
         @keyframes star-pulse { 0%, 100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.1) rotate(15deg); } }
         .question-text { font-family: var(--font-question); font-size: 32px; font-weight: 700; line-height: 1.3; text-align: left; width: 100%; margin-top: 0; text-shadow: 2px 2px 4px rgba(0,0,0,0.8); color: #ffffff !important; z-index: 9999; display: block; position: relative; }
         #videoOverlay { display: none !important; }
+        body.default #qGrid.qgrid-open-anim { animation: qGridPopIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards; transform-origin: center center; }
+        #qGrid.qgrid-no-anim { animation: none !important; }
+        @keyframes qGridPopIn { 0% { opacity: 0; transform: translateY(20px) scale(0.94); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
         #mainVideo { width: 100%; height: 100%; object-fit: contain; }
         @keyframes expandIn { 0% { transform: scale(0.5); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
         .expand-in { animation: expandIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
@@ -430,7 +433,7 @@
     <link rel="stylesheet" href="css/theme_ascend_2026.css">
     <link rel="stylesheet" href="v3_anim.css?v=5">
     <link rel="stylesheet" href="/o27/o27_host.css">
-    <script src="/o27/o27_host.js" defer></script>
+    <script src="/o27/o27_host.js?v=5" defer></script>
 </head>
 <body class="theme-booting overlay-mode">
     <script>
@@ -708,7 +711,7 @@
             if (domEl) { try { domEl.pause(); domEl.currentTime = 0; } catch(e) {} }
         }
         const SFX_VOLUME_SCALE = {
-            'buzzer_5s': 0.75
+            'buzzer_5s': 1.0
         };
         function getEffectiveSfxVolume(soundId) {
             const scale = (soundId && typeof SFX_VOLUME_SCALE[soundId] === 'number') ? SFX_VOLUME_SCALE[soundId] : 1.0;
@@ -732,10 +735,13 @@
                 a.play().catch(onDone);
             } catch(e) {}
         }
+        let activeTieBreakWebAudioSource = null;
         function stopTieBreakAudio() {
+            if (activeTieBreakWebAudioSource) { try { activeTieBreakWebAudioSource.stop(0); } catch(e) {} activeTieBreakWebAudioSource = null; }
             if (activeTieBreakAudio) { try { activeTieBreakAudio.pause(); activeTieBreakAudio.currentTime = 0; } catch(e) {} activeTieBreakAudio = null; }
         }
         function pauseTieBreakAudio() {
+            if (activeTieBreakWebAudioSource) { try { activeTieBreakWebAudioSource.stop(0); } catch(e) {} activeTieBreakWebAudioSource = null; }
             if (activeTieBreakAudio) { try { activeTieBreakAudio.pause(); } catch(e) {} }
         }
         function playTieBreakCountdownAudio(elapsedMs = 0, totalMs = 15000) {
@@ -747,14 +753,30 @@
                     : dur <= 16000 ? 'countdown_15s'
                     : dur <= 22000 ? 'countdown_20s'
                     : 'countdown_30s';
+                const seekSec = Math.max(0, (Number(elapsedMs) || 0) / 1000);
+                triggerBgmDuck(Math.max(500, dur - (Number(elapsedMs) || 0) + 1000));
+                if (audioCtx && audioBuffers[trackId]) {
+                    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+                    const buf = audioBuffers[trackId];
+                    if (seekSec < buf.duration - 0.01) {
+                        const source = audioCtx.createBufferSource();
+                        source.buffer = buf;
+                        const gainNode = audioCtx.createGain();
+                        gainNode.gain.value = getEffectiveSfxVolume(trackId);
+                        source.connect(gainNode);
+                        gainNode.connect(audioCtx.destination);
+                        activeTieBreakWebAudioSource = source;
+                        source.onended = () => { if (activeTieBreakWebAudioSource === source) activeTieBreakWebAudioSource = null; };
+                        source.start(0, seekSec);
+                        return;
+                    }
+                }
                 const trackUrl = getEffectiveSoundUrl(trackId) || '/sounds/countdown_15s.mp3?v=s2';
                 activeTieBreakAudio = new Audio(trackUrl);
                 activeTieBreakAudio.volume = Math.max(0, Math.min(1, audioMixerConfig.sfxVolume));
-                const seekSec = Math.max(0, (Number(elapsedMs) || 0) / 1000);
                 activeTieBreakAudio.addEventListener('loadedmetadata', () => {
                     if (activeTieBreakAudio && seekSec > 0 && seekSec < activeTieBreakAudio.duration) activeTieBreakAudio.currentTime = seekSec;
                 }, { once: true });
-                triggerBgmDuck(dur + 1000);
                 activeTieBreakAudio.play().catch(() => {});
             } catch(e) {}
         }
@@ -906,7 +928,8 @@
             playTieBreakCountdownAudio(elapsedMs, totalMs);
             runCountdownBar(remSec, true, startProg);
         });
-        socket.on('pauseCountdown', () => {
+        socket.on('pauseCountdown', (data) => {
+            if (data && data.isBuzzer && !data.isTieBreak) return;
             pauseTieBreakAudio(); stopCountdownAudio();
         });
         socket.on('stopCountdown', () => {
@@ -1063,264 +1086,27 @@
         document.addEventListener('keydown', unmuteVideoOnInteraction, { capture: true });
         document.addEventListener('click', unmuteVideoOnInteraction, { capture: true });
 
+        // Overlay intentionally hides #videoOverlay (display: none !important) -> ZERO hidden fetch/decode/blit!
         const videoOverlay = document.getElementById('videoOverlay');
-        const mainVideoCanvas = document.getElementById('mainVideoCanvas');
-        if (mainVideoCanvas) {
-            mainVideoCanvas.style.transform = 'translateZ(0)';
-            mainVideoCanvas.style.willChange = 'transform';
-        }
-        const mainVideoCtx = mainVideoCanvas ? (mainVideoCanvas.getContext('2d', { alpha: false, desynchronized: true }) || mainVideoCanvas.getContext('2d')) : null;
-        // Anti-IDM detached <video> so IDM cannot inject download popup or stall playback
-        const mainVideo = document.createElement('video');
-        mainVideo.playsInline = true;
-        mainVideo.setAttribute('webkit-playsinline', 'true');
-        mainVideo.preload = 'auto';
-        mainVideo.crossOrigin = 'anonymous';
-        window.__econovaMainVideo = mainVideo;
-        const mainVideoIframe = document.getElementById('mainVideoIframe');
-        let _mvPlaySeq = 0;
-        let _mvBlitActive = false;
-        let _mvVfcId = null;
-        let _mvRafId = null;
-        const ovPreloadedVideoMap = new Map();
-        const ovPreloadInFlight = new Set();
-        const OV_MAX_FULL_BLOB_BYTES = 35 * 1024 * 1024;
+        const mainVideo = null;
+        window.__econovaMainVideo = null;
+        async function preloadOverlayVideoUrl() {}
+        function stopMainVideoBlit() {}
+        function drawMainVideoFrame() {}
+        function startMainVideoBlit() {}
 
-        async function preloadOverlayVideoUrl(rawUrl) {
-            if (!rawUrl) return;
-            const url = resolveVideoUrl(rawUrl);
-            if (!url || url.includes('youtube.com') || url.includes('youtu.be')) return;
-            if (ovPreloadedVideoMap.has(rawUrl) || ovPreloadedVideoMap.has(url)) return;
-            if (ovPreloadInFlight.has(url) || ovPreloadInFlight.has(rawUrl)) return;
-            ovPreloadInFlight.add(url);
-            ovPreloadInFlight.add(rawUrl);
-            try {
-                if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('/videos/') || url.startsWith('/custom_videos/')) {
-                    let contentLen = 0;
-                    try {
-                        const headRes = await fetch(url, { method: 'HEAD' });
-                        if (headRes.ok) contentLen = parseInt(headRes.headers.get('content-length') || '0', 10) || 0;
-                    } catch (_) {}
-                    if (contentLen > OV_MAX_FULL_BLOB_BYTES) {
-                        fetch(url, { headers: { Range: 'bytes=0-2097151' } }).catch(() => {});
-                        return;
-                    }
-                    const res = await fetch(url);
-                    if (res.ok) {
-                        const blob = await res.blob();
-                        if (blob && blob.size > 0 && blob.size <= OV_MAX_FULL_BLOB_BYTES) {
-                            const blobUrl = URL.createObjectURL(blob);
-                            ovPreloadedVideoMap.set(rawUrl, blobUrl);
-                            ovPreloadedVideoMap.set(url, blobUrl);
-                        }
-                    }
-                }
-            } catch (_) {
-            } finally {
-                ovPreloadInFlight.delete(url);
-                ovPreloadInFlight.delete(rawUrl);
-            }
-        }
-        function stopMainVideoBlit() {
-            _mvBlitActive = false;
-            if (_mvVfcId !== null && typeof mainVideo.cancelVideoFrameCallback === 'function') {
-                try { mainVideo.cancelVideoFrameCallback(_mvVfcId); } catch (_) {}
-            }
-            _mvVfcId = null;
-            if (_mvRafId !== null) {
-                cancelAnimationFrame(_mvRafId);
-                _mvRafId = null;
-            }
-        }
-        function drawMainVideoFrame() {
-            if (!mainVideoCtx || !mainVideoCanvas) return;
-            if (mainVideo.readyState >= 2 && mainVideo.videoWidth > 0 && mainVideo.videoHeight > 0) {
-                const vw = Math.min(1920, mainVideo.videoWidth);
-                const vh = Math.min(1080, mainVideo.videoHeight);
-                if (mainVideoCanvas.width !== vw || mainVideoCanvas.height !== vh) {
-                    mainVideoCanvas.width = vw;
-                    mainVideoCanvas.height = vh;
-                }
-                mainVideoCtx.drawImage(mainVideo, 0, 0, mainVideoCanvas.width, mainVideoCanvas.height);
-            }
-        }
-        function startMainVideoBlit() {
-            stopMainVideoBlit();
-            _mvBlitActive = true;
-            if (typeof mainVideo.requestVideoFrameCallback === 'function') {
-                const onVfc = () => {
-                    if (!_mvBlitActive) return;
-                    drawMainVideoFrame();
-                    _mvVfcId = mainVideo.requestVideoFrameCallback(onVfc);
-                };
-                _mvVfcId = mainVideo.requestVideoFrameCallback(onVfc);
-            } else {
-                const onRaf = () => {
-                    if (!_mvBlitActive) return;
-                    drawMainVideoFrame();
-                    _mvRafId = requestAnimationFrame(onRaf);
-                };
-                _mvRafId = requestAnimationFrame(onRaf);
-            }
-        }
-
-        socket.on('unmuteVideo', () => {
-            unmuteVideoOnInteraction();
-        });
-
-        socket.on('preloadVideo', (vidUrl) => {
-            preloadOverlayVideoUrl(vidUrl);
-        });
+        socket.on('unmuteVideo', () => {});
+        socket.on('preloadVideo', () => {});
 
         socket.on('playVideo', (rawUrl) => {
             if (!rawUrl) return;
-            const mySeq = ++_mvPlaySeq;
             if (typeof stopAllBroadcastAudio === 'function') stopAllBroadcastAudio();
             if (window.EconovaO27 && typeof window.EconovaO27.setPaused === 'function') {
                 window.EconovaO27.setPaused(true);
             }
-            const url = resolveVideoUrl(rawUrl);
-            const iframe = document.getElementById('mainVideoIframe');
-            const unmuteBtn = document.getElementById('unmuteFloatingBtn');
-            if (unmuteBtn) unmuteBtn.style.display = 'none';
-            
-            // YouTube Embed
-            const ytMatch = url.match(/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/i);
-            if (ytMatch && ytMatch[1]) {
-                const videoId = ytMatch[1];
-                stopMainVideoBlit();
-                if (mainVideo) { mainVideo.onerror = null; mainVideo.pause(); }
-                if (mainVideoCanvas) mainVideoCanvas.style.display = 'none';
-                if (iframe) {
-                    iframe.src = `https://www.youtube.com/embed/${videoId}?autoplay=1&enablejsapi=1&rel=0`;
-                    iframe.style.display = 'block';
-                }
-                if (videoOverlay) videoOverlay.style.display = 'flex';
-                return;
-            }
-
-            const errNotice = document.getElementById('videoErrorNotice');
-            const errPath = document.getElementById('videoErrorPath');
-            if (errNotice) errNotice.style.display = 'none';
-
-            // HTML5 Video via Anti-IDM detached <video> -> canvas
-            if (iframe) {
-                iframe.src = '';
-                iframe.style.display = 'none';
-            }
-            if (mainVideoCanvas) mainVideoCanvas.style.display = 'block';
-            if (mainVideo) {
-                stopMainVideoBlit();
-                mainVideo.onerror = null;
-                mainVideo.onplaying = null;
-                mainVideo.oncanplay = null;
-                mainVideo.onstalled = null;
-                mainVideo.pause();
-                mainVideo.preload = 'auto';
-
-                const cachedBlob = ovPreloadedVideoMap.get(rawUrl) || ovPreloadedVideoMap.get(url);
-                const usedBlob = Boolean(cachedBlob && String(cachedBlob).startsWith('blob:'));
-                let retriedDirect = false;
-
-                const tryStartPlay = () => {
-                    if (mySeq !== _mvPlaySeq) return;
-                    const p = mainVideo.play();
-                    if (p !== undefined) {
-                        p.then(() => {
-                            if (mySeq !== _mvPlaySeq) return;
-                            mainVideo.muted = false;
-                            mainVideo.volume = 1.0;
-                            if (unmuteBtn) unmuteBtn.style.display = 'none';
-                        }).catch(e => {
-                            if (mySeq !== _mvPlaySeq) return;
-                            if (e && e.name === 'AbortError') return;
-                            console.warn('Auto-play blocked or failed with sound, retrying muted:', e);
-                            mainVideo.muted = true;
-                            if (unmuteBtn) unmuteBtn.style.display = 'block';
-                            mainVideo.play().catch(() => {});
-                        });
-                    }
-                };
-
-                mainVideo.onerror = function() {
-                    if (mySeq !== _mvPlaySeq) return;
-                    if (usedBlob && !retriedDirect && url) {
-                        retriedDirect = true;
-                        ovPreloadedVideoMap.delete(rawUrl);
-                        ovPreloadedVideoMap.delete(url);
-                        mainVideo.src = url;
-                        try { mainVideo.load(); } catch (_) {}
-                        tryStartPlay();
-                        return;
-                    }
-                    console.error('Lỗi khi tải nguồn video:', url);
-                    if (errNotice && errPath) {
-                        errPath.innerText = rawUrl;
-                        errNotice.style.display = 'block';
-                    }
-                };
-
-                mainVideo.oncanplay = function() {
-                    if (mySeq !== _mvPlaySeq) return;
-                    drawMainVideoFrame();
-                    if (mainVideo.paused && !mainVideo.ended && videoOverlay && videoOverlay.style.display !== 'none') {
-                        tryStartPlay();
-                    }
-                };
-
-                mainVideo.onplaying = function() {
-                    if (mySeq !== _mvPlaySeq) return;
-                    if (errNotice) errNotice.style.display = 'none';
-                    drawMainVideoFrame();
-                    startMainVideoBlit();
-                };
-
-                mainVideo.onstalled = function() {
-                    if (mySeq !== _mvPlaySeq) return;
-                    setTimeout(() => {
-                        if (mySeq !== _mvPlaySeq) return;
-                        if (mainVideo.paused && !mainVideo.ended && videoOverlay && videoOverlay.style.display !== 'none') {
-                            mainVideo.play().catch(() => {});
-                        }
-                    }, 800);
-                };
-
-                mainVideo.src = cachedBlob || url;
-                mainVideo.muted = false;
-                mainVideo.volume = 1.0;
-                try { mainVideo.load(); } catch(e) {}
-                if (videoOverlay) videoOverlay.style.display = 'flex';
-                startMainVideoBlit();
-                tryStartPlay();
-            }
         });
 
         socket.on('closeVideo', () => {
-            _mvPlaySeq++;
-            stopMainVideoBlit();
-            if (mainVideo) {
-                mainVideo.onerror = null;
-                mainVideo.onplaying = null;
-                mainVideo.oncanplay = null;
-                mainVideo.onstalled = null;
-                mainVideo.pause();
-                mainVideo.removeAttribute('src');
-                try { mainVideo.load(); } catch (_) {}
-            }
-            if (mainVideoCtx && mainVideoCanvas) {
-                mainVideoCtx.clearRect(0, 0, mainVideoCanvas.width, mainVideoCanvas.height);
-                mainVideoCanvas.style.display = 'block';
-            }
-            const iframe = document.getElementById('mainVideoIframe');
-            if (iframe) {
-                iframe.src = '';
-                iframe.style.display = 'none';
-            }
-            const errNotice = document.getElementById('videoErrorNotice');
-            if (errNotice) errNotice.style.display = 'none';
-            const unmuteBtn = document.getElementById('unmuteFloatingBtn');
-            if (unmuteBtn) unmuteBtn.style.display = 'none';
-            if (videoOverlay) videoOverlay.style.display = 'none';
             if (window.EconovaO27 && typeof window.EconovaO27.setPaused === 'function') {
                 window.EconovaO27.setPaused(false);
             }
@@ -1472,6 +1258,7 @@
             let elsAscend = { c: document.getElementById('timerContainerAscend'), b: document.getElementById('timerBarAscend') };
             let elsV3 = { c: document.getElementById('timerContainerV3'), b: document.getElementById('timerBarV3') };
             clearInterval(timerInterval);
+            window.__currentTimerPct = 0;
             stopCountdownAudio();
             if (window.EconovaO27) window.EconovaO27.onStopCountdown();
             if (elsDefault.c && currentTheme !== 'default') elsDefault.c.style.display = 'none';
@@ -1500,7 +1287,13 @@
             clearInterval(timerInterval);
             stopCountdownAudio();
             const hasSrvProg = (typeof overrideProgress === 'number' && Number.isFinite(overrideProgress));
-            const clampedProg = hasSrvProg ? Math.max(0, Math.min(1, overrideProgress)) : undefined;
+            const curPct = typeof window.__currentTimerPct === 'number' ? window.__currentTimerPct : 0;
+            let clampedProg = hasSrvProg ? Math.max(0, Math.min(1, overrideProgress)) : undefined;
+            // Cấm giật lùi vài ms khi pause ở câu hỏi phụ!
+            if (hasSrvProg && curPct > 0.1 && (clampedProg * 100) < curPct && (curPct - clampedProg * 100) < 20) {
+                clampedProg = curPct / 100;
+            }
+            if (hasSrvProg) window.__currentTimerPct = clampedProg * 100;
             if (window.EconovaO27) window.EconovaO27.onPauseCountdown(clampedProg);
             let elsDefault = { c: document.getElementById('timerContainerDefault'), b: document.getElementById('timerBarDefault') };
             let elsAscend = { c: document.getElementById('timerContainerAscend'), b: document.getElementById('timerBarAscend') };
@@ -1523,8 +1316,13 @@
         }
 
         function runCountdownBar(seconds, isBuzzer, startProgress = 0) {
-            const startProg = Math.max(0, Math.min(0.99, Number(startProgress) || 0));
+            const rawStartProg = Math.max(0, Math.min(0.999, Number(startProgress) || 0));
+            const prevPct = typeof window.__currentTimerPct === 'number' ? window.__currentTimerPct : 0;
+            const startProg = (rawStartProg > 0 && isBuzzer && prevPct > rawStartProg * 100 && (prevPct - rawStartProg * 100) < 20)
+                ? (prevPct / 100)
+                : rawStartProg;
             const initialPct = startProg * 100;
+            window.__currentTimerPct = initialPct;
             if (window.EconovaO27) window.EconovaO27.onStartCountdown(seconds, Boolean(isBuzzer), startProg);
             let els = getTimerEls();
             if (els.c) els.c.style.display = (els.c.id === 'timerContainerDefault' || els.c.id === 'timerContainerV3') ? 'flex' : 'block';
@@ -1551,7 +1349,7 @@
                 indStart.classList.add('active-pulse');
             }
             let startTime = Date.now();
-            let duration = Math.max(150, (Number(seconds) || 5) * 1000);
+            let duration = Math.max(10, (Number(seconds) || 5) * 1000);
             
             clearInterval(timerInterval);
             timerInterval = setInterval(() => {
@@ -1567,6 +1365,7 @@
                     let indEnd = els.c ? els.c.querySelector('.timer-circle') : null;
                     if (indEnd) indEnd.classList.remove('active-pulse');
                 }
+                window.__currentTimerPct = percent;
                 if (els.b) {
                     els.b.style.width = percent + '%';
                     var handle = els.b.querySelector('#timerHandleV3');
@@ -1574,7 +1373,7 @@
                 }
                 let indTick = els.c ? els.c.querySelector('.timer-circle') : null;
                 if (indTick) indTick.style.left = percent + '%';
-            }, 50);
+            }, 30);
         }
 
         socket.on('stopCountdown', () => {
@@ -1582,6 +1381,7 @@
         });
 
         socket.on('pauseCountdown', (data) => {
+            if (data && data.isBuzzer && !data.isTieBreak) return;
             const holdBuzzerBar = Boolean(
                 data && (data.holdBar || (data.isBuzzer && typeof currentState !== 'undefined' && currentState && currentState.settings && currentState.settings.disableBuzzerTimerBar))
             );
@@ -2237,8 +2037,13 @@
                 showQBox = true;
             }
 
+            var isSuspendedNow = Boolean(state.isVideoPlaying || state.showOverallScoreboard || state.showQRCode);
+            var returningFromSuspension = Boolean(window.__ovWasSuspended && !isSuspendedNow);
+            window.__ovWasSuspended = isSuspendedNow;
+            var prevGridShown = Boolean(qGridNode && qGridNode.style.display === 'flex');
+
             if (showQBox) {
-                if (qGridNode) qGridNode.style.setProperty('display', 'none', 'important');
+                if (qGridNode) { qGridNode.classList.remove('qgrid-open-anim'); qGridNode.style.setProperty('display', 'none', 'important'); }
                 if (qArea) qArea.style.setProperty('display', 'flex', 'important');
                 if (ascendFrame) {
                     ascendFrame.style.setProperty('display', 'flex', 'important');
@@ -2258,7 +2063,17 @@
                     ascendFrame.style.setProperty('display', 'none', 'important'); // Grid and Question Graphic should not be visible at the same time
                 }
                 if (defScoreboard) defScoreboard.style.setProperty('display', 'none', 'important'); 
-                if (qGridNode) qGridNode.style.setProperty('display', 'flex', 'important');
+                if (qGridNode) {
+                    if (returningFromSuspension) {
+                        qGridNode.classList.remove('qgrid-open-anim');
+                        qGridNode.classList.add('qgrid-no-anim');
+                    } else if (!prevGridShown) {
+                        qGridNode.classList.remove('qgrid-no-anim', 'qgrid-open-anim');
+                        void qGridNode.offsetWidth;
+                        qGridNode.classList.add('qgrid-open-anim');
+                    }
+                    qGridNode.style.setProperty('display', 'flex', 'important');
+                }
                 if (currentTheme === 'ascend_2026') {
                     if (defScoreboard) defScoreboard.style.setProperty('display', 'none', 'important');
                     if (ascendFrame) ascendFrame.style.setProperty('display', 'none', 'important');
@@ -2267,7 +2082,7 @@
                     if (ascendFrame) ascendFrame.style.setProperty('display', 'none', 'important');
                 }
             } else {
-                if (qGridNode) qGridNode.style.setProperty('display', 'none', 'important');
+                if (qGridNode) { qGridNode.classList.remove('qgrid-open-anim'); qGridNode.style.setProperty('display', 'none', 'important'); }
                 if (qArea) qArea.style.setProperty('display', 'none', 'important');
                 if (ascendFrame) {
                     ascendFrame.style.setProperty('display', 'none', 'important');

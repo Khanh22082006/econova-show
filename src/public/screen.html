@@ -358,10 +358,13 @@
         .question-text { font-family: var(--font-question); font-size: 28px; font-weight: 700; line-height: 1.25; text-align: left; width: 100%; margin-top: 0; text-shadow: 0 2px 10px rgba(0,0,0,0.8); }
 
         body.ascend_2026 #qGrid { background: rgba(4, 15, 33, 0.98) !important; backdrop-filter: blur(15px) !important; -webkit-backdrop-filter: blur(15px) !important; border-radius: 20px !important; border: 2px solid rgba(255, 255, 255, 0.15) !important; padding: 30px !important; box-shadow: 0 0 30px rgba(0, 0, 0, 0.5) !important; margin: auto !important; width: 90% !important; max-width: 1600px !important; animation: flip3D 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; transform-origin: center center; }
+        body.default #qGrid.qgrid-open-anim { animation: qGridPopIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards; transform-origin: center center; }
+        #qGrid.qgrid-no-anim { animation: none !important; }
+        @keyframes qGridPopIn { 0% { opacity: 0; transform: translateY(20px) scale(0.94); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
         @keyframes flip3D { 0% { transform: perspective(1200px) rotateX(-90deg); opacity: 0; } 100% { transform: perspective(1200px) rotateX(0deg); opacity: 1; } }
 
         #videoOverlay { position: fixed; inset: 0; background: #000; z-index: 9000; display: none; flex-direction: column; align-items: center; justify-content: center; transform: translateZ(0); will-change: transform; backface-visibility: hidden; }
-        #mainVideoCanvas { width: 100%; height: 100%; object-fit: contain; display: block; transform: translateZ(0); will-change: transform; backface-visibility: hidden; }
+        #mainVideoNative, #mainVideoCanvas { width: 100%; height: 100%; object-fit: contain; display: block; transform: translateZ(0); will-change: transform; backface-visibility: hidden; }
         body { user-select: none; -webkit-user-select: none; font-family: 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; font-family: var(--font-general); }
         input, textarea { user-select: text; -webkit-user-select: text; }
         #qrCodeOverlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.85); z-index: 9999; display: none; flex-direction: column; justify-content: center; align-items: center; }
@@ -502,7 +505,7 @@
     <script src="/shared.js"></script>
     <script src="/app.js"></script>
     <link rel="stylesheet" href="/o27/o27_host.css">
-    <script src="/o27/o27_host.js" defer></script>
+    <script src="/o27/o27_host.js?v=5" defer></script>
 </head>
 <body class="theme-booting main-screen">
     <script>
@@ -526,7 +529,8 @@
     </div>
     
     <div id="videoOverlay">
-        <canvas id="mainVideoCanvas" width="1920" height="1080" style="width: 100%; height: 100%; object-fit: contain; display: block;"></canvas>
+        <video id="mainVideoNative" playsinline webkit-playsinline="true" preload="auto" controlsList="nodownload noplaybackrate" disablePictureInPicture style="width: 100%; height: 100%; object-fit: contain; display: block; background: #000;"></video>
+        <canvas id="mainVideoCanvas" width="1920" height="1080" style="width: 100%; height: 100%; object-fit: contain; display: none;"></canvas>
         <iframe id="mainVideoIframe" style="display: none; width: 90%; height: 80%; border: none; border-radius: 12px; box-shadow: 0 0 30px rgba(0,0,0,0.8);" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>
         <button id="unmuteFloatingBtn" onclick="unmuteVideoOnInteraction()" style="display:none; position:absolute; top:25px; right:25px; z-index:10000; background:rgba(235, 77, 75, 0.95); color:#fff; border:2px solid #fff; border-radius:30px; padding:12px 24px; font-size:18px; font-weight:bold; cursor:pointer; box-shadow:0 0 25px rgba(255,0,0,0.9); letter-spacing: 0.5px;">🔊 BẤM ĐỂ BẬT TIẾNG</button>
         <div id="videoErrorNotice" style="display:none; color:#ff4757; font-size: 22px; text-align:center; padding: 25px; background: rgba(0,0,0,0.92); border: 2px solid #ff4757; border-radius: 12px; max-width: 80%; line-height: 1.5; z-index: 9999;">
@@ -981,7 +985,7 @@
         }
 
         const SFX_VOLUME_SCALE = {
-            'buzzer_5s': 0.75
+            'buzzer_5s': 1.0
         };
         function getEffectiveSfxVolume(soundId) {
             const scale = (soundId && typeof SFX_VOLUME_SCALE[soundId] === 'number') ? SFX_VOLUME_SCALE[soundId] : 1.0;
@@ -1014,6 +1018,8 @@
             stopSfxByKey(null);
         }
 
+        let activeTieBreakWebAudioSource = null;
+
         function playTieBreakCountdownAudio(elapsedMs = 0, totalMs = 15000) {
             stopTieBreakAudio();
             stopCountdownAudio();
@@ -1024,10 +1030,32 @@
                     : dur <= 16000 ? 'countdown_15s'
                     : dur <= 22000 ? 'countdown_20s'
                     : 'countdown_30s';
+                const seekSec = Math.max(0, (Number(elapsedMs) || 0) / 1000);
+                triggerBgmDuck(Math.max(500, dur - (Number(elapsedMs) || 0) + 1000));
+
+                // 0ms instant Web Audio buffer seek (đảm bảo phát chính xác kể cả ở 0.1s cuối cùng!)
+                if (audioCtx && audioBuffers[trackId]) {
+                    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+                    const buf = audioBuffers[trackId];
+                    if (seekSec < buf.duration - 0.01) {
+                        const source = audioCtx.createBufferSource();
+                        source.buffer = buf;
+                        const gainNode = audioCtx.createGain();
+                        gainNode.gain.value = getEffectiveSfxVolume(trackId);
+                        source.connect(gainNode);
+                        gainNode.connect(audioCtx.destination);
+                        activeTieBreakWebAudioSource = source;
+                        source.onended = () => {
+                            if (activeTieBreakWebAudioSource === source) activeTieBreakWebAudioSource = null;
+                        };
+                        source.start(0, seekSec);
+                        return;
+                    }
+                }
+
                 const trackUrl = getEffectiveSoundUrl(trackId) || '/sounds/countdown_15s.mp3?v=s2';
                 activeTieBreakAudio = new Audio(trackUrl);
                 activeTieBreakAudio.volume = Math.max(0, Math.min(1, audioMixerConfig.sfxVolume));
-                const seekSec = Math.max(0, (Number(elapsedMs) || 0) / 1000);
                 activeTieBreakAudio.addEventListener('loadedmetadata', () => {
                     if (activeTieBreakAudio && seekSec > 0 && seekSec < activeTieBreakAudio.duration) {
                         activeTieBreakAudio.currentTime = seekSec;
@@ -1036,18 +1064,25 @@
                 if (seekSec > 0) {
                     try { activeTieBreakAudio.currentTime = seekSec; } catch(e) {}
                 }
-                triggerBgmDuck(dur + 1000);
                 activeTieBreakAudio.play().catch(() => {});
             } catch(e) {}
         }
 
         function pauseTieBreakAudio() {
+            if (activeTieBreakWebAudioSource) {
+                try { activeTieBreakWebAudioSource.stop(0); } catch(e) {}
+                activeTieBreakWebAudioSource = null;
+            }
             if (activeTieBreakAudio) {
                 try { activeTieBreakAudio.pause(); } catch(e) {}
             }
         }
 
         function stopTieBreakAudio() {
+            if (activeTieBreakWebAudioSource) {
+                try { activeTieBreakWebAudioSource.stop(0); } catch(e) {}
+                activeTieBreakWebAudioSource = null;
+            }
             if (activeTieBreakAudio) {
                 try { activeTieBreakAudio.pause(); activeTieBreakAudio.currentTime = 0; } catch(e) {}
                 activeTieBreakAudio = null;
@@ -1221,7 +1256,8 @@
                 playTieBreakCountdownAudio(elapsedMs, totalMs);
                 runCountdownBar(remSec, true, startProg);
             });
-            socket.on('pauseCountdown', () => {
+            socket.on('pauseCountdown', (data) => {
+                if (data && data.isBuzzer && !data.isTieBreak) return;
                 pauseTieBreakAudio();
                 stopCountdownAudio();
             });
@@ -1280,65 +1316,20 @@
 
         const videoOverlay = document.getElementById('videoOverlay');
         const mainVideoCanvas = document.getElementById('mainVideoCanvas');
-        if (mainVideoCanvas) {
-            mainVideoCanvas.style.transform = 'translateZ(0)';
-            mainVideoCanvas.style.willChange = 'transform';
-        }
-        const mainVideoCtx = mainVideoCanvas ? (mainVideoCanvas.getContext('2d', { alpha: false, desynchronized: true }) || mainVideoCanvas.getContext('2d')) : null;
-        // Anti-IDM detached <video>: never mounted in DOM so IDM cannot inject download bar or intercept stream
-        const mainVideo = document.createElement('video');
+        const mainVideoCtx = null;
+        // Hardware-accelerated native <video> (DirectComposition zero-copy GPU overlay) fed via Blob URLs (<=35MB) to prevent IDM hook & eliminate 2D canvas blit lag!
+        const mainVideo = document.getElementById('mainVideoNative') || document.createElement('video');
         mainVideo.playsInline = true;
         mainVideo.setAttribute('webkit-playsinline', 'true');
         mainVideo.preload = 'auto';
         mainVideo.crossOrigin = 'anonymous';
         window.__econovaMainVideo = mainVideo;
+        window.__isMainVideoPlaying = false;
         const mainVideoIframe = document.getElementById('mainVideoIframe');
         let _mvPlaySeq = 0;
-        let _mvBlitActive = false;
-        let _mvVfcId = null;
-        let _mvRafId = null;
-        function stopMainVideoBlit() {
-            _mvBlitActive = false;
-            if (_mvVfcId !== null && typeof mainVideo.cancelVideoFrameCallback === 'function') {
-                try { mainVideo.cancelVideoFrameCallback(_mvVfcId); } catch (_) {}
-            }
-            _mvVfcId = null;
-            if (_mvRafId !== null) {
-                cancelAnimationFrame(_mvRafId);
-                _mvRafId = null;
-            }
-        }
-        function drawMainVideoFrame() {
-            if (!mainVideoCtx || !mainVideoCanvas) return;
-            if (mainVideo.readyState >= 2 && mainVideo.videoWidth > 0 && mainVideo.videoHeight > 0) {
-                const vw = Math.min(1920, mainVideo.videoWidth);
-                const vh = Math.min(1080, mainVideo.videoHeight);
-                if (mainVideoCanvas.width !== vw || mainVideoCanvas.height !== vh) {
-                    mainVideoCanvas.width = vw;
-                    mainVideoCanvas.height = vh;
-                }
-                mainVideoCtx.drawImage(mainVideo, 0, 0, mainVideoCanvas.width, mainVideoCanvas.height);
-            }
-        }
-        function startMainVideoBlit() {
-            stopMainVideoBlit();
-            _mvBlitActive = true;
-            if (typeof mainVideo.requestVideoFrameCallback === 'function') {
-                const onVfc = () => {
-                    if (!_mvBlitActive) return;
-                    drawMainVideoFrame();
-                    _mvVfcId = mainVideo.requestVideoFrameCallback(onVfc);
-                };
-                _mvVfcId = mainVideo.requestVideoFrameCallback(onVfc);
-            } else {
-                const onRaf = () => {
-                    if (!_mvBlitActive) return;
-                    drawMainVideoFrame();
-                    _mvRafId = requestAnimationFrame(onRaf);
-                };
-                _mvRafId = requestAnimationFrame(onRaf);
-            }
-        }
+        function stopMainVideoBlit() {}
+        function drawMainVideoFrame() {}
+        function startMainVideoBlit() {}
 
         const VIDEO_STORE_NAME = 'videos';
         async function openScreenVideoDB() {
@@ -1383,7 +1374,7 @@
         const MAX_FULL_BLOB_PRELOAD_BYTES = 35 * 1024 * 1024; // 35 MB cap for full Blob preload
 
         async function preloadVideoUrl(rawUrl) {
-            if (!rawUrl) return;
+            if (!rawUrl || window.__isMainVideoPlaying) return;
             const url = resolveVideoUrl(rawUrl);
             if (!url) return;
             if (url.includes('youtube.com') || url.includes('youtu.be')) return;
@@ -1481,7 +1472,8 @@
             socket.on('playVideo', async (rawUrl) => {
                 if (!rawUrl) return;
                 const mySeq = ++_mvPlaySeq;
-                // Dừng toàn bộ BGM/SFX nền + tạm dừng 3D stage WebGL để nhường 100% GPU/Audio decoder cho video
+                window.__isMainVideoPlaying = true;
+                // Dừng toàn bộ BGM/SFX nền + ẩn display:none 3D stage WebGL để nhường 100% GPU/Audio decoder cho video
                 if (typeof stopAllBroadcastAudio === 'function') stopAllBroadcastAudio();
                 if (window.EconovaO27 && typeof window.EconovaO27.setPaused === 'function') {
                     window.EconovaO27.setPaused(true);
@@ -1495,8 +1487,7 @@
                 const ytMatch = url.match(/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/i);
                 if (ytMatch && ytMatch[1]) {
                     const videoId = ytMatch[1];
-                    stopMainVideoBlit();
-                    if (mainVideo) { mainVideo.onerror = null; mainVideo.pause(); }
+                    if (mainVideo) { mainVideo.onerror = null; mainVideo.pause(); mainVideo.style.display = 'none'; }
                     if (mainVideoCanvas) mainVideoCanvas.style.display = 'none';
                     if (iframe) {
                         iframe.src = `https://www.youtube.com/embed/${videoId}?autoplay=1&enablejsapi=1&rel=0`;
@@ -1510,14 +1501,14 @@
                 const errPath = document.getElementById('videoErrorPath');
                 if (errNotice) errNotice.style.display = 'none';
 
-                // Normal HTML5 video (.mp4, .webm, stream, direct URL) via detached Anti-IDM video -> canvas
+                // Native hardware-accelerated <video> (zero-copy GPU overlay) with Blob URL (anti-IDM)
                 if (iframe) {
                     iframe.src = '';
                     iframe.style.display = 'none';
                 }
-                if (mainVideoCanvas) mainVideoCanvas.style.display = 'block';
+                if (mainVideoCanvas) mainVideoCanvas.style.display = 'none';
                 if (mainVideo) {
-                    stopMainVideoBlit();
+                    mainVideo.style.display = 'block';
                     mainVideo.onerror = null;
                     mainVideo.onplaying = null;
                     mainVideo.oncanplay = null;
@@ -1575,7 +1566,6 @@
 
                     mainVideo.oncanplay = function() {
                         if (mySeq !== _mvPlaySeq) return;
-                        drawMainVideoFrame();
                         if (mainVideo.paused && !mainVideo.ended && videoOverlay && videoOverlay.style.display !== 'none') {
                             tryStartPlay();
                         }
@@ -1584,8 +1574,6 @@
                     mainVideo.onplaying = function() {
                         if (mySeq !== _mvPlaySeq) return;
                         if (errNotice) errNotice.style.display = 'none';
-                        drawMainVideoFrame();
-                        startMainVideoBlit();
                     };
 
                     mainVideo.onstalled = function() {
@@ -1603,14 +1591,13 @@
                     mainVideo.volume = 1.0;
                     try { mainVideo.load(); } catch(e) {}
                     if (videoOverlay) videoOverlay.style.display = 'flex';
-                    startMainVideoBlit();
                     tryStartPlay();
                 }
             });
 
             socket.on('closeVideo', () => {
                 _mvPlaySeq++;
-                stopMainVideoBlit();
+                window.__isMainVideoPlaying = false;
                 if (mainVideo) {
                     mainVideo.onerror = null;
                     mainVideo.onplaying = null;
@@ -1619,10 +1606,6 @@
                     mainVideo.pause();
                     mainVideo.removeAttribute('src');
                     try { mainVideo.load(); } catch (_) {}
-                }
-                if (mainVideoCtx && mainVideoCanvas) {
-                    mainVideoCtx.clearRect(0, 0, mainVideoCanvas.width, mainVideoCanvas.height);
-                    mainVideoCanvas.style.display = 'block';
                 }
                 const iframe = document.getElementById('mainVideoIframe');
                 if (iframe) {
@@ -1823,6 +1806,7 @@
 
         function stopCountdown() {
             clearInterval(timerInterval);
+            window.__currentTimerPct = 0;
             stopCountdownAudio();
             if (window.EconovaO27) window.EconovaO27.onStopCountdown();
             
@@ -1862,7 +1846,13 @@
             clearInterval(timerInterval);
             stopCountdownAudio();
             const hasSrvProg = (typeof overrideProgress === 'number' && Number.isFinite(overrideProgress));
-            const clampedProg = hasSrvProg ? Math.max(0, Math.min(1, overrideProgress)) : undefined;
+            const curPct = typeof window.__currentTimerPct === 'number' ? window.__currentTimerPct : 0;
+            let clampedProg = hasSrvProg ? Math.max(0, Math.min(1, overrideProgress)) : undefined;
+            // Cấm giật lùi vài ms khi pause ở câu hỏi phụ!
+            if (hasSrvProg && curPct > 0.1 && (clampedProg * 100) < curPct && (curPct - clampedProg * 100) < 20) {
+                clampedProg = curPct / 100;
+            }
+            if (hasSrvProg) window.__currentTimerPct = clampedProg * 100;
             if (window.EconovaO27) window.EconovaO27.onPauseCountdown(clampedProg);
             var elsDefault = { c: document.getElementById('timerContainerDefault'), b: document.getElementById('timerBarDefault') };
             var elsAscend = { c: document.getElementById('timerContainerAscend'), b: document.getElementById('timerBarAscend') };
@@ -1885,8 +1875,13 @@
         }
 
         function runCountdownBar(seconds, isBuzzer, startProgress = 0) {
-            const startProg = Math.max(0, Math.min(0.99, Number(startProgress) || 0));
+            const rawStartProg = Math.max(0, Math.min(0.999, Number(startProgress) || 0));
+            const prevPct = typeof window.__currentTimerPct === 'number' ? window.__currentTimerPct : 0;
+            const startProg = (rawStartProg > 0 && isBuzzer && prevPct > rawStartProg * 100 && (prevPct - rawStartProg * 100) < 20)
+                ? (prevPct / 100)
+                : rawStartProg;
             const initialPct = startProg * 100;
+            window.__currentTimerPct = initialPct;
             if (window.EconovaO27) window.EconovaO27.onStartCountdown(seconds, Boolean(isBuzzer), startProg);
             var els = getTimerEls();
             if (els.c) els.c.style.display = (els.c.id === 'timerContainerDefault' || els.c.id === 'timerContainerV3') ? 'flex' : 'block';
@@ -1915,7 +1910,7 @@
             }
             
             var startTime = Date.now();
-            var duration = Math.max(150, (Number(seconds) || 5) * 1000);
+            var duration = Math.max(10, (Number(seconds) || 5) * 1000);
             
             clearInterval(timerInterval);
             timerInterval = setInterval(() => {
@@ -1941,6 +1936,7 @@
                     var indEnd = els.c ? els.c.querySelector('.timer-circle') : null;
                     if (indEnd) indEnd.classList.remove('active-pulse');
                 }
+                window.__currentTimerPct = percent;
                 if (els.b) {
                     els.b.style.width = percent + '%';
                     var handle = els.b.querySelector('#timerHandleV3');
@@ -1950,7 +1946,7 @@
                 if (indTick) {
                     indTick.style.left = percent + '%';
                 }
-            }, 50);
+            }, 30);
         }
 
         socket.on('stopCountdown', () => {
@@ -1958,6 +1954,7 @@
         });
 
         socket.on('pauseCountdown', (data) => {
+            if (data && data.isBuzzer && !data.isTieBreak) return;
             const holdBuzzerBar = Boolean(
                 data && (data.holdBar || (data.isBuzzer && typeof currentState !== 'undefined' && currentState && currentState.settings && currentState.settings.disableBuzzerTimerBar))
             );
@@ -2830,6 +2827,29 @@
                     return;
                 }
 
+                var isSuspendedNow = Boolean(state.isVideoPlaying || state.showOverallScoreboard || state.showQRCode);
+                var returningFromSuspension = Boolean(window.__scrWasSuspended && !isSuspendedNow);
+                window.__scrWasSuspended = isSuspendedNow;
+                var prevGridShown = Boolean(qGridNode && qGridNode.style.display === 'flex');
+
+                var markGridVisible = function(show) {
+                    if (!qGridNode) return;
+                    if (show) {
+                        if (returningFromSuspension) {
+                            qGridNode.classList.remove('qgrid-open-anim');
+                            qGridNode.classList.add('qgrid-no-anim');
+                        } else if (!prevGridShown) {
+                            qGridNode.classList.remove('qgrid-no-anim', 'qgrid-open-anim');
+                            void qGridNode.offsetWidth;
+                            qGridNode.classList.add('qgrid-open-anim');
+                        }
+                        qGridNode.style.setProperty('display', 'flex', 'important');
+                    } else {
+                        qGridNode.classList.remove('qgrid-open-anim');
+                        qGridNode.style.setProperty('display', 'none', 'important');
+                    }
+                };
+
                 if (theme === 'ascend_2026') {
                     if (v3Wrapper) v3Wrapper.style.setProperty('display', 'none', 'important');
                     if (v3Master) v3Master.style.setProperty('display', 'none', 'important');
@@ -2842,17 +2862,17 @@
                         if (ascendFrame) ascendFrame.style.setProperty('display', 'flex', 'important');
                         if (ascendQArea) ascendQArea.style.setProperty('display', 'flex', 'important');  
                         if (ascendQBox) ascendQBox.style.setProperty('display', 'flex', 'important');
-                        if (qGridNode) qGridNode.style.setProperty('display', 'none', 'important');  
+                        markGridVisible(false);
                     } else if (displayState === 1) {
                         if (ascendFrame) ascendFrame.style.setProperty('display', 'none', 'important');
                         if (ascendQArea) ascendQArea.style.setProperty('display', 'none', 'important');  
                         if (ascendQBox) ascendQBox.style.setProperty('display', 'none', 'important');
-                        if (qGridNode) qGridNode.style.setProperty('display', 'flex', 'important');  
+                        markGridVisible(true);
                     } else {
                         if (ascendFrame) ascendFrame.style.setProperty('display', 'none', 'important');
                         if (ascendQArea) ascendQArea.style.setProperty('display', 'none', 'important');
                         if (ascendQBox) ascendQBox.style.setProperty('display', 'none', 'important');
-                        if (qGridNode) qGridNode.style.setProperty('display', 'none', 'important');
+                        markGridVisible(false);
                     }
                     return;
                 }
@@ -2868,21 +2888,17 @@
                     if (displayState === 1) {
                         if (defQArea) defQArea.style.setProperty('display', 'none', 'important');
                         if (defQBox) defQBox.style.setProperty('display', 'none', 'important');
-                        if (qGridNode) qGridNode.style.setProperty('display', 'flex', 'important');
+                        markGridVisible(true);
                     } else {
                         if (defQArea) defQArea.style.setProperty('display', 'flex', 'important');
                         if (defQBox) defQBox.style.setProperty('display', 'flex', 'important');
-                        if (qGridNode) qGridNode.style.setProperty('display', 'none', 'important');
+                        markGridVisible(false);
                     }
                 } else {
                     if (defScoreboard) defScoreboard.style.setProperty('display', 'none', 'important');
                     if (defQArea) defQArea.style.setProperty('display', 'none', 'important');
                     if (defQBox) defQBox.style.setProperty('display', 'none', 'important');
-                    if (displayState === 1) {
-                        if (qGridNode) qGridNode.style.setProperty('display', 'flex', 'important');
-                    } else {
-                        if (qGridNode) qGridNode.style.setProperty('display', 'none', 'important');
-                    }
+                    markGridVisible(displayState === 1);
                 }
             }
 

@@ -8093,14 +8093,17 @@
                     const ms = state.buzzTimes && typeof state.buzzTimes[state.buzzedTeam] === 'number' ? (' (' + (state.buzzTimes[state.buzzedTeam]/1000).toFixed(3) + 's)') : '';
                     buzzBanner.textContent = (bt ? bt.name : ('Đội ' + state.buzzedTeam)) + ' đã bấm chuông' + ms + ' — Đồng hồ tạm dừng chờ chấm.';
                     buzzBanner.style.color = '#fde68a';
+                } else if (state.pendingBuzzerTeam != null && tb.active) {
+                    buzzBanner.textContent = 'Đang so thời gian phản xạ thực (' + ((state.settings && state.settings.buzzerDelayMs) || 500) + 'ms) — Đồng hồ đã tạm dừng.';
+                    buzzBanner.style.color = '#fde68a';
                 } else if (tb.timerRunning) {
                     buzzBanner.textContent = 'Đồng hồ đang chạy — Chuông đã mở cho các đội tranh tài.';
                     buzzBanner.style.color = '#67e8f9';
-                } else if (isQOpen && tb.remainingMs < totalMs && tb.remainingMs > 150) {
-                    buzzBanner.textContent = 'Đang tạm dừng ở ' + (tb.remainingMs / 1000).toFixed(1) + 's — Nhấn Chạy tiếp để mở lại chuông cho các đội còn lại.';
+                } else if (isQOpen && tb.remainingMs < totalMs && tb.remainingMs > 10) {
+                    buzzBanner.textContent = 'Đang tạm dừng ở ' + (tb.remainingMs / 1000).toFixed(2) + 's — Nhấn Chạy tiếp để mở lại chuông cho các đội còn lại.';
                     buzzBanner.style.color = '#fcd34d';
-                } else if (isQOpen && tb.remainingMs <= 0) {
-                    buzzBanner.textContent = 'Hết thời gian câu hiện tại — Chuyển sang câu phụ tiếp theo.';
+                } else if (isQOpen && tb.remainingMs <= 10) {
+                    buzzBanner.textContent = 'Hết thời gian câu hiện tại — Chuyển sang câu phụ tiếp theo hoặc bấm Đặt lại 15s.';
                     buzzBanner.style.color = '#fda4af';
                 } else {
                     buzzBanner.textContent = isQOpen ? 'Câu hỏi đã hiện trên màn hình — Nhấn Bắt đầu để chạy đồng hồ và mở chuông.' : 'Chọn một câu ở cột trái để bắt đầu.';
@@ -8108,18 +8111,22 @@
                 }
             }
 
+            const isPendingBuzz = state.pendingBuzzerTeam != null && tb.active && !tb.winnerTeamId;
             const hasBuzz = state.buzzedTeam != null && tb.active && !tb.winnerTeamId;
+            const isExpired = isQOpen && !tb.timerRunning && !tb.winnerTeamId && !hasBuzz && !isPendingBuzz && (typeof tb.remainingMs === 'number' && tb.remainingMs <= 10);
             const startBtn = document.getElementById('tbStartResumeBtn');
             const startLbl = document.getElementById('tbStartResumeLbl');
             if (startBtn && startLbl) {
-                const isResuming = !tb.timerRunning && (tb.remainingMs < totalMs) && (tb.remainingMs > 150);
-                startLbl.textContent = isResuming ? ('Chạy tiếp (' + (tb.remainingMs/1000).toFixed(1) + 's)') : ('Bắt đầu ' + Math.round(totalMs/1000) + 's');
-                startBtn.disabled = !isQOpen || Boolean(tb.timerRunning) || Boolean(tb.winnerTeamId) || hasBuzz;
+                const isResuming = !tb.timerRunning && (tb.remainingMs < totalMs) && (tb.remainingMs > 10);
+                startLbl.textContent = isExpired
+                    ? 'Hết giờ (Bấm Đặt lại)'
+                    : (isResuming ? ('Chạy tiếp (' + (tb.remainingMs / 1000).toFixed(tb.remainingMs < 1000 ? 2 : 1) + 's)') : ('Bắt đầu ' + Math.round(totalMs/1000) + 's'));
+                startBtn.disabled = !isQOpen || Boolean(tb.timerRunning) || Boolean(tb.winnerTeamId) || hasBuzz || isPendingBuzz || isExpired;
                 startBtn.style.opacity = startBtn.disabled ? '0.45' : '1';
             }
             const pauseBtn = document.getElementById('tbPauseBtn');
             if (pauseBtn) {
-                pauseBtn.disabled = !tb.timerRunning;
+                pauseBtn.disabled = !tb.timerRunning || isPendingBuzz;
                 pauseBtn.style.opacity = pauseBtn.disabled ? '0.45' : '1';
             }
             const cBtn = document.getElementById('tbBtnCorrect');

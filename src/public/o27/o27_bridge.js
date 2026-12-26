@@ -63,6 +63,7 @@
     let olympia3D = null;
     let currentState = null;
     let currentStageKind = 'hidden';
+    let suspendedStageKind = null;
     let spriteManifest = null;
 
     // Anti-IDM canvas blit loop
@@ -679,7 +680,7 @@
                 vdPkgOverlay.dataset.lastHtml = nextHtml;
                 vdPkgOverlay.innerHTML = nextHtml;
             }
-            if (wasHidden && !IS_BAKE) {
+            if (wasHidden && !IS_BAKE && !window.__o27SkipNextEntrance) {
                 vdPkgOverlay.classList.remove('o27-pkg-outro');
                 vdPkgOverlay.classList.add('o27-pkg-intro');
                 if (document.documentElement.classList.contains('o3d-hud-on')) {
@@ -687,6 +688,11 @@
                         n.style.opacity = '0';
                     });
                 }
+            } else if (window.__o27SkipNextEntrance) {
+                vdPkgOverlay.classList.remove('o27-pkg-intro', 'o27-pkg-outro');
+                vdPkgOverlay.querySelectorAll('.vd-pkg-num, .vd-pkg-unit, #vdPkgTitle, .vd-pkg-dots, .o27-mode1-cells').forEach(n => {
+                    n.style.opacity = '';
+                });
             }
             vdPkgOverlay.style.display = 'flex';
             return;
@@ -925,7 +931,7 @@
                 ovVdPackage.dataset.lastHtml = nextHtml;
                 ovVdPackage.innerHTML = nextHtml;
             }
-            if (wasHidden && !IS_BAKE) {
+            if (wasHidden && !IS_BAKE && !window.__o27SkipNextEntrance) {
                 ovVdPackage.classList.remove('o27-pkg-outro');
                 ovVdPackage.classList.add('o27-pkg-intro');
                 if (document.documentElement.classList.contains('o3d-hud-on')) {
@@ -933,6 +939,11 @@
                         n.style.opacity = '0';
                     });
                 }
+            } else if (window.__o27SkipNextEntrance) {
+                ovVdPackage.classList.remove('o27-pkg-intro', 'o27-pkg-outro');
+                ovVdPackage.querySelectorAll('.vd-pkg-num, .vd-pkg-unit, #vdPkgTitle, .vd-pkg-dots, .o27-mode1-cells').forEach(n => {
+                    n.style.opacity = '';
+                });
             }
             ovVdPackage.style.display = 'flex';
             return;
@@ -1133,8 +1144,19 @@
         }
     }
 
-    function renderStage(state, stageKind) {
+    function renderStage(state, stageKind, opts = {}) {
         const prevKind = currentStageKind;
+        const preserveForOverlay = Boolean(opts && opts.preserveForOverlay);
+        const returningFromSuspension = Boolean(
+            prevKind === 'hidden' &&
+            suspendedStageKind &&
+            stageKind === suspendedStageKind &&
+            (stageKind === 'package' || stageKind === 'question' || stageKind === 'tiebreak')
+        );
+        const skipEntrance = Boolean((opts && opts.skipEntrance) || returningFromSuspension);
+        if (stageKind !== 'hidden') {
+            suspendedStageKind = null;
+        }
         const stageChanged = prevKind !== stageKind;
         currentStageKind = stageKind;
         if (stageChanged && stageKind === 'package') {
@@ -1146,22 +1168,38 @@
         ensureEngine(engineType, o27Theme);
 
         // Pre-hide point badge caps BEFORE revealing question/tiebreak DOM so badges NEVER flash at t=0ms!
-        if (stageChanged && engineType === 'realtime3d' && !IS_BAKE && (stageKind === 'question' || stageKind === 'tiebreak')) {
+        // Tuyệt đối KHÔNG ẩn cap hay replay animation khi vừa đóng Video / Bảng điểm tổng / QR!
+        if (stageChanged && !skipEntrance && engineType === 'realtime3d' && !IS_BAKE && (stageKind === 'question' || stageKind === 'tiebreak')) {
             document.querySelectorAll('.o3d-score-cap, .o3d-center-cap, .o3d-shared-cap, .ov-vd-pkgs').forEach(el => {
                 el.classList.add('o3d-cap-text-hidden');
             });
         }
 
+        window.__o27SkipNextEntrance = skipEntrance;
         if (IS_OVERLAY) renderOverlayMode(state, stageKind);
         else renderDisplayMode(state, stageKind);
+        window.__o27SkipNextEntrance = false;
 
-        if (stageKind !== 'question' && stageKind !== 'tiebreak' && (timerRunning || timerProgress > 0)) {
+        if (!preserveForOverlay && stageKind !== 'question' && stageKind !== 'tiebreak' && (timerRunning || timerProgress > 0)) {
             stopCountdown();
         }
 
         if (engineType === 'realtime3d' && olympia3D) {
+            if (preserveForOverlay && stageKind === 'hidden') {
+                // Đang mở Video / Bảng điểm / QR: tạm dừng render 3D mà KHÔNG reset round về 'setup' (giữ nguyên bộ nhớ entrance!)
+                if (typeof olympia3D.stop === 'function') olympia3D.stop();
+                return;
+            }
             const mapped = buildMappedO27State(state, stageKind);
-            if (stageChanged && !IS_BAKE && (stageKind === 'package' || stageKind === 'question' || stageKind === 'tiebreak')) {
+            if (skipEntrance) {
+                olympia3D.updateFromState(mapped);
+                if (typeof olympia3D.skipEntranceSettled === 'function') {
+                    olympia3D.skipEntranceSettled();
+                }
+                document.querySelectorAll('.o3d-score-cap, .o3d-center-cap, .o3d-shared-cap, .ov-vd-pkgs').forEach(el => {
+                    el.classList.remove('o3d-cap-text-hidden');
+                });
+            } else if (stageChanged && !IS_BAKE && (stageKind === 'package' || stageKind === 'question' || stageKind === 'tiebreak')) {
                 if (typeof olympia3D.clearEntranceMemory === 'function') {
                     olympia3D.clearEntranceMemory(stageKind === 'tiebreak' ? 'cauphu|' : 'vd|');
                 }
@@ -1174,10 +1212,13 @@
                 olympia3D.updateFromState(mapped);
             }
             olympia3D.renderNow(true);
+            if (timerProgress > 0.001 && !timerRunning && (stageKind === 'question' || stageKind === 'tiebreak')) {
+                renderTimerProgress(timerProgress, false);
+            }
         } else {
             const effTeams = getEffectiveTeams(state);
             const tc = Math.max(2, Math.min(6, effTeams.length || 4));
-            setWebmClip(o27Theme, stageKind, state.settings?.v4CustomMedia, tc, stageChanged);
+            setWebmClip(o27Theme, stageKind, state.settings?.v4CustomMedia, tc, stageChanged && !skipEntrance);
             updatePlateSprites(o27Theme, stageKind, state);
             if ((stageKind === 'question' || stageKind === 'tiebreak') && (timerRunning || timerProgress > 0)) {
                 positionWebmTimerBeam();
@@ -1212,9 +1253,13 @@
             if (!tb.timerRunning) {
                 const remMs = (typeof tb.remainingMs === 'number') ? Math.max(0, Math.min(totalMs, tb.remainingMs)) : totalMs;
                 const srvP = Math.max(0, Math.min(1, (totalMs - remMs) / totalMs));
-                if (remMs >= totalMs - 50) {
+                if (remMs >= totalMs - 10) {
                     if (timerRunning || timerProgress > 0.001) stopCountdown();
-                } else if (timerRunning || Math.abs(timerProgress - srvP) > 0.005) {
+                } else if (timerRunning) {
+                    timerIsBuzzer = true;
+                    pauseCountdown(srvP);
+                } else if (srvP > timerProgress + 0.005 || (timerProgress - srvP) >= 0.20) {
+                    // Chỉ đồng bộ tiến lên (hoặc reset mạnh), TUYỆT ĐỐI không kéo lùi vài ms sau khi đã pause!
                     timerIsBuzzer = true;
                     pauseCountdown(srvP);
                 }
@@ -1222,7 +1267,7 @@
                 const estServerNow = Date.now() + serverClockOffsetMs;
                 const remMs = Math.max(0, Math.min(totalMs, tb.timerEndTime - estServerNow));
                 const startP = Math.max(0, Math.min(0.999, (totalMs - remMs) / totalMs));
-                if (remMs > 50) {
+                if (remMs > 10) {
                     startCountdown(remMs / 1000, true, startP);
                 } else {
                     timerIsBuzzer = true;
@@ -1232,7 +1277,15 @@
         }
 
         if (state.showOverallScoreboard || state.showQRCode || state.isVideoPlaying || state.activeRound === 1) {
-            renderStage(state, 'hidden');
+            if (inOutro) {
+                clearTimeout(outroTimer);
+                inOutro = false;
+                outroCompletedForStage = true;
+            }
+            if (currentStageKind === 'package' || currentStageKind === 'question' || currentStageKind === 'tiebreak') {
+                suspendedStageKind = currentStageKind;
+            }
+            renderStage(state, 'hidden', { preserveForOverlay: true });
             return;
         }
 
@@ -1408,10 +1461,10 @@
     }
 
     function startCountdown(seconds, isBuzzer = false, startProgress = 0) {
-        const secs = Math.max(0.05, parseFloat(seconds) || 15);
+        const secs = Math.max(0.01, parseFloat(seconds) || 15);
         const rawInitP = Math.max(0, Math.min(0.999, Number(startProgress) || 0));
         // TM1.A: Never jump visibly backward on tie-break resume due to minor network/tab jitter!
-        const initP = (rawInitP > 0 && Boolean(isBuzzer) && timerIsBuzzer && timerProgress > rawInitP && (timerProgress - rawInitP) < 0.06)
+        const initP = (rawInitP > 0 && Boolean(isBuzzer) && timerIsBuzzer && timerProgress > rawInitP && (timerProgress - rawInitP) < 0.20)
             ? timerProgress
             : rawInitP;
         timerInitProgress = initP;
@@ -1449,12 +1502,22 @@
 
     function pauseCountdown(overrideProgress) {
         timerRunId++;
-        if (typeof overrideProgress === 'number' && Number.isFinite(overrideProgress)) {
-            timerProgress = Math.max(0, Math.min(1, overrideProgress));
-        } else if (timerRunning && timerDurationMs > 0) {
+        let liveP = timerProgress;
+        if (timerRunning && timerDurationMs > 0) {
             const elapsed = Math.max(0, performance.now() - timerStartMs);
             const frac = Math.min(1, elapsed / timerDurationMs);
-            timerProgress = Math.min(1, timerInitProgress + (1 - timerInitProgress) * frac);
+            liveP = Math.min(1, timerInitProgress + (1 - timerInitProgress) * frac);
+        }
+        if (typeof overrideProgress === 'number' && Number.isFinite(overrideProgress)) {
+            const srvP = Math.max(0, Math.min(1, overrideProgress));
+            // CẤM GIẬT LÙI VÀI MS khi pause ở câu hỏi phụ: nếu thanh đã chạy vượt srvP do trễ mạng RTT (< 20%), đóng băng đúng tại liveP!
+            if (liveP > 0.001 && srvP < liveP && (liveP - srvP) < 0.20) {
+                timerProgress = liveP;
+            } else {
+                timerProgress = srvP;
+            }
+        } else {
+            timerProgress = liveP;
         }
         timerRunning = false;
         if (timerRaf) {

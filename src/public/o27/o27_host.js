@@ -85,6 +85,7 @@
 
             const f = ensureFrame(normalizedTheme);
             f.classList.toggle('active', !shouldHideForOther);
+            f.style.display = state.isVideoPlaying ? 'none' : '';
             postToFrame({ type: 'o27:state', state });
         },
 
@@ -112,6 +113,7 @@
         setPaused(paused) {
             const p = Boolean(paused);
             if (frame) {
+                frame.style.display = p ? 'none' : '';
                 frame.style.visibility = p ? 'hidden' : '';
             }
             postToFrame({ type: 'o27:setPaused', paused: p });
