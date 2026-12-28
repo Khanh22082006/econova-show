@@ -1459,7 +1459,10 @@ const staticOptions = {
     lastModified: true,
     setHeaders: (res, filePath) => {
         const normPath = String(filePath || '').replace(/\\/g, '/').toLowerCase();
-        if (normPath.endsWith('.html')) {
+        const hasVersionParam = Boolean(res && res.req && res.req.query && res.req.query.v);
+        if (hasVersionParam && normPath.includes('/o27/')) {
+            res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+        } else if (normPath.endsWith('.html')) {
             if (normPath.endsWith('/o27/stage.html')) {
                 res.setHeader('Cache-Control', 'no-cache');
             } else {

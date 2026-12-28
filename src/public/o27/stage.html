@@ -187,7 +187,9 @@
         body.mode-overlay #mainContainer .ov-score-chip .name-slot {
             flex: 1 1 0 !important;
             min-width: 0 !important;
-            overflow: hidden !important;
+            overflow-x: clip !important;
+            overflow-y: visible !important;
+            padding-block: 4px !important;
             display: flex !important;
             align-items: center !important;
         }

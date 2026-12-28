@@ -107,7 +107,7 @@
             --sb-frame-outer: linear-gradient(145deg, #f1f5f9 0%, #94a3b8 28%, #e2e8f0 56%, #475569 84%, #cbd5e1 100%);
             --sb-frame-inner: linear-gradient(180deg, rgba(5, 16, 44, 0.94) 0%, rgba(2, 8, 24, 0.98) 100%);
             --sb-header-bg: linear-gradient(180deg, rgba(12, 38, 96, 0.94) 0%, rgba(5, 18, 50, 0.97) 100%);
-            --sb-score-glow: 0 12px 54px rgba(56, 189, 248, 0.46), 0 4px 18px rgba(0, 0, 0, 0.78);
+            --sb-score-glow: 0 12px 54px rgba(56, 189, 248, 0.44), 0 4px 18px rgba(0, 0, 0, 0.78);
             --sb-card-radius: 20px;
             --sb-btn-bg: linear-gradient(160deg, rgba(8, 28, 72, 0.90) 0%, rgba(3, 12, 34, 0.96) 100%);
             --sb-btn-border: rgba(147, 197, 253, 0.46);
@@ -123,7 +123,7 @@
             --sb-frame-outer: linear-gradient(145deg, #f8fafc 0%, #9ca3af 30%, #e5e7eb 58%, #4b5563 86%, #d1d5db 100%);
             --sb-frame-inner: linear-gradient(180deg, rgba(44, 6, 16, 0.95) 0%, rgba(18, 2, 7, 0.98) 100%);
             --sb-header-bg: linear-gradient(180deg, rgba(96, 12, 34, 0.94) 0%, rgba(44, 5, 16, 0.97) 100%);
-            --sb-score-glow: 0 12px 54px rgba(244, 63, 94, 0.48), 0 4px 18px rgba(0, 0, 0, 0.80);
+            --sb-score-glow: 0 12px 54px rgba(244, 63, 94, 0.46), 0 4px 18px rgba(0, 0, 0, 0.80);
             --sb-card-radius: 28px;
             --sb-btn-bg: linear-gradient(160deg, rgba(72, 10, 26, 0.90) 0%, rgba(28, 3, 10, 0.96) 100%);
             --sb-btn-border: rgba(253, 164, 175, 0.44);
@@ -138,7 +138,6 @@
             filter: drop-shadow(0 0 18px rgba(244, 63, 94, 0.58)) drop-shadow(0 0 8px rgba(251, 146, 60, 0.30)) !important;
         }
 
-        /* Subtle grid ONLY on Classic default theme */
         .bg-grid {
             position: fixed;
             inset: 0;
@@ -169,7 +168,7 @@
         }
 
         /* ==============================================================
-           SCREEN 1: CHỌN ĐỘI BẢNG ĐIỂM (BROADCAST SELECTOR GRID)
+           SCREEN 1: CHỌN ĐỘI BẢNG ĐIỂM (CLEAN THEME-MATCHED SELECTOR)
            ============================================================== */
         #selectScreen {
             display: flex;
@@ -188,52 +187,25 @@
             gap: 24px;
         }
         .sb-brand-owl {
-            height: 92px;
+            height: 88px;
             width: auto;
             filter: drop-shadow(0 0 22px rgba(56, 189, 248, 0.60));
         }
         .sb-brand-text {
-            height: 54px;
+            height: 50px;
             width: auto;
             filter: drop-shadow(0 0 18px rgba(56, 189, 248, 0.48));
         }
 
-        .sel-heading-wrap {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 12px;
-        }
         #selectScreen h1 {
             font-family: 'Montserrat', 'Be Vietnam Pro', sans-serif;
-            font-size: 56px;
+            font-size: 54px;
             font-weight: 900;
             color: #ffffff;
             text-transform: uppercase;
-            letter-spacing: 6px;
+            letter-spacing: 5px;
             text-align: center;
-            text-shadow: 0 4px 24px rgba(0, 0, 0, 0.65), 0 0 28px var(--sb-accent-soft);
-        }
-        .sel-sub-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 12px;
-            padding: 8px 24px;
-            border-radius: 999px;
-            background: rgba(2, 8, 24, 0.56);
-            border: 1.5px solid var(--sb-btn-border);
-            font-size: 20px;
-            font-weight: 700;
-            letter-spacing: 2px;
-            color: rgba(248, 250, 252, 0.88);
-            text-transform: uppercase;
-        }
-        .sel-sub-dot {
-            width: 10px;
-            height: 10px;
-            border-radius: 50%;
-            background: var(--sb-accent);
-            box-shadow: 0 0 12px var(--sb-accent);
+            text-shadow: 0 4px 24px rgba(0, 0, 0, 0.65);
         }
 
         #teamBtns {
@@ -241,19 +213,19 @@
             grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 28px;
             width: 100%;
-            max-width: 1520px;
+            max-width: 1480px;
         }
         #teamBtns.cols-3 {
             grid-template-columns: repeat(3, minmax(0, 1fr));
-            max-width: 1680px;
+            max-width: 1660px;
             gap: 24px;
         }
 
         .team-btn {
             position: relative;
             width: 100%;
-            min-height: 184px;
-            padding: 26px 32px;
+            min-height: 176px;
+            padding: 24px 32px;
             border-radius: 22px;
             border: 2px solid var(--sb-btn-border);
             background: var(--sb-btn-bg);
@@ -287,15 +259,15 @@
         }
 
         .tbtn-idx {
-            width: 68px;
-            height: 68px;
+            width: 64px;
+            height: 64px;
             border-radius: 16px;
             flex-shrink: 0;
             display: flex;
             align-items: center;
             justify-content: center;
             font-family: 'Montserrat', sans-serif;
-            font-size: 30px;
+            font-size: 28px;
             font-weight: 900;
             color: #ffffff;
             background: var(--sb-badge-bg);
@@ -306,20 +278,23 @@
             min-width: 0;
             display: flex;
             flex-direction: column;
-            gap: 8px;
+            gap: 4px;
         }
         .tbtn-name-slot {
             width: 100%;
-            overflow: hidden;
+            overflow-x: clip;
+            overflow-y: visible;
+            padding-block: 6px;
             display: flex;
             align-items: center;
         }
         .tbtn-name-text {
-            font-family: var(--font-team-name, 'Montserrat', 'Be Vietnam Pro', sans-serif);
+            font-family: var(--font-team-name, 'Be Vietnam Pro', 'Montserrat', sans-serif);
             font-size: 34px;
             font-weight: 800;
+            line-height: 1.38;
             text-transform: uppercase;
-            letter-spacing: 1px;
+            letter-spacing: 0.5px;
             white-space: nowrap;
             display: inline-block;
             transform-origin: left center;
@@ -333,38 +308,9 @@
             overflow: hidden;
             text-overflow: ellipsis;
         }
-        .tbtn-score-pill {
-            flex-shrink: 0;
-            min-width: 108px;
-            height: 76px;
-            padding: 0 18px;
-            border-radius: 16px;
-            background: rgba(2, 6, 20, 0.58);
-            border: 1.5px solid var(--sb-accent-soft);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-        }
-        .tbtn-score-num {
-            font-family: var(--font-score, 'Montserrat', sans-serif);
-            font-size: 36px;
-            font-weight: 900;
-            line-height: 1;
-            color: #ffffff;
-            font-variant-numeric: tabular-nums;
-        }
-        .tbtn-score-lbl {
-            font-size: 12px;
-            font-weight: 700;
-            letter-spacing: 1.5px;
-            color: var(--sb-accent);
-            text-transform: uppercase;
-            margin-top: 4px;
-        }
 
         /* ==============================================================
-           SCREEN 2: BẢNG ĐIỂM CÁ NHÂN CHUẨN TRUYỀN HÌNH (PODIUM DISPLAY)
+           SCREEN 2: BẢNG ĐIỂM CÁ NHÂN (CHỈ INFO CƠ BẢN: TÊN + TRƯỜNG + ĐIỂM)
            ============================================================== */
         #scoreScreen {
             display: none;
@@ -403,29 +349,14 @@
             border-radius: 0 !important;
         }
 
-        /* Active turn glow */
-        .podium-shell.is-active-turn {
-            box-shadow:
-                0 28px 86px rgba(0, 0, 0, 0.76),
-                0 0 65px var(--sb-accent-glow),
-                0 0 22px rgba(255, 255, 255, 0.35);
-        }
-
-        /* Buzzed golden broadcast strobe */
+        /* Subtle golden broadcast highlight ONLY when this contestant buzzes in */
         .podium-shell.is-buzzed {
             background: linear-gradient(135deg, #fef08a 0%, #f59e0b 45%, #fde047 75%, #d97706 100%) !important;
             box-shadow:
                 0 28px 90px rgba(0, 0, 0, 0.76),
-                0 0 90px rgba(251, 191, 36, 0.82),
-                0 0 32px rgba(254, 240, 138, 0.75) !important;
-            animation: sbBuzzPulse 0.75s ease-in-out infinite alternate;
-        }
-        @keyframes sbBuzzPulse {
-            from { filter: brightness(1); }
-            to { filter: brightness(1.12); }
+                0 0 84px rgba(251, 191, 36, 0.78) !important;
         }
 
-        /* Tie-break eliminated */
         .podium-shell.is-eliminated {
             opacity: 0.56;
             filter: grayscale(0.75);
@@ -442,7 +373,6 @@
             overflow: hidden;
         }
 
-        /* Top shimmer accent line */
         .podium-top-line {
             height: 5px;
             width: 100%;
@@ -453,50 +383,35 @@
             background: linear-gradient(90deg, #b45309, #fef08a, #ffffff, #fef08a, #b45309);
         }
 
-        /* Header Bar */
+        /* Clean Full-Width Header: ONLY Name + School (100% generous width, ZERO diacritic clipping!) */
         .podium-header {
             position: relative;
-            display: grid;
-            grid-template-columns: 310px minmax(0, 1fr) 310px;
-            align-items: center;
-            gap: 28px;
-            padding: 26px 40px;
-            background: var(--sb-header-bg);
-            border-bottom: 2px solid var(--sb-accent-soft);
-            flex-shrink: 0;
-        }
-
-        .ph-brand {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            overflow: hidden;
-        }
-        .ph-brand .sb-brand-owl { height: 50px; width: auto; flex-shrink: 0; }
-        .ph-brand .sb-brand-text { height: 24px; width: auto; flex-shrink: 0; }
-
-        .ph-identity {
-            min-width: 0;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            gap: 8px;
+            padding: 32px 72px 26px;
+            background: var(--sb-header-bg);
+            border-bottom: 2px solid var(--sb-accent-soft);
+            flex-shrink: 0;
+            gap: 4px;
         }
+
         .ph-name-slot {
             width: 100%;
-            padding: 0 18px;
+            padding: 12px 16px;
             display: flex;
             align-items: center;
             justify-content: center;
-            overflow: hidden;
+            overflow-x: clip;
+            overflow-y: visible !important;
         }
         .ph-name-text {
-            font-family: var(--font-team-name, 'Montserrat', 'Be Vietnam Pro', sans-serif);
-            font-size: 68px;
-            font-weight: 900;
-            line-height: 1.12;
-            letter-spacing: 2.5px;
+            font-family: var(--font-team-name, 'Be Vietnam Pro', 'Montserrat', sans-serif);
+            font-size: 86px;
+            font-weight: 800;
+            line-height: 1.38 !important;
+            letter-spacing: 2px;
             color: #ffffff;
             text-transform: uppercase;
             white-space: nowrap;
@@ -505,175 +420,74 @@
             text-shadow: 0 4px 20px rgba(0, 0, 0, 0.72);
         }
         .ph-school {
-            font-size: 30px;
+            font-size: 36px;
             font-weight: 600;
-            letter-spacing: 1px;
-            color: rgba(226, 232, 240, 0.80);
+            line-height: 1.35;
+            letter-spacing: 0.8px;
+            color: rgba(226, 232, 240, 0.82);
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
             max-width: 100%;
+            padding-bottom: 4px;
         }
 
-        .ph-right {
-            display: flex;
-            align-items: center;
-            justify-content: flex-end;
-            gap: 14px;
-        }
-        .rank-badge {
-            display: inline-flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            min-width: 118px;
-            height: 74px;
-            padding: 0 18px;
-            border-radius: 16px;
-            background: rgba(2, 6, 20, 0.56);
-            border: 2px solid var(--sb-accent-soft);
-            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
-        }
-        .rank-badge.rank-1 {
-            background: linear-gradient(160deg, rgba(251, 191, 36, 0.28), rgba(146, 64, 14, 0.45));
-            border-color: #fbbf24;
-        }
-        .rank-badge.rank-2 {
-            background: linear-gradient(160deg, rgba(226, 232, 240, 0.24), rgba(71, 85, 105, 0.44));
-            border-color: #cbd5e1;
-        }
-        .rank-badge.rank-3 {
-            background: linear-gradient(160deg, rgba(217, 119, 6, 0.26), rgba(120, 53, 15, 0.44));
-            border-color: #f59e0b;
-        }
-        .rank-lbl {
-            font-size: 13px;
-            font-weight: 800;
-            letter-spacing: 2px;
-            color: rgba(226, 232, 240, 0.72);
-            text-transform: uppercase;
-        }
-        .rank-val {
-            font-family: 'Montserrat', sans-serif;
-            font-size: 34px;
-            font-weight: 900;
-            line-height: 1.05;
-            color: #ffffff;
-        }
-        .rank-badge.rank-1 .rank-val { color: #fde047; }
-
+        /* Invisible on camera; appears subtly ONLY when operator hovers top-right corner */
         .switch-team-btn {
-            width: 54px;
-            height: 54px;
-            border-radius: 14px;
-            border: 1.5px solid rgba(255, 255, 255, 0.20);
-            background: rgba(2, 6, 20, 0.36);
-            color: rgba(255, 255, 255, 0.55);
-            font-size: 24px;
+            position: absolute;
+            top: 20px;
+            right: 22px;
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            border: 1.5px solid rgba(255, 255, 255, 0.25);
+            background: rgba(2, 6, 20, 0.65);
+            color: #ffffff;
+            font-size: 22px;
             cursor: pointer;
             display: flex;
             align-items: center;
             justify-content: center;
-            opacity: 0.32;
-            transition: opacity 0.2s ease, background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+            opacity: 0;
+            transition: opacity 0.22s ease, border-color 0.2s ease;
+            z-index: 20;
         }
-        .switch-team-btn:hover,
+        .podium-header:hover .switch-team-btn,
         .switch-team-btn:focus-visible {
-            opacity: 1;
-            background: rgba(15, 23, 42, 0.85);
-            color: #ffffff;
+            opacity: 0.88;
             border-color: var(--sb-accent);
         }
 
-        /* Hero Score Chamber */
+        /* Pure Hero Score Chamber (ONLY massive score, dead-center!) */
         .score-chamber {
             position: relative;
             flex: 1 1 0;
             min-height: 0;
             display: flex;
-            flex-direction: column;
             align-items: center;
             justify-content: center;
-            padding: 24px 48px;
+            padding: 20px 48px;
         }
-        /* Soft radial floor glow inside chamber */
         .score-chamber::before {
             content: '';
             position: absolute;
-            width: 960px;
-            height: 520px;
+            width: 1020px;
+            height: 540px;
             border-radius: 50%;
             background: radial-gradient(ellipse at center, var(--sb-accent-soft) 0%, transparent 70%);
-            opacity: 0.42;
+            opacity: 0.36;
             pointer-events: none;
         }
         .podium-shell.is-buzzed .score-chamber::before {
-            background: radial-gradient(ellipse at center, rgba(251, 191, 36, 0.52) 0%, transparent 70%);
-            opacity: 0.72;
+            background: radial-gradient(ellipse at center, rgba(251, 191, 36, 0.48) 0%, transparent 70%);
+            opacity: 0.68;
         }
 
-        .status-strip {
-            position: absolute;
-            top: 28px;
-            left: 50%;
-            transform: translateX(-50%);
-            display: flex;
-            align-items: center;
-            gap: 16px;
-            z-index: 5;
-        }
-        .status-pill {
-            display: none;
-            align-items: center;
-            gap: 10px;
-            padding: 10px 28px;
-            border-radius: 999px;
-            font-family: 'Montserrat', 'Be Vietnam Pro', sans-serif;
-            font-size: 24px;
-            font-weight: 800;
-            letter-spacing: 2.5px;
-            text-transform: uppercase;
-            white-space: nowrap;
-        }
-        .status-pill.visible { display: inline-flex; }
-        .pill-active {
-            background: linear-gradient(135deg, rgba(14, 165, 233, 0.28), rgba(2, 132, 199, 0.50));
-            border: 2px solid var(--sb-accent);
-            color: #ffffff;
-            box-shadow: 0 0 24px var(--sb-accent-soft);
-        }
-        body.o27_crimson .pill-active {
-            background: linear-gradient(135deg, rgba(244, 63, 94, 0.34), rgba(159, 18, 57, 0.56));
-            border-color: #fb7185;
-        }
-        .pill-buzzed {
-            background: linear-gradient(135deg, #f59e0b, #d97706);
-            border: 2px solid #fef08a;
-            color: #1c0f02;
-            box-shadow: 0 0 32px rgba(251, 191, 36, 0.78);
-        }
-        .pill-hope {
-            background: linear-gradient(135deg, rgba(251, 191, 36, 0.30), rgba(180, 83, 9, 0.54));
-            border: 2px solid #fde047;
-            color: #fef08a;
-            box-shadow: 0 0 28px rgba(251, 191, 36, 0.55);
-        }
-        .pill-elim {
-            background: rgba(51, 65, 85, 0.75);
-            border: 2px solid rgba(148, 163, 184, 0.6);
-            color: #cbd5e1;
-        }
-
-        .score-stage {
+        .team-score {
             position: relative;
             z-index: 4;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        .team-score {
             font-family: var(--font-score, 'Montserrat', 'Be Vietnam Pro', sans-serif);
-            font-size: 460px;
+            font-size: 520px;
             font-weight: 900;
             line-height: 0.96;
             letter-spacing: -0.02em;
@@ -682,86 +496,25 @@
             font-variant-numeric: tabular-nums;
             transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), color 0.25s ease;
         }
-        .team-score.digits-3 { font-size: 420px; }
-        .team-score.digits-4 { font-size: 330px; letter-spacing: -0.04em; }
-        .team-score.digits-5 { font-size: 260px; letter-spacing: -0.04em; }
+        .team-score.digits-3 { font-size: 460px; }
+        .team-score.digits-4 { font-size: 360px; letter-spacing: -0.04em; }
+        .team-score.digits-5 { font-size: 280px; letter-spacing: -0.04em; }
 
         .team-score.score-up {
-            animation: sbScoreUp 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+            animation: sbScoreUp 0.60s cubic-bezier(0.22, 1, 0.36, 1);
         }
         .team-score.score-down {
-            animation: sbScoreDown 0.58s ease;
+            animation: sbScoreDown 0.56s ease;
         }
         @keyframes sbScoreUp {
             0% { transform: scale(1); }
-            35% { transform: scale(1.12); color: #6ee7b7; }
+            35% { transform: scale(1.10); }
             100% { transform: scale(1); }
         }
         @keyframes sbScoreDown {
             0% { transform: scale(1); }
-            32% { transform: scale(0.92); color: #fda4af; }
+            32% { transform: scale(0.93); }
             100% { transform: scale(1); }
-        }
-
-        /* Floating Score Delta Indicator (+20 / -10) */
-        .score-delta {
-            position: absolute;
-            top: 24px;
-            right: -130px;
-            font-family: 'Montserrat', sans-serif;
-            font-size: 64px;
-            font-weight: 900;
-            padding: 8px 26px;
-            border-radius: 18px;
-            opacity: 0;
-            pointer-events: none;
-            white-space: nowrap;
-        }
-        .score-delta.delta-pos {
-            color: #6ee7b7;
-            background: rgba(6, 78, 59, 0.85);
-            border: 2px solid #34d399;
-            box-shadow: 0 0 28px rgba(16, 185, 129, 0.55);
-            animation: sbDeltaFloat 1.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-        }
-        .score-delta.delta-neg {
-            color: #fecdd3;
-            background: rgba(127, 29, 29, 0.88);
-            border: 2px solid #fb7185;
-            box-shadow: 0 0 28px rgba(244, 63, 94, 0.55);
-            animation: sbDeltaFloat 1.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-        }
-        @keyframes sbDeltaFloat {
-            0%   { opacity: 0; transform: translateY(28px) scale(0.82); }
-            16%  { opacity: 1; transform: translateY(0) scale(1.06); }
-            72%  { opacity: 1; transform: translateY(-10px) scale(1); }
-            100% { opacity: 0; transform: translateY(-42px) scale(0.96); }
-        }
-
-        /* Bottom Broadcast Footer Rail */
-        .podium-footer {
-            height: 62px;
-            padding: 0 44px;
-            background: rgba(2, 6, 18, 0.58);
-            border-top: 1.5px solid var(--sb-accent-soft);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            flex-shrink: 0;
-        }
-        .pf-left, .pf-right {
-            font-family: 'Montserrat', 'Be Vietnam Pro', sans-serif;
-            font-size: 19px;
-            font-weight: 700;
-            letter-spacing: 2.5px;
-            color: rgba(226, 232, 240, 0.65);
-            text-transform: uppercase;
-        }
-        .pf-accent-bar {
-            width: 320px;
-            height: 6px;
-            border-radius: 999px;
-            background: linear-gradient(90deg, transparent, var(--sb-accent), var(--sb-gold), var(--sb-accent), transparent);
         }
     </style>
 </head>
@@ -788,58 +541,24 @@
                 <img class="sb-brand-owl" id="sbLogoOwl" src="/assets/logo-owl.png" alt="Econova">
                 <img class="sb-brand-text" id="sbLogoText" src="/assets/logo-text.png" alt="ECONOVA">
             </div>
-            <div class="sel-heading-wrap">
-                <h1 data-i18n="sb_choose">CHỌN ĐỘI BẢNG ĐIỂM</h1>
-                <div class="sel-sub-pill">
-                    <span class="sel-sub-dot"></span>
-                    <span id="sbRoomLabel">BẢNG ĐIỂM CÁ NHÂN TRƯỜNG QUAY</span>
-                </div>
-            </div>
+            <h1 data-i18n="sb_choose">CHỌN ĐỘI BẢNG ĐIỂM</h1>
             <div id="teamBtns"></div>
         </div>
 
-        <!-- SCREEN 2: BẢNG ĐIỂM CÁ NHÂN CHUẨN TRUYỀN HÌNH -->
+        <!-- SCREEN 2: BẢNG ĐIỂM CÁ NHÂN (CHỈ TÊN + TRƯỜNG + ĐIỂM) -->
         <div id="scoreScreen">
             <div class="podium-shell" id="podiumShell">
                 <div class="podium-inner">
                     <div class="podium-top-line"></div>
                     <div class="podium-header">
-                        <div class="ph-brand">
-                            <img class="sb-brand-owl" src="/assets/logo-owl.png" alt="Econova">
-                            <img class="sb-brand-text" src="/assets/logo-text.png" alt="ECONOVA">
+                        <div class="ph-name-slot" id="myNameSlot">
+                            <span class="ph-name-text" id="myName">—</span>
                         </div>
-                        <div class="ph-identity">
-                            <div class="ph-name-slot" id="myNameSlot">
-                                <span class="ph-name-text" id="myName">—</span>
-                            </div>
-                            <div class="ph-school" id="mySchool"></div>
-                        </div>
-                        <div class="ph-right">
-                            <div class="rank-badge" id="myRankBadge">
-                                <span class="rank-lbl">HẠNG</span>
-                                <span class="rank-val" id="myRankVal">#1</span>
-                            </div>
-                            <button type="button" class="switch-team-btn" id="switchTeamBtn" title="Đổi đội hiển thị">⇄</button>
-                        </div>
+                        <div class="ph-school" id="mySchool"></div>
+                        <button type="button" class="switch-team-btn" id="switchTeamBtn" title="Đổi đội hiển thị">⇄</button>
                     </div>
-
                     <div class="score-chamber">
-                        <div class="status-strip">
-                            <div class="status-pill pill-active" id="pillActive">● ĐANG THI ĐẤU</div>
-                            <div class="status-pill pill-buzzed" id="pillBuzzed">🔔 ĐÃ BẤM CHUÔNG</div>
-                            <div class="status-pill pill-hope" id="pillHope">⭐ NGÔI SAO HY VỌNG</div>
-                            <div class="status-pill pill-elim" id="pillElim">DỪNG CUỘC CHƠI</div>
-                        </div>
-                        <div class="score-stage">
-                            <div class="team-score" id="myScore">0</div>
-                            <div class="score-delta" id="scoreDelta"></div>
-                        </div>
-                    </div>
-
-                    <div class="podium-footer">
-                        <div class="pf-left" id="pfTeamTag">VỊ TRÍ #1</div>
-                        <div class="pf-accent-bar"></div>
-                        <div class="pf-right">ECONOVA SHOW</div>
+                        <div class="team-score" id="myScore">0</div>
                     </div>
                 </div>
             </div>
@@ -862,7 +581,7 @@
 
         function fitTextHorizontal(slotEl, textEl, padPx, centered) {
             if (!slotEl || !textEl) return;
-            const avail = slotEl.clientWidth - (padPx || 8);
+            const avail = slotEl.clientWidth - (padPx || 16);
             if (avail <= 10) return;
             textEl.style.transform = '';
             const nat = textEl.scrollWidth;
@@ -876,7 +595,7 @@
         }
 
         function fitAllScoreboardNames() {
-            fitTextHorizontal(document.getElementById('myNameSlot'), document.getElementById('myName'), 44, true);
+            fitTextHorizontal(document.getElementById('myNameSlot'), document.getElementById('myName'), 36, true);
             document.querySelectorAll('.tbtn-name-slot').forEach(slot => {
                 fitTextHorizontal(slot, slot.querySelector('.tbtn-name-text'), 12, false);
             });
@@ -897,10 +616,6 @@
         const socket = io();
         const sbRoomPin = new URLSearchParams(window.location.search).get('pin') || sessionStorage.getItem('currentRoomPin') || '';
         const sbPinKey = sbRoomPin || 'local';
-        if (sbRoomPin) {
-            const rl = document.getElementById('sbRoomLabel');
-            if (rl) rl.textContent = `PHÒNG THI • PIN ${sbRoomPin}`;
-        }
 
         function doJoinRoom() {
             const params = new URLSearchParams(window.location.search);
@@ -927,7 +642,6 @@
         let lastState = null;
         let displayedScore = null;
         let scoreAnimRaf = null;
-        let deltaTimeout = null;
 
         const selectScreen = document.getElementById('selectScreen');
         const scoreScreen = document.getElementById('scoreScreen');
@@ -956,28 +670,13 @@
 
         function animateScoreRoll(el, targetVal) {
             const num = Number(targetVal) || 0;
-            if (displayedScore === null) {
+            if (displayedScore === null || displayedScore === num) {
                 displayedScore = num;
                 el.textContent = String(num);
                 applyScoreDigitsClass(el, num);
                 return;
             }
-            if (displayedScore === num) {
-                el.textContent = String(num);
-                applyScoreDigitsClass(el, num);
-                return;
-            }
             const diff = num - displayedScore;
-            const deltaEl = document.getElementById('scoreDelta');
-            if (deltaEl && diff !== 0) {
-                clearTimeout(deltaTimeout);
-                deltaEl.className = 'score-delta';
-                void deltaEl.offsetWidth;
-                deltaEl.textContent = diff > 0 ? `+${diff}` : String(diff);
-                deltaEl.classList.add(diff > 0 ? 'delta-pos' : 'delta-neg');
-                deltaTimeout = setTimeout(() => { deltaEl.className = 'score-delta'; }, 1700);
-            }
-
             el.classList.remove('score-up', 'score-down');
             void el.offsetWidth;
             el.classList.add(diff > 0 ? 'score-up' : 'score-down');
@@ -985,7 +684,7 @@
             if (scoreAnimRaf) cancelAnimationFrame(scoreAnimRaf);
             const from = displayedScore;
             const t0 = performance.now();
-            const dur = 420;
+            const dur = 380;
             const step = (now) => {
                 const k = Math.min(1, (now - t0) / dur);
                 const eased = 1 - Math.pow(1 - k, 3);
@@ -1004,17 +703,6 @@
             scoreAnimRaf = requestAnimationFrame(step);
         }
 
-        function computeTeamRank(teams, targetId) {
-            const target = teams.find(t => Number(t.id) === Number(targetId));
-            if (!target) return 1;
-            const myScore = Number(target.score) || 0;
-            let higher = 0;
-            for (let i = 0; i < teams.length; i++) {
-                if ((Number(teams[i].score) || 0) > myScore) higher++;
-            }
-            return higher + 1;
-        }
-
         function renderSelect(teams) {
             teamBtns.classList.toggle('cols-3', teams.length >= 5);
             teamBtns.innerHTML = '';
@@ -1030,13 +718,14 @@
                         <div class="tbtn-name-slot"><span class="tbtn-name-text"></span></div>
                         <div class="tbtn-school"></div>
                     </div>
-                    <div class="tbtn-score-pill">
-                        <div class="tbtn-score-num">${t.score ?? 0}</div>
-                        <div class="tbtn-score-lbl">ĐIỂM</div>
-                    </div>
                 `;
                 btn.querySelector('.tbtn-name-text').textContent = t.name || `ĐỘI ${idx + 1}`;
-                btn.querySelector('.tbtn-school').textContent = t.school || `Vị trí thí sinh ${idx + 1}`;
+                const scEl = btn.querySelector('.tbtn-school');
+                if (t.school) {
+                    scEl.textContent = t.school;
+                } else {
+                    scEl.style.display = 'none';
+                }
                 btn.addEventListener('click', () => {
                     myTeamId = Number(t.id);
                     isSelected = true;
@@ -1060,9 +749,6 @@
             const nameEl = document.getElementById('myName');
             const schoolEl = document.getElementById('mySchool');
             const scoreEl = document.getElementById('myScore');
-            const rankBadge = document.getElementById('myRankBadge');
-            const rankVal = document.getElementById('myRankVal');
-            const pfTag = document.getElementById('pfTeamTag');
             const shell = document.getElementById('podiumShell');
 
             if (nameEl) nameEl.textContent = team.name || `ĐỘI ${teamIdx + 1}`;
@@ -1070,41 +756,19 @@
                 schoolEl.textContent = team.school || '';
                 schoolEl.style.display = team.school ? '' : 'none';
             }
-            if (pfTag) pfTag.textContent = `VỊ TRÍ THÍ SINH #${teamIdx + 1}`;
-
-            const rank = computeTeamRank(state.teams, team.id);
-            if (rankVal) rankVal.textContent = `#${rank}`;
-            if (rankBadge) {
-                rankBadge.className = 'rank-badge' + (rank <= 3 ? ` rank-${rank}` : '');
-            }
-
             if (scoreEl) animateScoreRoll(scoreEl, team.score ?? 0);
 
             const q = state.currentQuestion || {};
-            const pkg = state.lockedPackage;
             const tb = state.tieBreak || {};
             const isTB = Boolean(tb.active && q.isTieBreak);
-            const activeMainId = isTB ? null : ((pkg && pkg.mainTeamId) || q.mainTeamId || null);
-            const isActiveTurn = !isTB && activeMainId !== null && Number(activeMainId) === Number(myTeamId) && Boolean(pkg || q.active);
             const isBuzzed = (state.buzzedTeam !== null && state.buzzedTeam !== undefined && Number(state.buzzedTeam) === Number(myTeamId)) ||
                              (isTB && tb.winnerTeamId != null && Number(tb.winnerTeamId) === Number(myTeamId));
-            const isHopeStar = Boolean(q.active && q.isHopeStar && isActiveTurn);
             const isElim = isTB && Array.isArray(tb.eliminatedTeamIds) && tb.eliminatedTeamIds.map(Number).includes(Number(myTeamId));
 
             if (shell) {
-                shell.classList.toggle('is-active-turn', isActiveTurn && !isBuzzed);
                 shell.classList.toggle('is-buzzed', isBuzzed);
                 shell.classList.toggle('is-eliminated', isElim);
             }
-            const pAct = document.getElementById('pillActive');
-            const pBuz = document.getElementById('pillBuzzed');
-            const pHop = document.getElementById('pillHope');
-            const pElm = document.getElementById('pillElim');
-            if (pAct) pAct.classList.toggle('visible', isActiveTurn && !isBuzzed && !isHopeStar);
-            if (pBuz) pBuz.classList.toggle('visible', isBuzzed);
-            if (pHop) pHop.classList.toggle('visible', isHopeStar && !isBuzzed);
-            if (pElm) pElm.classList.toggle('visible', isElim);
-
             requestAnimationFrame(fitAllScoreboardNames);
         }
 
@@ -1112,13 +776,12 @@
             if (!state) return;
             lastState = state;
 
-            // Font sync (skip external Google Fonts for bundled local Be Vietnam Pro / Montserrat!)
             if (state.settings) {
                 const s = state.settings;
                 const globalEnabled = s.globalFontEnabled || false;
                 const fGlobal = s.fontGlobal || 'Be Vietnam Pro';
                 const fGeneral = s.fontGeneral || 'Be Vietnam Pro';
-                const fTeam = s.fontTeamName || 'Montserrat';
+                const fTeam = s.fontTeamName || 'Be Vietnam Pro';
                 const fScore = s.fontScore || 'Montserrat';
 
                 let styleEl = document.getElementById('dynamic-font-styles-global');
@@ -1136,12 +799,12 @@
                 let rules = '';
                 if (globalEnabled) {
                     rules += maybeFontFace('CustomFontGlobal', fGlobal);
-                    rules += `:root { --font-general: 'CustomFontGlobal', '${fGlobal}', 'Be Vietnam Pro', 'Montserrat', sans-serif; --font-team-name: 'CustomFontGlobal', '${fGlobal}', 'Montserrat', 'Be Vietnam Pro', sans-serif; --font-score: 'CustomFontGlobal', '${fGlobal}', 'Montserrat', sans-serif; }`;
+                    rules += `:root { --font-general: 'CustomFontGlobal', '${fGlobal}', 'Be Vietnam Pro', 'Montserrat', sans-serif; --font-team-name: 'CustomFontGlobal', '${fGlobal}', 'Be Vietnam Pro', 'Montserrat', sans-serif; --font-score: 'CustomFontGlobal', '${fGlobal}', 'Montserrat', sans-serif; }`;
                 } else {
                     rules += maybeFontFace('CustomFontGeneral', fGeneral);
                     rules += maybeFontFace('CustomFontTeamName', fTeam);
                     rules += maybeFontFace('CustomFontScore', fScore);
-                    rules += `:root { --font-general: 'CustomFontGeneral', '${fGeneral}', 'Be Vietnam Pro', 'Montserrat', sans-serif; --font-team-name: 'CustomFontTeamName', '${fTeam}', 'Montserrat', 'Be Vietnam Pro', sans-serif; --font-score: 'CustomFontScore', '${fScore}', 'Montserrat', sans-serif; }`;
+                    rules += `:root { --font-general: 'CustomFontGeneral', '${fGeneral}', 'Be Vietnam Pro', 'Montserrat', sans-serif; --font-team-name: 'CustomFontTeamName', '${fTeam}', 'Be Vietnam Pro', 'Montserrat', sans-serif; --font-score: 'CustomFontScore', '${fScore}', 'Montserrat', sans-serif; }`;
                 }
                 if (styleEl.textContent !== rules) {
                     styleEl.textContent = rules;
