@@ -181,7 +181,7 @@
             opacity: 0 !important;
             pointer-events: none !important;
         }
-        /* COMPACT PROPORTIONED SCORE SOCKETS (2A: Sapphire 68/56px, Crimson 58/48px, ZERO active duplicate on Crimson!) */
+        /* UNIFIED BROADCAST 2-BLOCK LAYOUT & PROPORTIONED SCORE SOCKETS (Sapphire3D + Crimson3D synced!) */
         body.mode-display #mainContainer .lf-bb-card .name-slot,
         body.mode-display #mainContainer .ls-card .name-slot,
         body.mode-overlay #mainContainer .ov-score-chip .name-slot {
@@ -193,106 +193,185 @@
             display: flex !important;
             align-items: center !important;
         }
+        /* Sync Sapphire3D Display #layoutFocus to the clean 2-block broadcast hierarchy (Left Q-Box + Right Big Score Box + Top Package Cap) */
+        [data-theme="sapphire3d"] body.mode-display #layoutFocus .o3d-stage-shell {
+            width: 1640px !important;
+            gap: 68px !important;
+            align-items: flex-end !important;
+        }
+        [data-theme="sapphire3d"] body.mode-display #layoutFocus .o3d-center-cap {
+            display: none !important;
+        }
+        [data-theme="sapphire3d"] body.mode-display #layoutFocus .o3d-stage-main > .lf-topbar {
+            margin-bottom: 18px !important;
+        }
+        [data-theme="sapphire3d"] body.mode-display #layoutFocus .o3d-score-column {
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: center !important;
+            flex-shrink: 0 !important;
+            gap: 14px !important;
+            margin-bottom: 120px !important;
+        }
+        [data-theme="sapphire3d"] body.mode-display #layoutFocus .o3d-score-cap {
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            gap: 8px !important;
+            width: 256px !important;
+            height: 46px !important;
+            padding: 0 14px !important;
+            font-size: 18px !important;
+            font-weight: 700 !important;
+            letter-spacing: 0.06em !important;
+            color: #f8fafc !important;
+            text-transform: uppercase !important;
+            white-space: nowrap !important;
+            border-radius: 10px !important;
+            background: var(--o3d-panel-bg);
+            border: var(--o3d-panel-border);
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
+            box-sizing: border-box !important;
+            overflow: hidden !important;
+        }
+        [data-theme="sapphire3d"] body.mode-display #layoutFocus .o3d-main-score-box {
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: center !important;
+            justify-content: center !important;
+            width: 256px !important;
+            height: 196px !important;
+            flex-shrink: 0 !important;
+            padding: 12px 16px !important;
+            text-align: center !important;
+            border-radius: 14px !important;
+            background: var(--o3d-panel-bg);
+            border: var(--o3d-panel-border);
+        }
+        /* Unified clean score sockets: generous 74px (Display) / 60px (Overlay) with 22px/18px digits -> ZERO touching metallic rims! */
         body.mode-display #mainContainer .lf-bb-score,
         body.mode-display #mainContainer .ls-card .card-score {
-            width: 68px !important;
-            min-width: 68px !important;
-            max-width: 68px !important;
-            padding: 0 4px !important;
+            width: 74px !important;
+            min-width: 74px !important;
+            max-width: 74px !important;
+            height: 36px !important;
+            min-height: 36px !important;
+            font-size: 22px !important;
+            line-height: 1 !important;
+            padding: 0 6px !important;
             display: inline-flex !important;
             align-items: center !important;
             justify-content: center !important;
             text-align: center !important;
             box-sizing: border-box !important;
             flex-shrink: 0 !important;
+            color: #ffffff !important;
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85) !important;
+            overflow: hidden !important;
         }
         body.mode-display #mainContainer .lf-topbar.multi-row .lf-bb-score,
         body.mode-display #mainContainer .ls-teams.multi-row .ls-card .card-score {
-            width: 58px !important;
-            min-width: 58px !important;
-            max-width: 58px !important;
-            padding: 0 3px !important;
+            width: 62px !important;
+            min-width: 62px !important;
+            max-width: 62px !important;
+            height: 30px !important;
+            min-height: 30px !important;
+            font-size: 19px !important;
+            padding: 0 4px !important;
         }
         [data-theme="crimson3d"] body.mode-display #mainContainer .lf-bb-score,
         [data-theme="crimson3d"] body.mode-display #mainContainer .ls-card .card-score {
-            width: 58px !important;
-            min-width: 58px !important;
-            max-width: 58px !important;
-            height: 32px !important;
-            min-height: 32px !important;
-            font-size: 20px !important;
-            padding: 0 3px !important;
+            width: 70px !important;
+            min-width: 70px !important;
+            max-width: 70px !important;
+            height: 33px !important;
+            min-height: 33px !important;
+            font-size: 21px !important;
+            padding: 0 6px !important;
         }
         [data-theme="crimson3d"] body.mode-display #mainContainer .lf-topbar.multi-row .lf-bb-score,
         [data-theme="crimson3d"] body.mode-display #mainContainer .ls-teams.multi-row .ls-card .card-score {
-            width: 50px !important;
-            min-width: 50px !important;
-            max-width: 50px !important;
+            width: 58px !important;
+            min-width: 58px !important;
+            max-width: 58px !important;
             height: 28px !important;
             min-height: 28px !important;
             font-size: 18px !important;
-            padding: 0 2px !important;
+            padding: 0 4px !important;
         }
         body.mode-overlay #mainContainer .ov-chip-score {
-            width: 56px !important;
-            min-width: 56px !important;
-            max-width: 56px !important;
-            padding: 0 3px !important;
+            width: 60px !important;
+            min-width: 60px !important;
+            max-width: 60px !important;
+            height: 28px !important;
+            min-height: 28px !important;
+            font-size: 18px !important;
+            line-height: 1 !important;
+            padding: 0 5px !important;
             display: inline-flex !important;
             align-items: center !important;
             justify-content: center !important;
             text-align: center !important;
             box-sizing: border-box !important;
             flex-shrink: 0 !important;
+            color: #ffffff !important;
+            text-shadow: 0 2px 5px rgba(0, 0, 0, 0.85) !important;
+            overflow: hidden !important;
         }
         body.mode-overlay #mainContainer .ov-rail-wrap.ov-multi-team .ov-chip-score,
         body.mode-overlay #mainContainer .ov-scores-row.multi-row .ov-chip-score {
-            width: 50px !important;
-            min-width: 50px !important;
-            max-width: 50px !important;
-            padding: 0 2px !important;
+            width: 52px !important;
+            min-width: 52px !important;
+            max-width: 52px !important;
+            height: 24px !important;
+            min-height: 24px !important;
+            font-size: 16px !important;
+            padding: 0 3px !important;
         }
         [data-theme="crimson3d"] body.mode-overlay #mainContainer .ov-chip-score {
-            width: 48px !important;
-            min-width: 48px !important;
-            max-width: 48px !important;
+            width: 58px !important;
+            min-width: 58px !important;
+            max-width: 58px !important;
             height: 26px !important;
             min-height: 26px !important;
             font-size: 18px !important;
-            padding: 0 2px !important;
+            padding: 0 4px !important;
         }
         [data-theme="crimson3d"] body.mode-overlay #mainContainer .ov-rail-wrap.ov-multi-team .ov-chip-score,
         [data-theme="crimson3d"] body.mode-overlay #mainContainer .ov-scores-row.multi-row .ov-chip-score {
-            width: 44px !important;
-            min-width: 44px !important;
-            max-width: 44px !important;
+            width: 50px !important;
+            min-width: 50px !important;
+            max-width: 50px !important;
             height: 24px !important;
             min-height: 24px !important;
             font-size: 16px !important;
         }
-        /* STRICT: On Crimson3D, active contestant's score appears ONLY ONCE (in right-hand big score box), NEVER duplicated in top tab! */
+        /* STRICT: Active contestant's score appears ONLY ONCE (in right-hand big score box) on BOTH Crimson3D (Display+Overlay) AND Sapphire3D Display! */
         [data-theme="crimson3d"] body.mode-display #mainContainer .o3d-has-active .lf-bb-card.active,
         [data-theme="crimson3d"] body.mode-display #mainContainer .o3d-has-active .ls-card.active,
-        [data-theme="crimson3d"] body.mode-overlay #mainContainer .o3d-has-active .ov-score-chip.active {
+        [data-theme="crimson3d"] body.mode-overlay #mainContainer .o3d-has-active .ov-score-chip.active,
+        [data-theme="sapphire3d"] body.mode-display #layoutFocus .o3d-has-active .lf-bb-card.active {
             justify-content: center !important;
             gap: 0 !important;
         }
         [data-theme="crimson3d"] body.mode-display #mainContainer .o3d-has-active .lf-bb-card.active .lf-bb-score,
         [data-theme="crimson3d"] body.mode-display #mainContainer .o3d-has-active .ls-card.active .card-score,
-        [data-theme="crimson3d"] body.mode-overlay #mainContainer .o3d-has-active .ov-score-chip.active .ov-chip-score {
+        [data-theme="crimson3d"] body.mode-overlay #mainContainer .o3d-has-active .ov-score-chip.active .ov-chip-score,
+        [data-theme="sapphire3d"] body.mode-display #layoutFocus .o3d-has-active .lf-bb-card.active .lf-bb-score {
             display: none !important;
         }
         [data-theme="crimson3d"] body.mode-display #mainContainer .o3d-has-active .lf-bb-card.active .name-slot,
         [data-theme="crimson3d"] body.mode-display #mainContainer .o3d-has-active .ls-card.active .name-slot,
-        [data-theme="crimson3d"] body.mode-overlay #mainContainer .o3d-has-active .ov-score-chip.active .name-slot {
+        [data-theme="crimson3d"] body.mode-overlay #mainContainer .o3d-has-active .ov-score-chip.active .name-slot,
+        [data-theme="sapphire3d"] body.mode-display #layoutFocus .o3d-has-active .lf-bb-card.active .name-slot {
             justify-content: center !important;
             text-align: center !important;
         }
+        /* 4-digit auto-fit inside score sockets & right-hand main score box -> NEVER touches bevels! */
         body.mode-display #mainContainer .lf-bb-score.score-4digit,
         body.mode-display #mainContainer .ls-card .card-score.score-4digit {
-            font-size: 21px !important;
-            line-height: 1 !important;
-            letter-spacing: -0.05em !important;
+            font-size: 17px !important;
+            letter-spacing: -0.04em !important;
         }
         [data-theme="crimson3d"] body.mode-display #mainContainer .lf-bb-score.score-4digit,
         [data-theme="crimson3d"] body.mode-display #mainContainer .ls-card .card-score.score-4digit {
@@ -300,23 +379,57 @@
         }
         body.mode-display #mainContainer .lf-topbar.multi-row .lf-bb-score.score-4digit,
         body.mode-display #mainContainer .ls-teams.multi-row .ls-card .card-score.score-4digit {
-            font-size: 17px !important;
+            font-size: 15px !important;
         }
         [data-theme="crimson3d"] body.mode-display #mainContainer .lf-topbar.multi-row .lf-bb-score.score-4digit,
         [data-theme="crimson3d"] body.mode-display #mainContainer .ls-teams.multi-row .ls-card .card-score.score-4digit {
             font-size: 14px !important;
         }
         body.mode-overlay #mainContainer .ov-chip-score.score-4digit {
-            font-size: 15px !important;
-            line-height: 1 !important;
-            letter-spacing: -0.05em !important;
-        }
-        [data-theme="crimson3d"] body.mode-overlay #mainContainer .ov-chip-score.score-4digit {
-            font-size: 13px !important;
+            font-size: 14px !important;
+            letter-spacing: -0.04em !important;
         }
         body.mode-overlay #mainContainer .ov-rail-wrap.ov-multi-team .ov-chip-score.score-4digit,
         body.mode-overlay #mainContainer .ov-scores-row.multi-row .ov-chip-score.score-4digit {
             font-size: 13px !important;
+        }
+        body.mode-display #mainContainer .o3d-main-score-val {
+            font-size: 82px !important;
+            letter-spacing: -0.02em !important;
+        }
+        body.mode-display #mainContainer .o3d-main-score-val.score-4digit {
+            font-size: 62px !important;
+            letter-spacing: -0.04em !important;
+        }
+        body.mode-overlay #mainContainer .o3d-main-score-val {
+            font-size: 60px !important;
+        }
+        body.mode-overlay #mainContainer .o3d-main-score-val.score-4digit {
+            font-size: 46px !important;
+            letter-spacing: -0.04em !important;
+        }
+        /* Clear, legible inactive package pills ONLY (NEVER override .active / .done / .vd-res-correct / .vd-res-wrong!) */
+        .o3d-cap-pkg:not(.active):not(.done):not(.vd-res-correct):not(.vd-res-wrong),
+        .ov-vd-pkg:not(.active):not(.done):not(.vd-res-correct):not(.vd-res-wrong) {
+            min-width: 48px !important;
+            height: 30px !important;
+            font-size: 18px !important;
+            font-weight: 800 !important;
+            color: rgba(255, 255, 255, 0.90) !important;
+            background: rgba(3, 12, 34, 0.72) !important;
+            border-color: rgba(147, 197, 253, 0.48) !important;
+        }
+        [data-theme="crimson3d"] .o3d-cap-pkg:not(.active):not(.done):not(.vd-res-correct):not(.vd-res-wrong),
+        [data-theme="crimson3d"] .ov-vd-pkg:not(.active):not(.done):not(.vd-res-correct):not(.vd-res-wrong) {
+            background: rgba(42, 4, 14, 0.78) !important;
+            border-color: rgba(253, 164, 175, 0.55) !important;
+        }
+        .o3d-cap-pkg.active,
+        .ov-vd-pkg.active {
+            min-width: 48px !important;
+            height: 30px !important;
+            font-size: 18px !important;
+            font-weight: 900 !important;
         }
         @keyframes o27ScoreFlash {
             0% { transform: scale(1); filter: brightness(1); }
@@ -405,9 +518,15 @@
             font-size: 20px !important;
         }
         [data-theme="sapphire3d"] body.mode-overlay #ovVD .ov-rail-wrap > .ov-stage-main > .ov-scores-row .ov-chip-score {
-            font-size: 23px !important;
-            padding: 1px 10px !important;
-            min-width: 50px !important;
+            font-size: 18px !important;
+            padding: 0 5px !important;
+            width: 68px !important;
+            min-width: 68px !important;
+            max-width: 68px !important;
+        }
+        [data-theme="sapphire3d"] body.mode-overlay #ovVD .ov-rail-wrap > .ov-stage-main > .ov-scores-row .ov-chip-score.score-4digit {
+            font-size: 14px !important;
+            letter-spacing: -0.04em !important;
         }
         [data-theme="crimson3d"] body.mode-display .o3d-score-cap,
         [data-theme="crimson3d"] body.mode-overlay .o3d-score-cap {
@@ -848,9 +967,9 @@
         }
     </style>
     <script src="/o27/shared/vendor/three.min.js" defer></script>
-    <script src="/o27/shared/olympia3d-scene.js?v=6" defer></script>
+    <script src="/o27/shared/olympia3d-scene.js?v=7" defer></script>
     <script src="/o27/shared/olympia3d-engine.js?v=6" defer></script>
-    <script src="/o27/o27_bridge.js?v=8" defer></script>
+    <script src="/o27/o27_bridge.js?v=9" defer></script>
 </head>
 <body>
     <canvas id="olympia3dCanvas"></canvas>

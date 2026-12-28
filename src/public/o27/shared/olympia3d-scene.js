@@ -977,9 +977,9 @@
                     slabFaceActive: mkGlass(this._texGlassActiveGlow[name]),
                     barFace: mkGlass(this._texGlass[name]),
                     chipFace: new THREE.MeshPhongMaterial({
-                        color: p.chipFace,
-                        specular: isCrimson ? 0x4b0b18 : 0x1e40af,
-                        shininess: 44
+                        color: isCrimson ? 0x26040c : 0x030c24,
+                        specular: isCrimson ? 0x3b0815 : 0x0a1c44,
+                        shininess: isCrimson ? 18 : 14
                     }),
                     plate: plateMats,
                     rod: mkMetal(0xd8dee9, 0xffffff, 158, 0.56, brushedTex, false),
@@ -2271,7 +2271,7 @@ html.o3d-hud-on .ov-shutter-door {
                     } else if (kind === 'cap' || isCrimsonSbCap) {
                         faceMat = (plinthWinner && isCrimsonSbCap)
                             ? (mats.plate.winner || mats.plate.active)
-                            : (el.matches('.o3d-score-cap, .o3d-shared-cap, .tt-name-tab, .rc-name-tab') || isCrimsonSbCap
+                            : ((isCrimson && el.matches('.o3d-score-cap, .o3d-shared-cap, .tt-name-tab, .rc-name-tab')) || isCrimsonSbCap
                                 ? (mats.plate.active || mats.plate.normal)
                                 : mats.slabFace);
                     } else if (kind === 'plate') {

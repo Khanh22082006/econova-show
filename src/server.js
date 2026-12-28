@@ -1410,9 +1410,9 @@ app.get(['/screen.html', '/overlay.html', '/scoreboard.html', '/contestant.html'
                 `\n    <link rel="preload" href="${styleHref}" as="style">`,
                 `\n    <link rel="preload" href="/o27/shared/olympia3d-themes.css?v=4" as="style">`,
                 `\n    <link rel="preload" href="/o27/shared/vendor/three.min.js" as="script">`,
-                `\n    <link rel="preload" href="/o27/shared/olympia3d-scene.js?v=6" as="script">`,
+                `\n    <link rel="preload" href="/o27/shared/olympia3d-scene.js?v=7" as="script">`,
                 `\n    <link rel="preload" href="/o27/shared/olympia3d-engine.js?v=6" as="script">`,
-                `\n    <link rel="preload" href="/o27/o27_bridge.js?v=8" as="script">`
+                `\n    <link rel="preload" href="/o27/o27_bridge.js?v=9" as="script">`
             ];
             if (o27Mode === 'display') {
                 preloadParts.push(`\n    <link rel="preload" href="${bgPreloadHref}" as="image" type="image/webp">`);
@@ -1431,13 +1431,13 @@ app.get(['/screen.html', '/overlay.html', '/scoreboard.html', '/contestant.html'
         if (fileName === 'screen.html') {
             const hideO27Initially = Boolean(safeInitialState && (safeInitialState.showOverallScoreboard || safeInitialState.showQRCode || safeInitialState.isVideoPlaying || safeInitialState.activeRound === 1));
             const earlyFrame = isO27Boot
-                ? `\n    <iframe id="o27StageFrame" class="${hideO27Initially ? '' : 'active'}" src="/o27/stage.html?mode=display&theme=${resolvedTheme === 'o27_crimson' ? 'crimson3d' : 'sapphire3d'}&v=8" allow="autoplay" allowtransparency="true"></iframe>`
+                ? `\n    <iframe id="o27StageFrame" class="${hideO27Initially ? '' : 'active'}" src="/o27/stage.html?mode=display&theme=${resolvedTheme === 'o27_crimson' ? 'crimson3d' : 'sapphire3d'}&v=9" allow="autoplay" allowtransparency="true"></iframe>`
                 : '';
             html = html.replace(/<body[^>]*>/i, `<body class="${bootClass} main-screen">${earlyFrame}`);
         } else if (fileName === 'overlay.html') {
             const hideO27Initially = Boolean(safeInitialState && (safeInitialState.showOverallScoreboard || safeInitialState.showQRCode || safeInitialState.isVideoPlaying || safeInitialState.activeRound === 1));
             const earlyFrame = isO27Boot
-                ? `\n    <iframe id="o27StageFrame" class="${hideO27Initially ? '' : 'active'}" src="/o27/stage.html?mode=overlay&theme=${resolvedTheme === 'o27_crimson' ? 'crimson3d' : 'sapphire3d'}&v=8" allow="autoplay" allowtransparency="true"></iframe>`
+                ? `\n    <iframe id="o27StageFrame" class="${hideO27Initially ? '' : 'active'}" src="/o27/stage.html?mode=overlay&theme=${resolvedTheme === 'o27_crimson' ? 'crimson3d' : 'sapphire3d'}&v=9" allow="autoplay" allowtransparency="true"></iframe>`
                 : '';
             html = html.replace(/<body[^>]*>/i, `<body class="${bootClass} overlay-mode">${earlyFrame}`);
         } else if (fileName === 'scoreboard.html') {

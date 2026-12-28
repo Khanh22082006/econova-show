@@ -596,7 +596,7 @@
             txt.style.transform = '';
             txt.style.display = 'inline-block';
             const naturalW = txt.scrollWidth;
-            const safeAvail = Math.max(10, availW - 8);
+            const safeAvail = Math.max(10, availW - 10);
             if (naturalW > safeAvail) {
                 const ratio = Math.max(0.42, safeAvail / naturalW);
                 const isCentered = getComputedStyle(slot).justifyContent === 'center';
@@ -605,6 +605,19 @@
             } else {
                 txt.style.transformOrigin = '';
                 txt.style.transform = '';
+            }
+        }
+        // Auto-fit score digits inside 3D sockets & main score box so 3-4+ digit scores NEVER touch metallic bevels!
+        const scoreEls = root.querySelectorAll('.lf-bb-score, .card-score, .ov-chip-score');
+        for (let i = 0; i < scoreEls.length; i++) {
+            const sc = scoreEls[i];
+            const availW = sc.clientWidth;
+            if (availW <= 4) continue;
+            sc.style.letterSpacing = '';
+            const safeW = Math.max(10, availW - 14);
+            const natW = sc.scrollWidth;
+            if (natW > safeW) {
+                sc.style.letterSpacing = '-0.06em';
             }
         }
     }
