@@ -659,7 +659,7 @@
             if (!bgmAudioEl) { bgmAudioEl = new Audio(); bgmAudioEl.preload = 'auto'; }
             if (bgmFadeTimer) { clearInterval(bgmFadeTimer); bgmFadeTimer = null; }
             const startPlay = () => {
-                bgmAudioEl.src = url; bgmAudioEl.loop = Boolean(loop); bgmAudioEl.currentTime = 0; bgmAudioEl.volume = 0;
+                bgmAudioEl.src = url; bgmAudioEl.loop = Boolean(loop); bgmAudioEl.muted = Boolean(audioMixerConfig.muted); bgmAudioEl.currentTime = 0; bgmAudioEl.volume = 0;
                 const p = bgmAudioEl.play();
                 if (p !== undefined) p.then(() => rampBgmVolume(getTargetBgmVol(), fadeMs)).catch(() => {});
             };
@@ -706,16 +706,96 @@
         const SFX_VOLUME_SCALE = {
             'buzzer_5s': 1.0
         };
+        let sfxMasterGain = null;
+        function ensureSfxMasterGain() {
+            if (!audioCtx) return null;
+            if (!sfxMasterGain) {
+                sfxMasterGain = audioCtx.createGain();
+                sfxMasterGain.gain.value = audioMixerConfig.muted ? 0 : Math.max(0, Math.min(1, audioMixerConfig.sfxVolume));
+                sfxMasterGain.connect(audioCtx.destination);
+            }
+            return sfxMasterGain;
+        }
+        function getSfxScale(soundId) {
+            return (soundId && typeof SFX_VOLUME_SCALE[soundId] === 'number') ? SFX_VOLUME_SCALE[soundId] : 1.0;
+        }
         function getEffectiveSfxVolume(soundId) {
-            const scale = (soundId && typeof SFX_VOLUME_SCALE[soundId] === 'number') ? SFX_VOLUME_SCALE[soundId] : 1.0;
-            return Math.max(0, Math.min(1, audioMixerConfig.sfxVolume * scale));
+            if (audioMixerConfig.muted) return 0;
+            return Math.max(0, Math.min(1, audioMixerConfig.sfxVolume * getSfxScale(soundId)));
+        }
+        function applyAudioMixerConfigLive(smoothMs = 60) {
+            const isMuted = Boolean(audioMixerConfig.muted);
+            const targetSfxMaster = isMuted ? 0 : Math.max(0, Math.min(1, Number(audioMixerConfig.sfxVolume ?? 1)));
+
+            if (audioCtx && sfxMasterGain) {
+                try {
+                    const now = audioCtx.currentTime;
+                    sfxMasterGain.gain.cancelScheduledValues(now);
+                    if (isMuted || smoothMs <= 0 || audioCtx.state !== 'running') {
+                        sfxMasterGain.gain.setValueAtTime(targetSfxMaster, now);
+                    } else {
+                        sfxMasterGain.gain.setTargetAtTime(targetSfxMaster, now, 0.018);
+                    }
+                } catch (_) {
+                    try { sfxMasterGain.gain.value = targetSfxMaster; } catch (__) {}
+                }
+            }
+            activeSfxElements.forEach(a => {
+                try {
+                    a.muted = isMuted;
+                    a.volume = getEffectiveSfxVolume(a._sfxKey);
+                } catch (_) {}
+            });
+            document.querySelectorAll('audio').forEach(el => {
+                if (el === bgmAudioEl) return;
+                try {
+                    const sid = (el.id || '').replace(/^snd_/, '');
+                    el.muted = isMuted;
+                    el.volume = getEffectiveSfxVolume(sid);
+                } catch (_) {}
+            });
+            if (activeTieBreakAudio) {
+                try {
+                    activeTieBreakAudio.muted = isMuted;
+                    activeTieBreakAudio.volume = getEffectiveSfxVolume('countdown_15s');
+                } catch (_) {}
+            }
+            if (!audioMixerConfig.autoDuck && bgmIsDucked) {
+                bgmIsDucked = false;
+                if (bgmDuckTimeout) { clearTimeout(bgmDuckTimeout); bgmDuckTimeout = null; }
+            }
+            if (bgmAudioEl) {
+                try {
+                    bgmAudioEl.loop = Boolean(audioMixerConfig.bgmLoop);
+                    bgmAudioEl.muted = isMuted;
+                    if (!bgmAudioEl.paused) {
+                        if (isMuted) {
+                            if (bgmFadeTimer) { clearInterval(bgmFadeTimer); bgmFadeTimer = null; }
+                            bgmAudioEl.volume = 0;
+                        } else {
+                            rampBgmVolume(getTargetBgmVol(), Math.max(30, smoothMs));
+                        }
+                    }
+                } catch (_) {}
+            }
+        }
+        function syncAudioMixerFromState(ac) {
+            if (!ac || typeof ac !== 'object') return;
+            if (typeof ac.bgmVolume === 'number') audioMixerConfig.bgmVolume = Math.max(0, Math.min(1, ac.bgmVolume));
+            if (typeof ac.sfxVolume === 'number') audioMixerConfig.sfxVolume = Math.max(0, Math.min(1, ac.sfxVolume));
+            if (typeof ac.autoDuck === 'boolean') audioMixerConfig.autoDuck = ac.autoDuck;
+            if (typeof ac.muted === 'boolean') audioMixerConfig.muted = ac.muted;
+            if (typeof ac.bgmLoop === 'boolean') audioMixerConfig.bgmLoop = ac.bgmLoop;
+            applyAudioMixerConfigLive(50);
         }
         function playSfxFromUrl(url, sfxKey) {
             if (!url || audioMixerConfig.muted) return;
             const key = sfxKey || url;
             try {
                 const a = new Audio(url);
-                a.volume = getEffectiveSfxVolume(sfxKey);
+                a._sfxKey = sfxKey || key;
+                a.muted = Boolean(audioMixerConfig.muted);
+                a.volume = getEffectiveSfxVolume(a._sfxKey);
                 activeSfxElements.add(a);
                 const cleanup = registerSfxStopper(key, () => {
                     try { a.pause(); a.currentTime = 0; } catch(e) {}
@@ -755,9 +835,9 @@
                         const source = audioCtx.createBufferSource();
                         source.buffer = buf;
                         const gainNode = audioCtx.createGain();
-                        gainNode.gain.value = getEffectiveSfxVolume(trackId);
+                        gainNode.gain.value = getSfxScale(trackId);
                         source.connect(gainNode);
-                        gainNode.connect(audioCtx.destination);
+                        gainNode.connect(ensureSfxMasterGain() || audioCtx.destination);
                         activeTieBreakWebAudioSource = source;
                         source.onended = () => { if (activeTieBreakWebAudioSource === source) activeTieBreakWebAudioSource = null; };
                         source.start(0, seekSec);
@@ -766,7 +846,8 @@
                 }
                 const trackUrl = getEffectiveSoundUrl(trackId) || '/sounds/countdown_15s.mp3?v=s2';
                 activeTieBreakAudio = new Audio(trackUrl);
-                activeTieBreakAudio.volume = Math.max(0, Math.min(1, audioMixerConfig.sfxVolume));
+                activeTieBreakAudio.muted = Boolean(audioMixerConfig.muted);
+                activeTieBreakAudio.volume = getEffectiveSfxVolume(trackId);
                 activeTieBreakAudio.addEventListener('loadedmetadata', () => {
                     if (activeTieBreakAudio && seekSec > 0 && seekSec < activeTieBreakAudio.duration) activeTieBreakAudio.currentTime = seekSec;
                 }, { once: true });
@@ -844,9 +925,9 @@
                     const source = audioCtx.createBufferSource();
                     source.buffer = audioBuffers[soundId];
                     const gainNode = audioCtx.createGain();
-                    gainNode.gain.value = getEffectiveSfxVolume(soundId);
+                    gainNode.gain.value = getSfxScale(soundId);
                     source.connect(gainNode);
-                    gainNode.connect(audioCtx.destination);
+                    gainNode.connect(ensureSfxMasterGain() || audioCtx.destination);
                     activeWebAudioSources.add(source);
                     const cleanup = registerSfxStopper(soundId, () => {
                         try { source.stop(0); } catch(e) {}
@@ -870,6 +951,7 @@
             }
             const el = document.getElementById('snd_' + soundId);
             if (el) {
+                el.muted = Boolean(audioMixerConfig.muted);
                 el.volume = getEffectiveSfxVolume(soundId);
                 el.currentTime = 0;
                 el.play().catch(e => {
@@ -899,11 +981,7 @@
             } else if (cmd.action === 'stopSfx') {
                 stopSfxByKey(cmd.key || null);
             } else if (cmd.action === 'setConfig' && cmd.config) {
-                Object.assign(audioMixerConfig, cmd.config);
-                if (bgmAudioEl) {
-                    bgmAudioEl.loop = Boolean(audioMixerConfig.bgmLoop);
-                    if (!bgmAudioEl.paused) rampBgmVolume(getTargetBgmVol(), 200);
-                }
+                syncAudioMixerFromState(cmd.config);
             } else if (cmd.action === 'stopAll') {
                 stopAllBroadcastAudio();
             }
@@ -1403,6 +1481,9 @@
                 window.__lastAppliedStateVersion = state.stateVersion;
             }
             window.currentState = state;
+            if (state.audioConsole && typeof syncAudioMixerFromState === 'function') {
+                syncAudioMixerFromState(state.audioConsole);
+            }
             if (typeof syncRound1OverlayHud === 'function') syncRound1OverlayHud(state);
             if (state.currentQuestion && state.currentQuestion.vid) {
                 preloadOverlayVideoUrl(state.currentQuestion.vid);
@@ -1507,6 +1588,9 @@
             }
 
             window.currentState = state;
+            if (state.audioConsole && typeof syncAudioMixerFromState === 'function') {
+                syncAudioMixerFromState(state.audioConsole);
+            }
             if (window.EconovaO27) {
                 window.EconovaO27.handleState(state);
             }
@@ -1999,6 +2083,9 @@
                     window.packageTransitionTimeout = null;
                 }
                 window.currentState = state;
+            if (state.audioConsole && typeof syncAudioMixerFromState === 'function') {
+                syncAudioMixerFromState(state.audioConsole);
+            }
                 applyVisibility(state); // Chỉ áp dụng logic DOM cũ nếu KHÔNG phải v3
                 autoResizeText();
                 setTimeout(autoResizeText, 50);

@@ -6942,21 +6942,21 @@
             <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; background:rgba(8,12,22,0.85); border:1px solid rgba(148,163,184,0.16); border-radius:10px; padding:9px 12px; margin:10px 0;">
                 <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:165px;">
                     <span style="font-size:12px; font-weight:700; color:#cbd5e1; white-space:nowrap;">Nhạc nền</span>
-                    <input type="range" id="audioBgmVol" min="0" max="100" value="45" oninput="audioUpdateSliderConfig()" style="flex:1; margin:0;">
+                    <input type="range" id="audioBgmVol" min="0" max="100" value="45" oninput="audioUpdateSliderConfig(false)" onchange="audioUpdateSliderConfig(true)" style="flex:1; margin:0;">
                     <span id="audioBgmVolLbl" style="font-size:12px; font-weight:700; width:34px; text-align:right; font-variant-numeric:tabular-nums;">45%</span>
                 </div>
                 <div style="display:flex; align-items:center; gap:8px; flex:1; min-width:165px;">
                     <span style="font-size:12px; font-weight:700; color:#cbd5e1; white-space:nowrap;">Hiệu ứng</span>
-                    <input type="range" id="audioSfxVol" min="0" max="100" value="100" oninput="audioUpdateSliderConfig()" style="flex:1; margin:0;">
+                    <input type="range" id="audioSfxVol" min="0" max="100" value="100" oninput="audioUpdateSliderConfig(false)" onchange="audioUpdateSliderConfig(true)" style="flex:1; margin:0;">
                     <span id="audioSfxVolLbl" style="font-size:12px; font-weight:700; width:34px; text-align:right; font-variant-numeric:tabular-nums;">100%</span>
                 </div>
                 <label style="display:flex; align-items:center; gap:5px; font-size:12px; font-weight:600; color:#cbd5e1; cursor:pointer; white-space:nowrap;">
-                    <input type="checkbox" id="audioAutoDuckChk" checked onchange="audioUpdateSliderConfig()"> Tự giảm nền
+                    <input type="checkbox" id="audioAutoDuckChk" checked onchange="audioUpdateSliderConfig(true)"> Tự giảm nền
                 </label>
                 <label style="display:flex; align-items:center; gap:5px; font-size:12px; font-weight:600; color:#cbd5e1; cursor:pointer; white-space:nowrap;">
-                    <input type="checkbox" id="audioBgmLoopChk" checked onchange="audioUpdateSliderConfig()"> Lặp lại
+                    <input type="checkbox" id="audioBgmLoopChk" checked onchange="audioUpdateSliderConfig(true)"> Lặp lại
                 </label>
-                <button type="button" id="audioMuteBtn" class="audio-mini-btn" onclick="audioToggleMute()">Tắt tiếng</button>
+                <button type="button" id="audioMuteBtn" class="audio-mini-btn" onclick="audioToggleMute()">🔊 Tắt tiếng</button>
             </div>
 
             <!-- Form thêm file âm thanh mới (ẩn gọn cho tới khi bấm + Thêm file) -->
@@ -7409,20 +7409,62 @@
             }
         }
         function audioStopAllNow() { socket.emit('audioStopAll'); }
-        function audioUpdateSliderConfig() {
-            const bgmVol = (parseInt(document.getElementById('audioBgmVol')?.value, 10) || 45) / 100;
-            const sfxVol = (parseInt(document.getElementById('audioSfxVol')?.value, 10) || 100) / 100;
+        let _audioConfigEmitTimer = null;
+        let _audioConfigPendingPayload = null;
+        let _lastLocalSliderAt = 0;
+
+        function audioUpdateSliderConfig(immediate = false) {
+            const rawB = Number(document.getElementById('audioBgmVol')?.value);
+            const rawS = Number(document.getElementById('audioSfxVol')?.value);
+            const bgmVol = (Number.isFinite(rawB) ? Math.max(0, Math.min(100, rawB)) : 45) / 100;
+            const sfxVol = (Number.isFinite(rawS) ? Math.max(0, Math.min(100, rawS)) : 100) / 100;
             const autoDuck = Boolean(document.getElementById('audioAutoDuckChk')?.checked);
             const bgmLoop = Boolean(document.getElementById('audioBgmLoopChk')?.checked);
             const bLbl = document.getElementById('audioBgmVolLbl');
             const sLbl = document.getElementById('audioSfxVolLbl');
             if (bLbl) bLbl.textContent = Math.round(bgmVol * 100) + '%';
             if (sLbl) sLbl.textContent = Math.round(sfxVol * 100) + '%';
-            socket.emit('audioSetConfig', { bgmVolume: bgmVol, sfxVolume: sfxVol, autoDuck, bgmLoop });
+
+            _lastLocalSliderAt = Date.now();
+            if (currentState && currentState.audioConsole) {
+                currentState.audioConsole.bgmVolume = bgmVol;
+                currentState.audioConsole.sfxVolume = sfxVol;
+                currentState.audioConsole.autoDuck = autoDuck;
+                currentState.audioConsole.bgmLoop = bgmLoop;
+            }
+            const payload = { bgmVolume: bgmVol, sfxVolume: sfxVol, autoDuck, bgmLoop };
+            if (immediate) {
+                if (_audioConfigEmitTimer) { clearTimeout(_audioConfigEmitTimer); _audioConfigEmitTimer = null; }
+                _audioConfigPendingPayload = null;
+                socket.emit('audioSetConfig', payload);
+                return;
+            }
+            _audioConfigPendingPayload = payload;
+            if (!_audioConfigEmitTimer) {
+                socket.emit('audioSetConfig', payload);
+                _audioConfigPendingPayload = null;
+                _audioConfigEmitTimer = setTimeout(() => {
+                    _audioConfigEmitTimer = null;
+                    if (_audioConfigPendingPayload) {
+                        socket.emit('audioSetConfig', _audioConfigPendingPayload);
+                        _audioConfigPendingPayload = null;
+                    }
+                }, 40);
+            }
         }
         function audioToggleMute() {
             const curMuted = Boolean(currentState && currentState.audioConsole && currentState.audioConsole.muted);
-            socket.emit('audioSetConfig', { muted: !curMuted });
+            const nextMuted = !curMuted;
+            if (currentState) {
+                if (!currentState.audioConsole) currentState.audioConsole = {};
+                currentState.audioConsole.muted = nextMuted;
+            }
+            const muteBtn = document.getElementById('audioMuteBtn');
+            if (muteBtn) {
+                muteBtn.textContent = nextMuted ? '🔇 Đang tắt tiếng' : '🔊 Tắt tiếng';
+                muteBtn.className = nextMuted ? 'audio-mini-btn stop' : 'audio-mini-btn';
+            }
+            socket.emit('audioSetConfig', { muted: nextMuted });
         }
         function uploadCustomAudioFile() {
             const fileInput = document.getElementById('customAudioFileInput');
@@ -7598,18 +7640,19 @@
             }
             const muteBtn = document.getElementById('audioMuteBtn');
             if (muteBtn) {
-                muteBtn.textContent = ac.muted ? 'Đang tắt tiếng' : 'Tắt tiếng';
+                muteBtn.textContent = ac.muted ? '🔇 Đang tắt tiếng' : '🔊 Tắt tiếng';
                 muteBtn.className = ac.muted ? 'audio-mini-btn stop' : 'audio-mini-btn';
             }
             const bVol = document.getElementById('audioBgmVol');
             const sVol = document.getElementById('audioSfxVol');
             const bLbl = document.getElementById('audioBgmVolLbl');
             const sLbl = document.getElementById('audioSfxVolLbl');
-            if (bVol && document.activeElement !== bVol && typeof ac.bgmVolume === 'number') {
+            const recentlyDragged = (Date.now() - _lastLocalSliderAt) < 350;
+            if (bVol && !recentlyDragged && document.activeElement !== bVol && typeof ac.bgmVolume === 'number') {
                 bVol.value = Math.round(ac.bgmVolume * 100);
                 if (bLbl) bLbl.textContent = Math.round(ac.bgmVolume * 100) + '%';
             }
-            if (sVol && document.activeElement !== sVol && typeof ac.sfxVolume === 'number') {
+            if (sVol && !recentlyDragged && document.activeElement !== sVol && typeof ac.sfxVolume === 'number') {
                 sVol.value = Math.round(ac.sfxVolume * 100);
                 if (sLbl) sLbl.textContent = Math.round(ac.sfxVolume * 100) + '%';
             }
