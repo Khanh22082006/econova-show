@@ -5,7 +5,7 @@
  * - Network-First for live SSR HTML (/screen.html, /overlay.html, /scoreboard.html, /contestant.html, /admin.html) so room state stays fresh.
  * - NEVER intercepts Socket.IO, API calls, WebM/audio/video streams, or slide uploads.
  */
-const CACHE_NAME = 'econova-shell-v10';
+const CACHE_NAME = 'econova-shell-v11';
 const SHELL_ASSETS = [
     '/assets/icon-192.png',
     '/assets/icon-512.png',

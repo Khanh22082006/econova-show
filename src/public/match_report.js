@@ -11,6 +11,28 @@
 
     let _activeTab = 'standings';
     let _includeAudit = true;
+    let _cachedState = null;
+
+    function resolveLiveState(overrideState) {
+        if (overrideState && typeof overrideState === 'object') {
+            _cachedState = overrideState;
+            return overrideState;
+        }
+        if (global.currentState && typeof global.currentState === 'object') {
+            _cachedState = global.currentState;
+            return global.currentState;
+        }
+        return _cachedState;
+    }
+
+    function setMatchReportState(state) {
+        if (!state || typeof state !== 'object') return;
+        _cachedState = state;
+        const modal = document.getElementById('matchReportModal');
+        if (modal && modal.style.display && modal.style.display !== 'none') {
+            renderMatchReportModal();
+        }
+    }
 
     function esc(v) {
         return String(v == null ? '' : v)
@@ -522,7 +544,7 @@
     }
 
     function exportMatchExcel() {
-        const state = global.currentState;
+        const state = resolveLiveState();
         if (!state) { alert('Chưa có dữ liệu trận đấu!'); return; }
         const report = buildMatchReportData(state, { includeAudit: _includeAudit });
         persistLocalHistory(report);
@@ -765,7 +787,7 @@
     }
 
     function exportMatchPrintable() {
-        const state = global.currentState;
+        const state = resolveLiveState();
         if (!state) { alert('Chưa có dữ liệu trận đấu!'); return; }
         const report = buildMatchReportData(state, { includeAudit: _includeAudit });
         persistLocalHistory(report);
@@ -785,7 +807,7 @@
     // 3. XUẤT JSON V2 KỸ THUẬT
     // =========================================================================
     function exportMatchJson() {
-        const state = global.currentState;
+        const state = resolveLiveState();
         if (!state) { alert('Chưa có dữ liệu trận đấu!'); return; }
         const report = buildMatchReportData(state, { includeAudit: _includeAudit });
         persistLocalHistory(report);
@@ -796,7 +818,7 @@
     // 4. MODAL XEM TRƯỚC TRỰC QUAN TRONG ADMIN
     // =========================================================================
     function renderMatchReportModal() {
-        const state = global.currentState;
+        const state = resolveLiveState();
         const bodyEl = document.getElementById('matchReportBody');
         const kpiEl = document.getElementById('matchReportKpis');
         const subEl = document.getElementById('matchReportSubtitle');
@@ -804,7 +826,11 @@
 
         const report = buildMatchReportData(state, { includeAudit: true });
         if (subEl) {
-            subEl.textContent = `${report.title} · PIN ${report.pin} · ${report.summary.selectionModeText} · Cập nhật ${report.exportedAt}`;
+            const totalTeams = (state.teams || []).length;
+            const playedTurns = (state.turnOrder || []).filter(t => t && t.played).length;
+            const isFinished = totalTeams > 0 && playedTurns >= totalTeams && !(state.currentQuestion && state.currentQuestion.active);
+            const liveBadge = isFinished ? '🏁 Đã xong lượt thi' : '🟢 Đang diễn ra (Cập nhật trực tiếp)';
+            subEl.textContent = `${liveBadge} · ${report.title} · PIN ${report.pin} · ${report.summary.selectionModeText} · ${report.exportedAt}`;
         }
         if (kpiEl) {
             kpiEl.innerHTML = `
@@ -925,8 +951,9 @@
         }
     }
 
-    function openMatchReportModal(initialTab) {
-        if (!global.currentState) {
+    function openMatchReportModal(initialTab, stateOverride) {
+        const state = resolveLiveState(stateOverride);
+        if (!state) {
             alert('Chưa có dữ liệu trận đấu!');
             return;
         }
@@ -957,6 +984,7 @@
         buildMatchReportData,
         buildExcelWorkbook,
         buildPrintableReportHtml,
+        setState: setMatchReportState,
         openModal: openMatchReportModal,
         closeModal: closeMatchReportModal,
         switchTab: switchMatchReportTab,

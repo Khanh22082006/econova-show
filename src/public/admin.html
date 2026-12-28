@@ -18,7 +18,7 @@
     <script src="/vendor/xlsx.full.min.js" defer></script>
     <script src="/excel_parser.js" defer></script>
     <script src="import_excel.js?v=ec2" defer></script>
-    <script src="/match_report.js?v=1" defer></script>
+    <script src="/match_report.js?v=2" defer></script>
     <script src="/socket.io/socket.io.js"></script>
     <script src="/vendor/pdfjs/pdf.min.js"></script>
     <script src="/lang.js"></script>
@@ -5583,6 +5583,10 @@
                 window.__lastAppliedStateVersion = state.stateVersion;
             }
             currentState = state;
+            window.currentState = state;
+            if (window.EconovaMatchReport && typeof window.EconovaMatchReport.setState === 'function') {
+                window.EconovaMatchReport.setState(state);
+            }
             if (state.questionBank && typeof state.questionBankRevision === 'number' && state.questionBankRevision !== window.__lastAppliedBankRev) {
                 window.__lastAppliedBankRev = state.questionBankRevision;
                 window.questionBank = normalizeQuestionBankClient(state.questionBank);
@@ -5657,6 +5661,7 @@
             // ===============================================
 
             currentState = state;
+            window.currentState = state;
             if (!state.teams) return;
             state.turnOrder = state.turnOrder || [];
 
