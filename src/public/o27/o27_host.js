@@ -9,9 +9,9 @@
 
     const isOverlay = document.body.classList.contains('overlay-mode') || window.location.pathname.includes('overlay');
     const mode = isOverlay ? 'overlay' : 'display';
-    let frame = null;
-    let frameReady = false;
-    let latestState = null;
+    let frame = document.getElementById('o27StageFrame') || null;
+    let frameReady = Boolean(frame && frame.contentWindow && frame.contentWindow.O27Stage);
+    let latestState = window.currentState || window.__INITIAL_ROOM_STATE__ || null;
 
     function isO27Theme(theme) {
         return theme === 'o27_sapphire' || theme === 'o27_crimson' || theme === 'v4_crystal';
@@ -22,11 +22,20 @@
     }
 
     function ensureFrame(preferredTheme) {
-        if (frame) return frame;
+        if (!frame) {
+            frame = document.getElementById('o27StageFrame') || null;
+        }
+        if (frame) {
+            if (!frameReady && frame.contentWindow && frame.contentWindow.O27Stage) {
+                frameReady = true;
+                frame.classList.add('ready');
+            }
+            return frame;
+        }
         const tParam = toStageThemeParam(preferredTheme);
         frame = document.createElement('iframe');
         frame.id = 'o27StageFrame';
-        frame.src = `/o27/stage.html?mode=${mode}&theme=${tParam}`;
+        frame.src = `/o27/stage.html?mode=${mode}&theme=${tParam}&v=8`;
         frame.setAttribute('allow', 'autoplay');
         frame.setAttribute('allowtransparency', 'true');
         document.body.appendChild(frame);
@@ -42,18 +51,25 @@
     window.addEventListener('message', (ev) => {
         if (ev && ev.data && ev.data.type === 'o27:ready') {
             frameReady = true;
+            if (!frame) frame = document.getElementById('o27StageFrame') || null;
             if (frame) frame.classList.add('ready');
-            if (latestState) {
-                postToFrame({ type: 'o27:state', state: latestState });
+            const stToSend = latestState || window.currentState || window.__INITIAL_ROOM_STATE__;
+            if (stToSend) {
+                postToFrame({ type: 'o27:state', state: stToSend });
             }
         }
     });
 
-    // Zero-flash pre-mount: if server-injected or cached initial theme is already O27, start loading exact Crimson/Sapphire iframe immediately!
+    // Zero-flash pre-mount: reuse SSR iframe if already mounted, or create immediately for O27
     const initTheme = window.__INITIAL_ROOM_THEME__ || (document.body.classList.contains('o27_crimson') ? 'o27_crimson' : (document.body.classList.contains('o27_sapphire') ? 'o27_sapphire' : ''));
     if (isO27Theme(initTheme)) {
         const f0 = ensureFrame(initTheme);
-        f0.classList.add('active');
+        const hideInit = Boolean(latestState && (latestState.showOverallScoreboard || latestState.showQRCode || latestState.isVideoPlaying || latestState.activeRound === 1));
+        f0.classList.toggle('active', !hideInit);
+        if (frameReady && latestState) {
+            f0.classList.add('ready');
+            postToFrame({ type: 'o27:state', state: latestState });
+        }
     }
 
     window.EconovaO27 = {

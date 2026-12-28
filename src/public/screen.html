@@ -67,9 +67,7 @@
             window.history.replaceState({}, document.title, window.location.pathname + (pinParam ? ('?pin=' + encodeURIComponent(pinParam)) : ''));
         }
     </script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@600;700;800&family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,600&family=Inter:wght@400;600;700&family=Kanit:wght@600;700;800&family=Montserrat:wght@600;700;800;900&family=Orbitron:wght@400;700;900&family=Oswald:wght@600;700&family=Roboto:wght@500;700;900&family=Russo+One&family=Teko:wght@600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/o27/shared/fonts/broadcast-fonts.css">
     <script src="/socket.io/socket.io.js"></script>
     <link rel="stylesheet" href="v3_anim.css?v=5">
     <style>
@@ -443,57 +441,56 @@
         .v3-new-root .mini-cell.active-red { background: linear-gradient(135deg, #cc0000 0%, #880000 100%) !important; border-color: #ffcccc; box-shadow: 0 0 10px rgba(255,0,0,0.8); z-index: 10; }
         .v3-new-root .v3-q-order-badge { position: absolute; transform: translate(-50%, -50%); left: 50%; z-index: 20; padding: 4px 10px; border-radius: 6px; font-size: 18px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; box-shadow: 0 3px 8px rgba(0,0,0,0.3); border: 1.5px solid; pointer-events: none; white-space: nowrap; }
     
-    /* Apple SF Fonts Cross-Platform Web Support */
+    /* Local system SF Pro fallback (zero external jsDelivr stall on reload) */
     @font-face {
         font-family: 'SF Pro Display';
-        src: local('-apple-system'), local('BlinkMacSystemFont'), local('SF Pro Display'), local('SF Pro'),
-             url('https://cdn.jsdelivr.net/npm/@native-elements/core@0.4.0/src/fonts/SFProDisplay-Regular.woff2') format('woff2');
+        src: local('-apple-system'), local('BlinkMacSystemFont'), local('SF Pro Display'), local('SF Pro');
         font-weight: 400;
         font-display: swap;
     }
     @font-face {
         font-family: 'SF Pro Display';
-        src: local('SF Pro Display Bold'), local('SF Pro Bold'),
-             url('https://cdn.jsdelivr.net/npm/@native-elements/core@0.4.0/src/fonts/SFProDisplay-Bold.woff2') format('woff2');
+        src: local('SF Pro Display Bold'), local('SF Pro Bold');
         font-weight: 700;
         font-display: swap;
     }
     @font-face {
         font-family: 'SF Pro Display Bold';
-        src: local('SF Pro Display Bold'), local('SF Pro Bold'), local('SF Pro Display'),
-             url('https://cdn.jsdelivr.net/npm/@native-elements/core@0.4.0/src/fonts/SFProDisplay-Bold.woff2') format('woff2');
+        src: local('SF Pro Display Bold'), local('SF Pro Bold'), local('SF Pro Display');
         font-weight: 700;
         font-display: swap;
     }
     @font-face {
         font-family: 'SF Pro';
-        src: local('-apple-system'), local('BlinkMacSystemFont'), local('SF Pro'), local('SF Pro Display'),
-             url('https://cdn.jsdelivr.net/npm/@native-elements/core@0.4.0/src/fonts/SFProDisplay-Regular.woff2') format('woff2');
+        src: local('-apple-system'), local('BlinkMacSystemFont'), local('SF Pro'), local('SF Pro Display');
         font-weight: 400;
         font-display: swap;
     }
     @font-face {
         font-family: 'SF Pro';
-        src: local('SF Pro Bold'), local('SF Pro Display Bold'),
-             url('https://cdn.jsdelivr.net/npm/@native-elements/core@0.4.0/src/fonts/SFProDisplay-Bold.woff2') format('woff2');
+        src: local('SF Pro Bold'), local('SF Pro Display Bold');
         font-weight: 700;
         font-display: swap;
     }
     @font-face {
         font-family: 'SF Pro Text';
-        src: local('-apple-system'), local('BlinkMacSystemFont'), local('SF Pro Text'), local('SF Pro'),
-             url('https://cdn.jsdelivr.net/npm/@native-elements/core@0.4.0/src/fonts/SFProText-Regular.woff2') format('woff2');
+        src: local('-apple-system'), local('BlinkMacSystemFont'), local('SF Pro Text'), local('SF Pro');
         font-weight: 400;
         font-display: swap;
     }
     @font-face {
         font-family: 'SF Pro Text';
-        src: local('SF Pro Text Bold'), local('SF Pro Bold'),
-             url('https://cdn.jsdelivr.net/npm/@native-elements/core@0.4.0/src/fonts/SFProText-Bold.woff2') format('woff2');
+        src: local('SF Pro Text Bold'), local('SF Pro Bold');
         font-weight: 700;
         font-display: swap;
     }
 
+        body.o27_sapphire #overallScoreboardOverlay {
+            background: #03091a url('/o27/media/bg_sapphire3d.webp?v=5') center/cover no-repeat !important;
+        }
+        body.o27_crimson #overallScoreboardOverlay {
+            background: #0c0205 url('/o27/media/bg_crimson3d.webp?v=5') center/cover no-repeat !important;
+        }
         .team-card.tb-eliminated,
         .player-poly.tb-eliminated {
             opacity: 0.36 !important;
@@ -501,11 +498,11 @@
             transition: opacity 0.25s ease, filter 0.25s ease;
         }
     </style>
-    <script src="qrcode.min.js"></script>
+    <script src="qrcode.min.js" defer></script>
     <script src="/shared.js"></script>
     <script src="/app.js"></script>
-    <link rel="stylesheet" href="/o27/o27_host.css">
-    <script src="/o27/o27_host.js?v=5" defer></script>
+    <link rel="stylesheet" href="/o27/o27_host.css?v=3">
+    <script src="/o27/o27_host.js?v=7" defer></script>
 </head>
 <body class="theme-booting main-screen">
     <script>
@@ -741,7 +738,9 @@
             if (roomPin && displayKey) {
                 try { sessionStorage.setItem('displayKey_' + roomPin, displayKey); } catch(e) {}
             }
-            if (roomPin) {
+            if (window.__INITIAL_ROOM_STATE__) {
+                window.pendingInitialState = window.__INITIAL_ROOM_STATE__;
+            } else if (roomPin) {
                 fetch('/api/room/state?pin=' + encodeURIComponent(roomPin))
                     .then(r => r.json())
                     .then(data => {
@@ -2071,9 +2070,14 @@
                         document.head.appendChild(styleEl);
                     }
                     
+                    var BUILTIN_WEB_FONTS = new Set(['be vietnam pro', 'montserrat', 'inter', 'roboto', 'orbitron', 'anton', 'kanit', 'oswald', 'teko', 'russo one', 'barlow condensed', 'segoe ui', 'arial', 'sans-serif']);
+                    var maybeFontFace = function(alias, name) {
+                        if (!name || BUILTIN_WEB_FONTS.has(String(name).trim().toLowerCase())) return '';
+                        return `@font-face { font-family: '${alias}'; src: url('/font/${encodeURIComponent(name)}'); font-display: swap; }\n`;
+                    };
                     var rules = '';
                     if (globalEnabled) {
-                        rules += `@font-face { font-family: 'CustomFontGlobal'; src: url('/font/${encodeURIComponent(fGlobal)}'); }\n`;
+                        rules += maybeFontFace('CustomFontGlobal', fGlobal);
                         rules += `:root { 
                             --font-general: 'CustomFontGlobal', '${fGlobal}', '${fGlobal.replace(/\s+/g, '')}', 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
                             --font-team-name: 'CustomFontGlobal', '${fGlobal}', '${fGlobal.replace(/\s+/g, '')}', 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -2081,10 +2085,10 @@
                             --font-question: 'CustomFontGlobal', '${fGlobal}', '${fGlobal.replace(/\s+/g, '')}', 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
                         }`;
                     } else {
-                        rules += `@font-face { font-family: 'CustomFontGeneral'; src: url('/font/${encodeURIComponent(fGeneral)}'); }\n`;
-                        rules += `@font-face { font-family: 'CustomFontQuestion'; src: url('/font/${encodeURIComponent(fQuestion)}'); }\n`;
-                        rules += `@font-face { font-family: 'CustomFontTeamName'; src: url('/font/${encodeURIComponent(fTeam)}'); }\n`;
-                        rules += `@font-face { font-family: 'CustomFontScore'; src: url('/font/${encodeURIComponent(fScore)}'); }\n`;
+                        rules += maybeFontFace('CustomFontGeneral', fGeneral);
+                        rules += maybeFontFace('CustomFontQuestion', fQuestion);
+                        rules += maybeFontFace('CustomFontTeamName', fTeam);
+                        rules += maybeFontFace('CustomFontScore', fScore);
                         
                         rules += `:root { 
                             --font-general: 'CustomFontGeneral', '${fGeneral}', '${fGeneral.replace(/\s+/g, '')}', 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -2096,9 +2100,11 @@
                     
                     if (styleEl.textContent !== rules) {
                         styleEl.textContent = rules;
+                        const LOCAL_BUNDLED_FONTS = new Set(['be vietnam pro', 'montserrat', 'segoe ui', 'arial', 'sans-serif', 'sf pro', 'sf pro display', 'sf pro display bold', 'sf pro text']);
                         let loadGF = (fName) => {
                             if (!fName) return;
                             let sName = fName.replace(/['"]/g, '').trim();
+                            if (LOCAL_BUNDLED_FONTS.has(sName.toLowerCase())) return;
                             let lId = 'gf-' + sName.replace(/\s+/g, '-').toLowerCase();
                             if (!document.getElementById(lId)) {
                                 let l = document.createElement('link'); l.id = lId; l.rel = 'stylesheet';
@@ -2122,13 +2128,11 @@
 
             const mainContainer = document.getElementById('main-container');
             if (mainContainer) {
-                mainContainer.style.transition = 'opacity 0.3s, visibility 0.3s';
                 mainContainer.style.visibility = 'visible';
                 mainContainer.style.opacity = '1';
             }
             const v3Wrapper = document.getElementById('v3-wrapper');
             if (v3Wrapper) {
-                v3Wrapper.style.transition = 'opacity 0.3s, visibility 0.3s';
                 v3Wrapper.style.visibility = 'visible';
                 v3Wrapper.style.opacity = '1';
             }
@@ -2956,14 +2960,21 @@
             window.lastActiveState = q.active;
             window.currentState = state;
             
-            // Background pre-fetch upcoming video questions into RAM & SSD cache
-            if (q && q.vid) {
-                preloadVideoUrl(q.vid);
-            }
-            if (state.lockedPackage && Array.isArray(state.lockedPackage.questions)) {
-                state.lockedPackage.questions.forEach(qItem => {
-                    if (qItem && qItem.vid) preloadVideoUrl(qItem.vid);
-                });
+            // Background pre-fetch upcoming video questions (deferred during initial reload so graphics paint first!)
+            const scheduleVideoPreload = () => {
+                if (q && q.vid) {
+                    preloadVideoUrl(q.vid);
+                }
+                if (state.lockedPackage && Array.isArray(state.lockedPackage.questions)) {
+                    state.lockedPackage.questions.forEach(qItem => {
+                        if (qItem && qItem.vid) preloadVideoUrl(qItem.vid);
+                    });
+                }
+            };
+            if (typeof performance !== 'undefined' && performance.now() < 2000) {
+                setTimeout(scheduleVideoPreload, 1200);
+            } else {
+                scheduleVideoPreload();
             }
             
             applyVisibility(state);
@@ -2971,9 +2982,10 @@
             setTimeout(autoResizeText, 50);
         }
         socket.on('updateState', handleUpdateState);
-        if (window.pendingInitialState) {
-            handleUpdateState(window.pendingInitialState);
+        if (window.pendingInitialState || window.__INITIAL_ROOM_STATE__) {
+            var bootState = window.pendingInitialState || window.__INITIAL_ROOM_STATE__;
             window.pendingInitialState = null;
+            handleUpdateState(bootState);
         }
 
         function autoResizeText(force) {
@@ -3288,6 +3300,7 @@ window.V3_CONFIGS = {"tv1": {"graphicWidth": 1600, "gridWidth": 1080, "height": 
 document.addEventListener('DOMContentLoaded', () => {
     var currentV3State = 0; 
     var v3Transitioning = false;
+    var v3HasHydrated = false;
     var v3Wrapper = document.getElementById('v3-wrapper');
     var lastV3State = null;
     var v3LockedPackageTime = null;
@@ -3719,6 +3732,89 @@ document.addEventListener('DOMContentLoaded', () => {
         return isNaN(num) ? 1 : num;
     }
 
+    function snapV3StateImmediate(targetMachineState, stateObj) {
+        var tv = document.getElementById('v3MasterContainer');
+        if (!tv) return;
+        clearTimeout(window.v3AnimTimeout1);
+        clearTimeout(window.v3AnimTimeout2);
+        clearTimeout(window.v3AnimTimeout3);
+        v3Transitioning = false;
+        window.v3TransitionTargetState = null;
+        currentV3State = targetMachineState;
+
+        if (targetMachineState === 0) {
+            tv.style.display = 'none';
+            return;
+        }
+
+        tv.style.display = 'block';
+        tv.style.transition = 'none';
+        tv.style.transform = isScreen ? 'scale(1)' : 'scale(0.92)';
+        tv.style.opacity = '1';
+        tv.classList.remove('is-closing', 'run-anim');
+
+        var gridGroup = tv.querySelector('.anim-grid-group');
+        var qGroup = tv.querySelector('.anim-question-group');
+        var layers = [1, 2, 3];
+        var getEls = (side, layer) => {
+            if (side === 'left') return tv.querySelectorAll(`.layer-${layer}.a-aln, .layer-${layer}.a-alc, .layer-${layer} .s-g-aln, .layer-${layer} .s-g-alc`);
+            else return tv.querySelectorAll(`.layer-${layer}.a-arn, .layer-${layer}.a-arc, .layer-${layer} .s-g-arn, .layer-${layer} .s-g-arc`);
+        };
+
+        ['aln', 'alc', 'arn', 'arc'].forEach(k => {
+            var pts = cShapes[k + 'Pts'];
+            tv.querySelectorAll(`.a-${k}`).forEach(el => {
+                el.style.transition = 'none';
+                el.style.clipPath = `polygon(${toPoly(pts)})`;
+            });
+            tv.querySelectorAll(`.s-g-${k}`).forEach(path => {
+                if (path) {
+                    path.style.transition = 'none';
+                    path.setAttribute('d', toSvgPath(pts));
+                }
+            });
+        });
+
+        var dist = (targetMachineState === 1) ? ((gW / 2) - ((gW - gridW) / 2)) : ((gW / 2) - pad);
+        layers.forEach((l) => {
+            var op = l === 1 ? '0.3' : (l === 2 ? '0.65' : '1');
+            getEls('left', l).forEach(el => {
+                el.style.transition = 'none';
+                el.style.transform = `translateX(${-dist}px) scale(1)`;
+                el.style.opacity = op;
+            });
+            getEls('right', l).forEach(el => {
+                el.style.transition = 'none';
+                el.style.transform = `translateX(${dist}px) scale(1)`;
+                el.style.opacity = op;
+            });
+        });
+
+        if (targetMachineState === 1) {
+            renderV3Grid(stateObj);
+            if (qGroup) { qGroup.style.transition = 'none'; qGroup.style.opacity = '0'; qGroup.style.clipPath = 'inset(0 50% 0 50%)'; }
+            if (gridGroup) { gridGroup.style.transition = 'none'; gridGroup.style.clipPath = `polygon(${toPoly(gShapes.bgPts)})`; gridGroup.style.opacity = '1'; }
+        } else if (targetMachineState === 2) {
+            renderV3QBox(stateObj);
+            if (gridGroup) { gridGroup.style.transition = 'none'; gridGroup.style.opacity = '0'; gridGroup.style.clipPath = 'inset(0 50% 0 50%)'; }
+            if (qGroup) {
+                var oBg = qGroup.querySelector('.a-q-bg');
+                if (oBg) oBg.style.clipPath = `polygon(${toPoly(qShapesCfg.bgPts)})`;
+                var oSep = qGroup.querySelector('.a-q-sep');
+                if (oSep) {
+                    oSep.style.transformOrigin = 'bottom left';
+                    oSep.style.left = qShapesCfg.separator.left + 'px';
+                    oSep.style.height = qShapesCfg.separator.height + 'px';
+                    oSep.style.transform = `skewX(-${qShapesCfg.separator.angle}deg)`;
+                }
+                qGroup.style.transition = 'none';
+                qGroup.style.clipPath = 'none';
+                qGroup.style.opacity = '1';
+            }
+            if (window.doResizeV3) window.doResizeV3();
+        }
+    }
+
     function renderV3(state) {
         var q = state.currentQuestion || {};
         var computedMachineState = 0; 
@@ -3739,6 +3835,11 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         lastV3State = state;
+        if (!v3HasHydrated) {
+            v3HasHydrated = true;
+            snapV3StateImmediate(computedMachineState, state);
+            return;
+        }
         if (computedMachineState !== currentV3State && !v3Transitioning) {
             triggerV3Transition(computedMachineState, state);
         } else if (!v3Transitioning) { 
@@ -4576,7 +4677,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (window.currentState && window.currentState.settings && window.currentState.settings.theme === 'v3') {
         isEconovaV3 = true;
-        v3Wrapper.style.display = 'block';
+        if (v3Wrapper) v3Wrapper.style.display = 'block';
         var qArea = document.querySelector('.question-area'); if (qArea) { qArea.style.opacity = '0'; qArea.style.visibility = 'hidden'; }
         var timerDefault = document.getElementById('timerContainerDefault'); if (timerDefault) { timerDefault.style.opacity = '0'; timerDefault.style.visibility = 'hidden'; }
         var bgGrid = document.querySelector('.bg-grid'); if (bgGrid) bgGrid.style.display = 'none';

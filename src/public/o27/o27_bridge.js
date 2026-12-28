@@ -64,6 +64,7 @@
     let currentState = null;
     let currentStageKind = 'hidden';
     let suspendedStageKind = null;
+    let hasHydratedInitialState = false;
     let spriteManifest = null;
 
     // Anti-IDM canvas blit loop
@@ -95,6 +96,7 @@
     // Rolling score memory { [teamId]: displayedValue }
     const displayedScores = {};
     const scoreAnimRafs = {};
+    let _fitNamesRaf = null;
 
     function updateViewportScale() {
         const vw = window.innerWidth || 1920;
@@ -116,11 +118,17 @@
         if (olympia3D && typeof olympia3D.renderNow === 'function') {
             olympia3D.renderNow(true);
         }
+        if (typeof scheduleFitNameSlots === 'function') {
+            scheduleFitNameSlots();
+        }
     }
     window.addEventListener('resize', updateViewportScale);
     updateViewportScale();
 
-    if (!IS_BAKE) {
+    let manifestLoading = false;
+    function ensureSpriteManifest() {
+        if (IS_BAKE || spriteManifest || manifestLoading) return;
+        manifestLoading = true;
         fetch('/o27/media/sprites/manifest.json?v=5')
             .then(r => r.ok ? r.json() : null)
             .then(m => {
@@ -129,7 +137,7 @@
                     if (currentState) applyEconovaState(currentState);
                 }
             })
-            .catch(() => {});
+            .catch(() => { manifestLoading = false; });
     }
 
     function mapThemeName(econovaTheme) {
@@ -149,13 +157,13 @@
         return hasHardwareWebGL() ? 'realtime3d' : 'webm_alpha';
     }
 
-    // Anti-IDM Detached Hope Star Video -> Canvas Blitter (zero <video> tag in DOM!)
+    // Anti-IDM Detached Hope Star Video -> Canvas Blitter (LAZY-LOADED only when Hope Star activates — 0B on reload!)
     const _hopeStarVideo = document.createElement('video');
-    _hopeStarVideo.src = '/o27/shared/assets/hope_star.webm';
+    let _hopeStarSrcLoaded = false;
     _hopeStarVideo.loop = true;
     _hopeStarVideo.muted = true;
     _hopeStarVideo.playsInline = true;
-    _hopeStarVideo.preload = 'auto';
+    _hopeStarVideo.preload = 'none';
     let _hopeStarRaf = null;
     let _hopeStarActiveCanvas = null;
     function syncHopeStarCanvas(containerEl, active) {
@@ -167,6 +175,11 @@
                 try { _hopeStarVideo.pause(); } catch (_) {}
             }
             return;
+        }
+        if (!_hopeStarSrcLoaded) {
+            _hopeStarSrcLoaded = true;
+            _hopeStarVideo.preload = 'auto';
+            _hopeStarVideo.src = '/o27/shared/assets/hope_star.webm';
         }
         _hopeStarActiveCanvas = cvs;
         if (_hopeStarVideo.paused) _hopeStarVideo.play().catch(() => {});
@@ -190,6 +203,14 @@
         document.body.classList.remove('theme-sapphire3d', 'theme-crimson3d');
         document.body.classList.add(`theme-${o27Theme}`);
         document.documentElement.classList.add('o3d-active');
+        // Sync Econova brand owl & wordmark to Crimson Ruby-Gold on Crimson3D, Ice-Sapphire on Sapphire3D
+        const isCrimson = o27Theme === 'crimson3d';
+        const owlEl = document.getElementById('o27IdleOwl');
+        const wmEl = document.getElementById('o27IdleWordmark');
+        const targetOwl = isCrimson ? '/assets/logo-owl-crimson.png?v=2' : '/assets/logo-owl.png';
+        const targetWm = isCrimson ? '/assets/logo-text-crimson.png?v=2' : '/assets/logo-text.png';
+        if (owlEl && owlEl.getAttribute('src') !== targetOwl) owlEl.setAttribute('src', targetOwl);
+        if (wmEl && wmEl.getAttribute('src') !== targetWm) wmEl.setAttribute('src', targetWm);
     }
 
     function startWebmBlitLoop() {
@@ -265,6 +286,7 @@
             if (mediaStage) mediaStage.style.display = 'block';
             if (webmCanvas) webmCanvas.style.display = 'block';
             activeEngine = 'webm_alpha';
+            ensureSpriteManifest();
             startWebmBlitLoop();
         }
     }
@@ -561,10 +583,44 @@
     }
 
     let o27FontsLoaded = Boolean(document.fonts && document.fonts.status === 'loaded');
+    function fitNameSlots(scopeEl) {
+        const root = scopeEl || mainContainer || document;
+        if (!root) return;
+        const slots = root.querySelectorAll('.name-slot');
+        for (let i = 0; i < slots.length; i++) {
+            const slot = slots[i];
+            const txt = slot.querySelector('.name-text');
+            if (!txt) continue;
+            const availW = slot.clientWidth;
+            if (availW <= 4) continue;
+            txt.style.transform = '';
+            txt.style.display = 'inline-block';
+            const naturalW = txt.scrollWidth;
+            const safeAvail = Math.max(10, availW - 8);
+            if (naturalW > safeAvail) {
+                const ratio = Math.max(0.42, safeAvail / naturalW);
+                const isCentered = getComputedStyle(slot).justifyContent === 'center';
+                txt.style.transformOrigin = isCentered ? 'center center' : 'left center';
+                txt.style.transform = `scaleX(${ratio.toFixed(4)})`;
+            } else {
+                txt.style.transformOrigin = '';
+                txt.style.transform = '';
+            }
+        }
+    }
+    function scheduleFitNameSlots(scopeEl) {
+        fitNameSlots(scopeEl);
+        if (_fitNamesRaf) cancelAnimationFrame(_fitNamesRaf);
+        _fitNamesRaf = requestAnimationFrame(() => {
+            _fitNamesRaf = null;
+            fitNameSlots(scopeEl);
+        });
+    }
     if (document.fonts && document.fonts.ready && !o27FontsLoaded) {
         document.fonts.ready.then(() => {
             o27FontsLoaded = true;
             if (currentState) applyEconovaState(currentState);
+            scheduleFitNameSlots();
         });
     }
 
@@ -767,6 +823,7 @@
             if (lsQText) {
                 setQuestionAutoFit(lsQText, isRevealed ? (q.text || '') : '', 390, 42, 24);
             }
+            scheduleFitNameSlots(layoutScore);
             return;
         }
 
@@ -899,6 +956,7 @@
         if (qEl) {
             setQuestionAutoFit(qEl, isRevealed ? (q.text || '') : '', 390, 42, 24);
         }
+        scheduleFitNameSlots(layoutFocus);
     }
 
     function renderOverlayMode(state, stageKind) {
@@ -1014,6 +1072,7 @@
             if (ovKdQText) {
                 setQuestionAutoFit(ovKdQText, isRevealed ? (q.text || '') : '', 148, 28, 18);
             }
+            scheduleFitNameSlots(ovKD);
             return;
         }
 
@@ -1142,6 +1201,7 @@
         if (ovQText) {
             setQuestionAutoFit(ovQText, isRevealed ? (q.text || '') : '', 148, 28, 18);
         }
+        scheduleFitNameSlots(ovVD);
     }
 
     function renderStage(state, stageKind, opts = {}) {
@@ -1297,6 +1357,7 @@
             lastLockedAt = pkg.lockedAt;
             const isFresh = !q.active && (Date.now() - Number(pkg.lockedAt) < 4000);
             if (isFresh && !IS_BAKE) {
+                hasHydratedInitialState = true;
                 clearTimeout(lockHoldTimer);
                 clearTimeout(outroTimer);
                 inLockHold = true;
@@ -1368,20 +1429,27 @@
 
         if (shouldShowPkg) {
             outroCompletedForStage = false;
-            renderStage(state, 'package');
+            const snapInit = !hasHydratedInitialState;
+            hasHydratedInitialState = true;
+            renderStage(state, 'package', snapInit ? { skipEntrance: true } : {});
             return;
         }
 
         if (q.active && q.isTieBreak) {
-            renderStage(state, 'tiebreak');
+            const snapInit = !hasHydratedInitialState;
+            hasHydratedInitialState = true;
+            renderStage(state, 'tiebreak', snapInit ? { skipEntrance: true } : {});
             return;
         }
 
         if (pkg || q.active) {
-            renderStage(state, 'question');
+            const snapInit = !hasHydratedInitialState;
+            hasHydratedInitialState = true;
+            renderStage(state, 'question', snapInit ? { skipEntrance: true } : {});
             return;
         }
 
+        hasHydratedInitialState = true;
         renderStage(state, 'idle');
     }
 
@@ -1649,7 +1717,24 @@
         }
     };
 
-    if (window.parent && window.parent !== window) {
-        window.parent.postMessage({ type: 'o27:ready', mode: MODE }, '*');
+    // Zero-waterfall bootstrap: hydrate synchronously from parent's SSR state before waiting for postMessage!
+    try {
+        if (window.parent && window.parent !== window) {
+            const parentBootState = window.parent.currentState || window.parent.__INITIAL_ROOM_STATE__;
+            if (parentBootState) {
+                const rawTh = parentBootState.settings && parentBootState.settings.theme;
+                if (rawTh === 'o27_sapphire' || rawTh === 'o27_crimson' || rawTh === 'v4_crystal') {
+                    applyEconovaState(parentBootState);
+                }
+            }
+            if (window.frameElement) {
+                window.frameElement.classList.add('ready');
+            }
+            window.parent.postMessage({ type: 'o27:ready', mode: MODE }, '*');
+        }
+    } catch (_) {
+        if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: 'o27:ready', mode: MODE }, '*');
+        }
     }
 })();

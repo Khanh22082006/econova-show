@@ -217,6 +217,7 @@
             if (typeof global.THREE !== 'undefined' && typeof global.Olympia3DScene === 'function') {
                 const sc = new global.Olympia3DScene(this.canvas, { mode: this.mode });
                 if (sc && sc.available && sc.gl) {
+                    sc._onBackdropReady = () => this.renderNow(true);
                     this.threeScene = sc;
                     this.gl = sc.gl;
                     this.hud = sc;
@@ -737,6 +738,18 @@
             return { w: targetCanvas.width || 1, h: targetCanvas.height || 1 };
         }
 
+        _getFallbackBgImage(themeName) {
+            if (!this._fallbackBgImages) this._fallbackBgImages = {};
+            const key = themeName === 'crimson3d' ? 'crimson3d' : 'sapphire3d';
+            if (!this._fallbackBgImages[key]) {
+                const img = new Image();
+                img.onload = () => { if (!this.gl || this.contextLost || this.quality === 'lite') this.renderNow(true); };
+                img.src = key === 'crimson3d' ? '/o27/media/bg_crimson3d.webp?v=5' : '/o27/media/bg_sapphire3d.webp?v=5';
+                this._fallbackBgImages[key] = img;
+            }
+            return this._fallbackBgImages[key];
+        }
+
         _render2DFallback() {
             const c = this._ensure2DFallbackCanvas();
             if (!c || !this.ctx2d) return;
@@ -745,6 +758,12 @@
             const th = THEMES[this.themeName] || THEMES.sapphire3d;
             ctx.clearRect(0, 0, w, h);
             if (this.transparent) return;
+
+            const bgImg = this._getFallbackBgImage(this.themeName);
+            if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
+                ctx.drawImage(bgImg, 0, 0, w, h);
+                return;
+            }
 
             const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
             bgGrad.addColorStop(0, th.bgCssTop);

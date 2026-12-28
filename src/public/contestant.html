@@ -13,7 +13,8 @@
     <title data-i18n="con_title">Econova Show - Thí Sinh</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,600&family=Orbitron:wght@400;700;900&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,600&family=Orbitron:wght@400;700;900&family=Inter:wght@400;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,600&family=Orbitron:wght@400;700;900&family=Inter:wght@400;600;700&display=swap" rel="stylesheet"></noscript>
     <script src="/socket.io/socket.io.js"></script>
     <script src="/lang.js"></script>
     <script>
@@ -801,8 +802,15 @@
             sessionStorage.setItem('clientId_' + roomPin, myClientId);
         }
 
-        // Nạp tức thì trạng thái phòng qua HTTP GET (50ms - Không cần chờ WebSocket)
-        if (roomPin) {
+        // Nạp tức thì trạng thái phòng từ SSR (0ms) hoặc HTTP GET dự phòng
+        if (window.__INITIAL_ROOM_STATE__ && window.__INITIAL_ROOM_STATE__.teams) {
+            queueMicrotask(() => {
+                if (typeof handleUpdateState === 'function' && window.__INITIAL_ROOM_STATE__) {
+                    handleUpdateState(window.__INITIAL_ROOM_STATE__);
+                    window.__INITIAL_ROOM_STATE__ = null;
+                }
+            });
+        } else if (roomPin) {
             fetch('/api/room/state?pin=' + encodeURIComponent(roomPin))
                 .then(r => r.json())
                 .then(data => {
@@ -1054,9 +1062,33 @@
         let antiCheatEnabled = false;
         let isBanned = false;
         let lastReportTime = 0;
+        let lastSyncedElectronAntiCheat = null;
+
+        function isAntiCheatGuardActive() {
+            return Boolean(antiCheatEnabled && isSelected && myTeamId !== null && !isNaN(Number(myTeamId)));
+        }
+
+        function syncAntiCheatRuntime() {
+            const active = isAntiCheatGuardActive();
+            if (window.electronAPI && window.electronAPI.setAntiCheat && lastSyncedElectronAntiCheat !== active) {
+                lastSyncedElectronAntiCheat = active;
+                window.electronAPI.setAntiCheat(active);
+            }
+            const startOv = document.getElementById('startOverlay');
+            const acOv = document.getElementById('antiCheatOverlay');
+            if (active) {
+                if (startOv && !document.fullscreenElement) {
+                    startOv.style.display = 'flex';
+                }
+            } else {
+                if (startOv) startOv.style.display = 'none';
+                if (acOv && !isBanned) acOv.style.display = 'none';
+            }
+        }
 
         function reportCheat(reason) {
-            if (!antiCheatEnabled || isBanned) return;
+            // Khi chưa chọn máy/đội -> tuyệt đối không báo tít, không cảnh báo gian lận
+            if (!isAntiCheatGuardActive() || isBanned) return;
             
             // Chống báo cáo đúp (debounce) trong vòng 2 giây
             if (Date.now() - lastReportTime < 2000) return;
@@ -1072,18 +1104,12 @@
                 osc.connect(gain);
                 gain.connect(ctx.destination);
                 osc.start();
-                setTimeout(() => osc.stop(), 500);
+                setTimeout(() => {
+                    try { osc.stop(); } catch (_) {}
+                    try { ctx.close(); } catch (_) {}
+                }, 500);
             } catch(e) {}
 
-            if (!myTeamId) {
-                const overlay = document.getElementById('antiCheatOverlay');
-                document.getElementById('acTitle').innerText = '🚨 CẢNH BÁO GIAN LẬN (CHƯA CHỌN ĐỘI)';
-                document.getElementById('acDesc').innerText = 'Hệ thống phát hiện hành vi: ' + reason;
-                document.getElementById('acBtn').style.display = 'block';
-                overlay.style.background = 'rgba(255,165,0,0.95)';
-                overlay.style.display = 'flex';
-                return;
-            }
             socket.emit('antiCheatViolation', { teamId: myTeamId, reason });
             if (document.documentElement.requestFullscreen) {
                 document.documentElement.requestFullscreen().catch(e => {});
@@ -1099,7 +1125,7 @@
         }
 
         document.addEventListener('fullscreenchange', () => {
-            if (antiCheatEnabled) {
+            if (isAntiCheatGuardActive()) {
                 if (!document.fullscreenElement) {
                     document.getElementById('startOverlay').style.display = 'flex';
                     reportCheat('Thoát chế độ Toàn Màn Hình (Fullscreen)');
@@ -1166,9 +1192,10 @@
         let blurTimeout = null;
 
         window.addEventListener('blur', () => {
-            if (antiCheatEnabled) {
+            if (isAntiCheatGuardActive()) {
                 let waitTime = isBanned ? 200 : 400;
                 blurTimeout = setTimeout(() => {
+                    if (!isAntiCheatGuardActive()) return;
                     if (window.electronAPI && window.electronAPI.focusWindow) {
                         window.electronAPI.focusWindow();
                     }
@@ -1191,10 +1218,11 @@
         });
 
         document.addEventListener('visibilitychange', () => {
-            if (antiCheatEnabled) {
+            if (isAntiCheatGuardActive()) {
                 if (document.visibilityState === 'hidden') {
                     let waitTime = isBanned ? 200 : 400;
                     blurTimeout = setTimeout(() => {
+                        if (!isAntiCheatGuardActive()) return;
                         if (window.electronAPI && window.electronAPI.focusWindow) {
                             window.electronAPI.focusWindow();
                         }
@@ -1216,11 +1244,11 @@
         });
 
         document.addEventListener('contextmenu', event => {
-            if (antiCheatEnabled) event.preventDefault();
+            if (isAntiCheatGuardActive()) event.preventDefault();
         });
         // ANTI-CHEAT: Chặn toàn diện phím tắt sao chép, tra cứu, mở DevTools
         document.addEventListener('keydown', (e) => {
-            if (!antiCheatEnabled) return;
+            if (!isAntiCheatGuardActive()) return;
 
             // 1. Chặn F12
             if (e.key === 'F12' || e.keyCode === 123) {
@@ -1254,7 +1282,7 @@
         // ANTI-CHEAT: Phát hiện mở DevTools qua kích thước hoặc bẫy console
         let devtoolsDetected = false;
         setInterval(() => {
-            if (!antiCheatEnabled || isBanned) return;
+            if (!isAntiCheatGuardActive() || isBanned) return;
             const threshold = 160;
             const widthDiff = window.outerWidth - window.innerWidth > threshold;
             const heightDiff = window.outerHeight - window.innerHeight > threshold;
@@ -1341,6 +1369,10 @@
             }
 
             // Gửi claimTeam tới server với pin
+            if (antiCheatEnabled && !document.fullscreenElement && document.documentElement.requestFullscreen) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            }
+            syncAntiCheatRuntime();
             socket.emit('claimTeam', { teamId: targetId, clientId: myClientId, pin: roomPin }, (res) => {
                 if (res && !res.success) {
                     alert(res.message || 'Đội này đã có thí sinh khác chọn! Vui lòng chọn đội khác.');
@@ -1349,6 +1381,7 @@
                     sessionStorage.removeItem('claimedTeamId_' + roomPin);
                     if (sScreen) sScreen.style.display = 'flex';
                     if (bScreen) bScreen.style.display = 'none';
+                    syncAntiCheatRuntime();
                     if (window.currentState) renderSelect(window.currentState.teams, window.currentState.claimedTeams);
                 }
             });
@@ -1362,6 +1395,7 @@
             sessionStorage.removeItem('claimedTeamId_' + roomPin);
             selectScreen.style.display = 'flex';
             buzzScreen.style.display = 'none';
+            syncAntiCheatRuntime();
             if (window.currentState) renderSelect(window.currentState.teams, window.currentState.claimedTeams);
         });
 
@@ -1989,10 +2023,12 @@
             alert('Quản trị viên đã giải phóng thiết bị của đội bạn. Vui lòng chọn lại đội.');
             isSelected = false;
             myTeamId = null;
+            isBanned = false;
             lastBuzzerUiSig = '';
             sessionStorage.removeItem('claimedTeamId_' + roomPin);
             selectScreen.style.display = 'flex';
             buzzScreen.style.display = 'none';
+            syncAntiCheatRuntime();
             if (window.currentState) renderSelect(window.currentState.teams || [], window.currentState.claimedTeams || {});
         });
 
@@ -2031,9 +2067,14 @@
                         document.head.appendChild(styleEl);
                     }
                     
+                    const BUILTIN_WEB_FONTS = new Set(['be vietnam pro', 'montserrat', 'inter', 'roboto', 'orbitron', 'anton', 'kanit', 'oswald', 'teko', 'russo one', 'barlow condensed', 'segoe ui', 'arial', 'sans-serif']);
+                    const maybeFontFace = (alias, name) => {
+                        if (!name || BUILTIN_WEB_FONTS.has(String(name).trim().toLowerCase())) return '';
+                        return `@font-face { font-family: '${alias}'; src: url('/font/${encodeURIComponent(name)}'); font-display: swap; }\n`;
+                    };
                     let rules = '';
                     if (globalEnabled) {
-                        rules += `@font-face { font-family: 'CustomFontGlobal'; src: url('/font/${encodeURIComponent(fGlobal)}'); }\n`;
+                        rules += maybeFontFace('CustomFontGlobal', fGlobal);
                         rules += `:root { 
                             --font-general: 'CustomFontGlobal', '${fGlobal}', '${fGlobal.replace(/\s+/g, '')}', 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
                             --font-team-name: 'CustomFontGlobal', '${fGlobal}', '${fGlobal.replace(/\s+/g, '')}', 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -2041,10 +2082,10 @@
                             --font-question: 'CustomFontGlobal', '${fGlobal}', '${fGlobal.replace(/\s+/g, '')}', 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
                         }`;
                     } else {
-                        rules += `@font-face { font-family: 'CustomFontGeneral'; src: url('/font/${encodeURIComponent(fGeneral)}'); }\n`;
-                        rules += `@font-face { font-family: 'CustomFontQuestion'; src: url('/font/${encodeURIComponent(fQuestion)}'); }\n`;
-                        rules += `@font-face { font-family: 'CustomFontTeamName'; src: url('/font/${encodeURIComponent(fTeam)}'); }\n`;
-                        rules += `@font-face { font-family: 'CustomFontScore'; src: url('/font/${encodeURIComponent(fScore)}'); }\n`;
+                        rules += maybeFontFace('CustomFontGeneral', fGeneral);
+                        rules += maybeFontFace('CustomFontQuestion', fQuestion);
+                        rules += maybeFontFace('CustomFontTeamName', fTeam);
+                        rules += maybeFontFace('CustomFontScore', fScore);
                         
                         rules += `:root { 
                             --font-general: 'CustomFontGeneral', '${fGeneral}', '${fGeneral.replace(/\s+/g, '')}', 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -2096,14 +2137,7 @@
                 let newAntiCheat = !!state.settings.antiCheat;
                 if (newAntiCheat !== antiCheatEnabled) {
                     antiCheatEnabled = newAntiCheat;
-                    if (window.electronAPI && window.electronAPI.setAntiCheat) {
-                        window.electronAPI.setAntiCheat(antiCheatEnabled);
-                    }
-                    if (antiCheatEnabled && !document.fullscreenElement) {
-                        document.getElementById('startOverlay').style.display = 'flex';
-                    } else if (!antiCheatEnabled) {
-                        document.getElementById('startOverlay').style.display = 'none';
-                        document.getElementById('antiCheatOverlay').style.display = 'none';
+                    if (!antiCheatEnabled) {
                         isBanned = false;
                     }
                 }
@@ -2114,12 +2148,14 @@
 
             let me = (state.teams && myTeamId !== null) ? state.teams.find(t => Number(t.id) === Number(myTeamId)) : null;
             if (!me) {
-                // Chưa chọn đội hoặc đội không tồn tại trong phòng này -> Hiển thị màn hình chọn đội
+                // Chưa chọn đội hoặc đội không tồn tại trong phòng này -> Hiển thị màn hình chọn đội & tắt Anti-Cheat
                 isSelected = false;
                 myTeamId = null;
+                isBanned = false;
                 sessionStorage.removeItem('claimedTeamId_' + roomPin);
                 selectScreen.style.display = 'flex';
                 buzzScreen.style.display = 'none';
+                syncAntiCheatRuntime();
                 renderSelect(state.teams || [], state.claimedTeams || {});
                 if (typeof skeletonTimeoutId !== 'undefined' && skeletonTimeoutId) { clearTimeout(skeletonTimeoutId); skeletonTimeoutId = null; }
                 return;
@@ -2127,6 +2163,7 @@
                 isSelected = true;
                 selectScreen.style.display = 'none';
                 buzzScreen.style.display = 'flex';
+                syncAntiCheatRuntime();
 
                 // Check if banned
                 if (state.bannedTeams && state.bannedTeams.includes(myTeamId)) {

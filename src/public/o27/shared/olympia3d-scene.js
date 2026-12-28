@@ -796,20 +796,51 @@
                 this.scene.add(this.fillLight);
 
                 // Static backdrop plane (Display ONLY — never on OBS Overlay)
+                // Keep bgMesh hidden until crisp WebP texture loads so stage.html's 0ms CSS WebP backdrop shines through with ZERO procedural flash!
                 if (!this.transparent) {
                     const bgZ = -480;
                     const scale = (this._baseCamZ - bgZ) / this._baseCamZ;
                     this._bgGeo = new THREE.PlaneGeometry(1920 * scale * 1.06, 1080 * scale * 1.06);
-                    this._bgTextures.sapphire3d = createStudioBackdropTexture('sapphire3d');
-                    this._bgTextures.crimson3d = createStudioBackdropTexture('crimson3d');
+                    this._bgWebpReady = {};
                     this.bgMat = new THREE.MeshBasicMaterial({
-                        map: this._bgTextures.sapphire3d,
+                        color: 0xffffff,
                         depthWrite: false
                     });
                     this.bgMesh = new THREE.Mesh(this._bgGeo, this.bgMat);
                     this.bgMesh.position.set(0, 0, bgZ);
                     this.bgMesh.renderOrder = -10;
+                    this.bgMesh.visible = false;
                     this.scene.add(this.bgMesh);
+
+                    this._ensureHighResBg = (themeKey) => {
+                        if (this._bgWebpReady[themeKey] === 'loading' || this._bgWebpReady[themeKey] === 'done') return;
+                        if (typeof THREE.TextureLoader !== 'function') return;
+                        this._bgWebpReady[themeKey] = 'loading';
+                        const url = themeKey === 'crimson3d' ? '/o27/media/bg_crimson3d.webp?v=5' : '/o27/media/bg_sapphire3d.webp?v=5';
+                        new THREE.TextureLoader().load(url, (tex) => {
+                            tex.encoding = THREE.sRGBEncoding;
+                            tex.minFilter = THREE.LinearFilter;
+                            tex.magFilter = THREE.LinearFilter;
+                            tex.generateMipmaps = false;
+                            tex.needsUpdate = true;
+                            this._bgTextures[themeKey] = tex;
+                            this._bgWebpReady[themeKey] = 'done';
+                            if (this.bgMat && this.theme === themeKey) {
+                                this.bgMat.map = tex;
+                                this.bgMat.needsUpdate = true;
+                                if (this.bgMesh) this.bgMesh.visible = true;
+                                if (typeof this._onBackdropReady === 'function') {
+                                    this._onBackdropReady();
+                                } else if (this.renderer && this.scene && this.camera) {
+                                    this.renderer.render(this.scene, this.camera);
+                                }
+                            }
+                        }, undefined, () => {
+                            this._bgWebpReady[themeKey] = 'error';
+                        });
+                    };
+                    const initThemeName = (global.__O27_INIT_THEME === 'crimson3d') ? 'crimson3d' : 'sapphire3d';
+                    this._ensureHighResBg(initThemeName);
                 }
 
                 // Dynamic root group for all 3D HUD meshes
@@ -827,7 +858,8 @@
                 this._buildStudioEnvMaps();
                 this._buildTextures();
                 this._buildMaterials();
-                this._applyThemeMaterials('sapphire3d');
+                const bootTheme = (global.__O27_INIT_THEME === 'crimson3d') ? 'crimson3d' : 'sapphire3d';
+                this._applyThemeMaterials(bootTheme);
                 this.available = true;
             } catch (err) {
                 console.warn('[Olympia3DScene] Three.js init failed:', err);
@@ -1034,9 +1066,15 @@
             // Keep studio lights strictly neutral so brushed steel/titanium NEVER gets dyed pink or muddy blue!
             if (this.rimLight) this.rimLight.color.setHex(key === 'crimson3d' ? 0xe2e8f0 : 0xdbeafe);
             if (this.fillLight) this.fillLight.color.setHex(0xf8fafc);
-            if (this.bgMat && this._bgTextures[key]) {
-                this.bgMat.map = this._bgTextures[key];
-                this.bgMat.needsUpdate = true;
+            if (this.bgMat) {
+                if (this._bgTextures[key]) {
+                    this.bgMat.map = this._bgTextures[key];
+                    this.bgMat.needsUpdate = true;
+                    if (this.bgMesh) this.bgMesh.visible = true;
+                } else {
+                    if (this.bgMesh) this.bgMesh.visible = false;
+                    if (typeof this._ensureHighResBg === 'function') this._ensureHighResBg(key);
+                }
             }
         }
 

@@ -1961,6 +1961,22 @@
                         <option value="mode_asc" data-i18n="adm_tr_asc">Điểm từ Thấp lên Cao</option>
                     </select>
                 </div>
+                <div style="margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--eco-border);">
+                    <label style="color:#f9a8d4;">🎬 Tối đa câu video / thí sinh:</label>
+                    <select id="settingMaxVideoPerTeam" onchange="applySettings()" style="margin-bottom:4px;">
+                        <option value="">Không giới hạn (Tắt)</option>
+                    </select>
+                    <div id="maxVideoQuotaSummary" style="font-size: 11px; color: var(--eco-text-dim); line-height: 1.4;">
+                        Mặc định không giới hạn (an toàn cho phòng cũ).
+                    </div>
+                    <button type="button" id="btnToggleVideoAudit" onclick="toggleAdminVideoAuditDetails()" style="margin-top:5px; padding:4px 8px; font-size:11px; background:var(--eco-sub); color:#cbd5e1; border:1px solid var(--eco-border); border-radius:6px; cursor:pointer; width:100%; text-align:left;">
+                        👁️ Hiện thống kê câu video &amp; nhật ký hoán đổi (ẩn mặc định)
+                    </button>
+                    <div id="maxVideoAuditPanel" style="display:none; margin-top:6px; padding:7px 8px; background:rgba(0,0,0,0.28); border:1px solid var(--eco-border); border-radius:7px; font-size:11px; color:#cbd5e1; line-height:1.45;">
+                        <div id="maxVideoQuotaInfo"></div>
+                        <div id="maxVideoSwapLogBox" style="margin-top:6px; padding-top:5px; border-top:1px dashed rgba(255,255,255,0.12); max-height:130px; overflow-y:auto;"></div>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -2513,6 +2529,10 @@
         window.populateBankSlotSelect = populateBankSlotSelect;
 
         function persistActiveBankVideosToServer() {
+            if (window.questionBank && typeof socket !== 'undefined') {
+                socket.emit('syncQuestionBank', { bank: window.questionBank });
+            }
+            if (typeof refreshAdminVideoQuotaUI === 'function') refreshAdminVideoQuotaUI();
             const activeSlot = activeBankSlotId || localStorage.getItem(getBankStorageKey('activeBankSlot')) || '';
             if (!isValidServerSlotId(activeSlot)) return;
             const bName = activeBankName || localStorage.getItem(getBankStorageKey('questionBankName')) || ('Đề ' + activeSlot);
@@ -2889,6 +2909,8 @@
                 "20": window.questionBank[20].length,
                 "40": window.questionBank[40].length
             });
+            socket.emit('syncQuestionBank', { bank: window.questionBank });
+            if (typeof refreshAdminVideoQuotaUI === 'function') refreshAdminVideoQuotaUI();
             if (isValidServerSlotId(activeBankSlotId)) {
                 socket.emit('setActiveBankSlot', activeBankSlotId);
             } else if (opts.clearServerSlot) {
@@ -5331,9 +5353,109 @@
             let buzzerDelayMs = parseInt(document.getElementById('settingBuzzerDelay')?.value || 500);
             let disableBuzzerTimerBar = document.getElementById('settingDisableBuzzerTimerBar')?.checked || false;
             let v4EngineMode = document.getElementById('settingV4EngineMode')?.value || 'auto';
+            let rawMaxVideo = document.getElementById('settingMaxVideoPerTeam')?.value;
+            let maxVideoPerTeam = (rawMaxVideo === undefined || rawMaxVideo === null || rawMaxVideo === '') ? null : parseInt(rawMaxVideo, 10);
 
             localStorage.setItem('econova_lang', language);
-            socket.emit('updateSettings', { theme, language, brightness, scale, antiCheat, fontTeamName, fontScore, fontTeamNameBold, fontTeamNameItalic, fontScoreBold, fontScoreItalic, scoreboardY, scoreboardTitle, globalFontEnabled, fontGlobal, fontGeneral, fontQuestion, questionsPerTeam, turnOrderRule, buzzerDelayMs, disableBuzzerTimerBar, v4EngineMode });
+            socket.emit('updateSettings', { theme, language, brightness, scale, antiCheat, fontTeamName, fontScore, fontTeamNameBold, fontTeamNameItalic, fontScoreBold, fontScoreItalic, scoreboardY, scoreboardTitle, globalFontEnabled, fontGlobal, fontGeneral, fontQuestion, questionsPerTeam, maxVideoPerTeam, turnOrderRule, buzzerDelayMs, disableBuzzerTimerBar, v4EngineMode });
+        }
+
+        function toggleAdminVideoAuditDetails() {
+            const panel = document.getElementById('maxVideoAuditPanel');
+            const btn = document.getElementById('btnToggleVideoAudit');
+            if (!panel || !btn) return;
+            const willShow = panel.style.display === 'none';
+            panel.style.display = willShow ? 'block' : 'none';
+            btn.innerHTML = willShow
+                ? '🙈 Ẩn thống kê câu video &amp; nhật ký hoán đổi'
+                : '👁️ Hiện thống kê câu video &amp; nhật ký hoán đổi (ẩn mặc định)';
+            if (willShow) refreshAdminVideoQuotaUI();
+        }
+
+        function computeClientVideoQuotaStats(bank, teamCount, qPerTeam) {
+            const N = Math.max(1, parseInt(teamCount, 10) || 4);
+            const Q = Math.max(1, parseInt(qPerTeam, 10) || 3);
+            const totalNeeded = N * Q;
+            const tiers = {};
+            let rawMaxTierKMin = 0;
+            let totalVideo = 0;
+            let totalText = 0;
+            ['10', '20', '40'].forEach(p => {
+                const arr = (bank && Array.isArray(bank[p])) ? bank[p] : ((bank && Array.isArray(bank[Number(p)])) ? bank[Number(p)] : []);
+                const total = arr.length;
+                let video = 0;
+                for (let i = 0; i < total; i++) {
+                    if (arr[i] && typeof arr[i].vid === 'string' && arr[i].vid.trim().length > 0) video++;
+                }
+                const text = total - video;
+                const tKMin = video === 0 ? 0 : Math.ceil(Math.max(0, totalNeeded - text) / N);
+                if (tKMin > rawMaxTierKMin) rawMaxTierKMin = tKMin;
+                tiers[p] = { total, video, text, tierKMin: Math.min(Q, tKMin) };
+                totalVideo += video;
+                totalText += text;
+            });
+            const kMin = Math.min(Q, totalVideo, Math.max(0, rawMaxTierKMin));
+            return { teamCount: N, questionsPerTeam: Q, kMin, kMax: Q, tiers, totalVideo, totalText };
+        }
+
+        function refreshAdminVideoQuotaUI(stateObj) {
+            const sel = document.getElementById('settingMaxVideoPerTeam');
+            const summaryEl = document.getElementById('maxVideoQuotaSummary');
+            const info = document.getElementById('maxVideoQuotaInfo');
+            const logBox = document.getElementById('maxVideoSwapLogBox');
+            if (!sel) return;
+            const st = stateObj || currentState || {};
+            const s = st.settings || {};
+            const N = s.teamCount || (Array.isArray(st.teams) ? st.teams.length : 4) || 4;
+            const Q = parseInt(s.questionsPerTeam, 10) || 3;
+            const bankSource = (window.questionBank && ((window.questionBank[10]?.length || 0) + (window.questionBank[20]?.length || 0) + (window.questionBank[40]?.length || 0)) > 0)
+                ? window.questionBank
+                : (st.questionBank || null);
+            const stats = bankSource ? computeClientVideoQuotaStats(bankSource, N, Q) : (st.videoQuotaStats || computeClientVideoQuotaStats(null, N, Q));
+
+            const curVal = (s.maxVideoPerTeam === null || s.maxVideoPerTeam === undefined || s.maxVideoPerTeam === '') ? '' : String(s.maxVideoPerTeam);
+            const sig = `${stats.kMin}|${stats.kMax}|${curVal}`;
+            if (sel.dataset.lastSig !== sig) {
+                sel.dataset.lastSig = sig;
+                let opts = `<option value="">Không giới hạn (Tắt)</option>`;
+                for (let k = stats.kMin; k <= stats.kMax; k++) {
+                    const label = k === 0 ? '0 câu video / thí sinh (Không câu video)' : `Tối đa ${k} câu video / thí sinh`;
+                    opts += `<option value="${k}">${label}${k === stats.kMin && stats.kMin > 0 ? ' (Tối thiểu an toàn)' : ''}</option>`;
+                }
+                sel.innerHTML = opts;
+                sel.value = (curVal !== '' && Number(curVal) >= stats.kMin && Number(curVal) <= stats.kMax) ? curVal : (curVal !== '' ? String(stats.kMin) : '');
+            } else {
+                sel.value = curVal;
+            }
+
+            if (summaryEl) {
+                summaryEl.innerHTML = `Định mức tối thiểu an toàn (K<sub>min</sub>): <b style="color:#f9a8d4;">${stats.kMin}</b> / ${Q} câu (${N} đội × ${Q} câu). Câu hỏi phụ không tính vào định mức này.`;
+            }
+
+            if (info) {
+                const t10 = stats.tiers['10'] || { text: 0, video: 0 };
+                const t20 = stats.tiers['20'] || { text: 0, video: 0 };
+                const t40 = stats.tiers['40'] || { text: 0, video: 0 };
+                info.innerHTML = `<b style="color:#f9a8d4;">Phân bố ngân hàng (chữ / video):</b><br>` +
+                    `• 10đ: <b>${t10.text}</b> chữ / <b>${t10.video}</b> video<br>` +
+                    `• 20đ: <b>${t20.text}</b> chữ / <b>${t20.video}</b> video<br>` +
+                    `• 40đ: <b>${t40.text}</b> chữ / <b>${t40.video}</b> video`;
+            }
+
+            if (logBox) {
+                const swaps = Array.isArray(st.swapLog) ? st.swapLog : [];
+                if (swaps.length === 0) {
+                    logBox.innerHTML = '<span style="color:#94a3b8;">Chưa có lượt Hoán đổi ngầm (Silent Swap) nào.</span>';
+                } else {
+                    const rows = swaps.slice().reverse().map(sw => {
+                        const tObj = (st.teams || []).find(tm => Number(tm.id) === Number(sw.teamId));
+                        const tName = tObj ? tObj.name : ('Đội ' + (sw.teamId || '?'));
+                        const reasonLbl = sw.reason === 'look_ahead' ? 'Bảo toàn đội sau' : 'Vượt trần K';
+                        return `<div style="padding:2px 0; border-bottom:1px solid rgba(255,255,255,0.06);">• <b>${tName}</b> (${sw.points}đ): ô #${sw.slotA + 1} ↔ ô #${sw.slotB + 1} <span style="color:#94a3b8;">[Đề gốc #${sw.origSlotB + 1} · ${reasonLbl}]</span></div>`;
+                    }).join('');
+                    logBox.innerHTML = `<b style="color:#fde68a;">Nhật ký Silent Swap (${swaps.length}):</b>` + rows;
+                }
+            }
         }
 
         const V4_SLOT_LABELS = [
@@ -5512,6 +5634,14 @@
                 window.__lastAppliedStateVersion = state.stateVersion;
             }
             currentState = state;
+            if (state.questionBank && typeof state.questionBankRevision === 'number' && state.questionBankRevision !== window.__lastAppliedBankRev) {
+                window.__lastAppliedBankRev = state.questionBankRevision;
+                window.questionBank = normalizeQuestionBankClient(state.questionBank);
+                if (typeof saveQuestionBankToLocalStorage === 'function') {
+                    saveQuestionBankToLocalStorage(activeBankName, activeBankSlotId);
+                }
+            }
+            if (typeof refreshAdminVideoQuotaUI === 'function') refreshAdminVideoQuotaUI(state);
             if (typeof syncAdminRound1UI === 'function') syncAdminRound1UI(state);
 
             // ================= FONT LOGIC =================

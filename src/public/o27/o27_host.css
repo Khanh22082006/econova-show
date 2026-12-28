@@ -10,7 +10,7 @@
     z-index: 45;
     pointer-events: none;
     opacity: 0;
-    transition: opacity 0.14s ease;
+    transition: none;
 }
 
 #o27StageFrame.ready {
@@ -61,10 +61,10 @@ body.v3 #qGrid {
 }
 
 body.o27_sapphire.main-screen {
-    background: #030a1c !important;
+    background: #04102e url('/o27/media/bg_sapphire3d.webp?v=5') center/cover no-repeat !important;
 }
 body.o27_crimson.main-screen {
-    background: #16040a !important;
+    background: #1c0209 url('/o27/media/bg_crimson3d.webp?v=5') center/cover no-repeat !important;
 }
 
 body.o27_sapphire #main-container,

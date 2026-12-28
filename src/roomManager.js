@@ -6,6 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const videoQuota = require('./videoQuotaEngine');
 
 const MAX_ACTIVE_ROOMS = parseInt(process.env.MAX_ACTIVE_ROOMS, 10) || 500;
 
@@ -45,7 +46,7 @@ class RoomManager {
                 { id: 4, name: "Đội 4", school: "", score: 0 }
             ],
             claimedTeams: {},
-            settings: { theme: "o27_sapphire", questionsPerTeam: 3, teamCount: 4, language: "vi" },
+            settings: { theme: "o27_sapphire", questionsPerTeam: 3, maxVideoPerTeam: null, teamCount: 4, language: "vi" },
             isBuzzerLocked: true,
             buzzedTeam: null,
             buzzTimes: {},
@@ -70,7 +71,7 @@ class RoomManager {
         return pin;
     }
 
-    createRoom({ pin, name, password, mcPassword, theme, questions, teamCount, teams, idleTimeoutMinutes, questionSelectionMode, questionsPerTeam, turnOrderRule, buzzerDelayMs, antiCheat, language, displayKey, ownerId, ownerUsername }) {
+    createRoom({ pin, name, password, mcPassword, theme, questions, teamCount, teams, idleTimeoutMinutes, questionSelectionMode, questionsPerTeam, maxVideoPerTeam, turnOrderRule, buzzerDelayMs, antiCheat, language, displayKey, ownerId, ownerUsername }) {
         if (this.rooms.size >= MAX_ACTIVE_ROOMS) {
             return { error: true, message: `Hệ thống đã đạt giới hạn tối đa ${MAX_ACTIVE_ROOMS} phòng hoạt động cùng lúc. Vui lòng thử lại sau!` };
         }
@@ -132,6 +133,14 @@ class RoomManager {
         initialGameState.settings.theme = theme || "o27_sapphire";
         initialGameState.settings.questionSelectionMode = cleanMode;
         initialGameState.settings.questionsPerTeam = parseInt(questionsPerTeam, 10) || 3;
+        const clampedVid = videoQuota.clampMaxVideoPerTeam(
+            maxVideoPerTeam,
+            initialGameState.questionBank,
+            count,
+            initialGameState.settings.questionsPerTeam
+        );
+        initialGameState.settings.maxVideoPerTeam = clampedVid.value;
+        initialGameState.videoQuotaStats = clampedVid.stats;
         initialGameState.settings.turnOrderRule = turnOrderRule || "mode_asc";
         initialGameState.settings.buzzerDelayMs = parseInt(buzzerDelayMs, 10) || 500;
         initialGameState.settings.antiCheat = (antiCheat === true || antiCheat === "1" || antiCheat === 1);

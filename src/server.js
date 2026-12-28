@@ -13,6 +13,7 @@ process.on('unhandledRejection', (reason, promise) => {
 });
 
 const http = require('http');
+const zlib = require('zlib');
 const { Server } = require('socket.io');
 const fs = require('fs');
 const path = require('path');
@@ -20,6 +21,7 @@ const basePath = process.env.ECONOVA_USER_DATA || __dirname;
 const pptController = require('./pptController');
 const roomManager = require('./roomManager');
 const userManager = require('./userManager');
+const videoQuota = require('./videoQuotaEngine');
 const { exec, execSync } = require('child_process');
 const chokidar = require('chokidar');
 const os = require('os');
@@ -45,7 +47,24 @@ function buildFilteredState(data, role) {
 
     const cloned = JSON.parse(JSON.stringify(data));
     delete cloned.questionBank;
+    delete cloned.originalQuestionBank;
     delete cloned.questions;
+    delete cloned.videoQuotaStats;
+    delete cloned.swapLog;
+    delete cloned.questionBankRevision;
+    // Lọc sạch mọi cờ nội bộ (isVideo / swapped / originalSlotId) khỏi teamQuestionHistory & lockedPackage cho các vai trò không phải Admin
+    if (cloned.teamQuestionHistory && typeof cloned.teamQuestionHistory === 'object') {
+        Object.keys(cloned.teamQuestionHistory).forEach(k => {
+            if (Array.isArray(cloned.teamQuestionHistory[k])) {
+                cloned.teamQuestionHistory[k] = cloned.teamQuestionHistory[k].map(h => (
+                    h && typeof h === 'object' ? { points: h.points, idx: h.idx, mode: h.mode } : h
+                ));
+            }
+        });
+    }
+    if (cloned.lockedPackage && typeof cloned.lockedPackage === 'object') {
+        delete cloned.lockedPackage.turnKey;
+    }
     if (cloned.tieBreak && typeof cloned.tieBreak === 'object') {
         // Không bao giờ gửi ngân hàng đáp án Câu hỏi phụ xuống MC / Display / Contestant
         delete cloned.tieBreak.questions;
@@ -73,11 +92,12 @@ function buildFilteredState(data, role) {
     }
 
     if (role === 'display') {
-        // Screen / Overlay / Scoreboard: TUYỆT ĐỐI KHÔNG BAO GIỜ chứa đáp án hay questionBank
+        // Screen / Overlay / Scoreboard: TUYỆT ĐỐI KHÔNG BAO GIỜ chứa đáp án, questionBank hay video câu chưa mở
         if (cloned.currentQuestion) {
             cloned.currentQuestion.answer = "";
             if (cloned.currentQuestion.isHidden) {
                 cloned.currentQuestion.text = "";
+                cloned.currentQuestion.vid = "";
             }
         }
         if (cloned.lockedPackage && Array.isArray(cloned.lockedPackage.questions)) {
@@ -85,6 +105,7 @@ function buildFilteredState(data, role) {
                 delete q.answer;
                 if (idx !== cloned.lockedPackage.currentIndex) {
                     delete q.text;
+                    delete q.vid;
                 }
             });
         }
@@ -165,6 +186,87 @@ app.use((req, res, next) => {
     next();
 });
 app.use(express.json({ limit: '50mb' }));
+
+// Lightweight built-in gzip compression for HTML/CSS/JS/JSON/SVG (cuts reload transfer by 70-85%)
+const COMPRESSIBLE_RE = /^(text\/(html|css|plain|javascript)|application\/(javascript|json|manifest\+json)|image\/svg\+xml)/i;
+app.use((req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    if (req.headers.range) return next();
+    const ae = String(req.headers['accept-encoding'] || '');
+    if (!/\bgzip\b/i.test(ae)) return next();
+
+    const origWrite = res.write;
+    const origEnd = res.end;
+    const origWriteHead = res.writeHead;
+    let gzipStream = null;
+    let decided = false;
+
+    function shouldCompress() {
+        if (res.statusCode === 204 || res.statusCode === 304) return false;
+        if (res.getHeader('Content-Encoding')) return false;
+        const ct = String(res.getHeader('Content-Type') || '');
+        if (!COMPRESSIBLE_RE.test(ct)) return false;
+        const cl = Number(res.getHeader('Content-Length'));
+        if (Number.isFinite(cl) && cl > 0 && cl < 1024) return false;
+        return true;
+    }
+
+    function initCompression() {
+        if (decided) return;
+        decided = true;
+        if (!shouldCompress()) return;
+        res.removeHeader('Content-Length');
+        res.setHeader('Content-Encoding', 'gzip');
+        res.setHeader('Vary', 'Accept-Encoding');
+        gzipStream = zlib.createGzip({ level: 6, highWaterMark: 64 * 1024 });
+        gzipStream.on('data', (chunk) => {
+            if (origWrite.call(res, chunk) === false && res.socket) {
+                gzipStream.pause();
+                res.socket.once('drain', () => gzipStream.resume());
+            }
+        });
+        gzipStream.on('drain', () => res.emit('drain'));
+        gzipStream.on('end', () => origEnd.call(res));
+        gzipStream.on('error', () => { try { origEnd.call(res); } catch (_) {} });
+        res.on('close', () => { try { gzipStream.destroy(); } catch (_) {} });
+    }
+
+    res.writeHead = function (statusCode, statusMessage, headers) {
+        if (typeof statusMessage === 'object' && statusMessage !== null) {
+            headers = statusMessage;
+            statusMessage = undefined;
+        }
+        if (headers) {
+            for (const [k, v] of Object.entries(headers)) {
+                res.setHeader(k, v);
+            }
+        }
+        res.statusCode = statusCode;
+        initCompression();
+        if (statusMessage !== undefined) return origWriteHead.call(res, statusCode, statusMessage);
+        return origWriteHead.call(res, statusCode);
+    };
+
+    res.write = function (chunk, encoding, cb) {
+        initCompression();
+        if (gzipStream) return gzipStream.write(chunk, encoding, cb);
+        return origWrite.call(res, chunk, encoding, cb);
+    };
+
+    res.end = function (chunk, encoding, cb) {
+        initCompression();
+        if (gzipStream) {
+            if (typeof chunk === 'function') { cb = chunk; chunk = undefined; encoding = undefined; }
+            else if (typeof encoding === 'function') { cb = encoding; encoding = undefined; }
+            if (chunk !== undefined) gzipStream.write(chunk, encoding);
+            gzipStream.end(cb);
+            return res;
+        }
+        return origEnd.call(res, chunk, encoding, cb);
+    };
+
+    next();
+});
 
 function getRequestUser(req) {
     const authHeader = req.headers['authorization'] || '';
@@ -549,10 +651,10 @@ app.post('/api/room/create', async (req, res) => {
         if (process.env.REQUIRE_ACCOUNT_FOR_ROOM_CREATE === 'true' && !reqUser) {
             return res.status(401).json({ success: false, message: 'Vui lòng đăng nhập tài khoản trước khi tạo phòng thi!' });
         }
-        const { name, pin, password, mcPassword, theme, questions, teamCount, teams, idleTimeoutMinutes, questionSelectionMode, questionsPerTeam, turnOrderRule, buzzerDelayMs, antiCheat, language } = req.body || {};
+        const { name, pin, password, mcPassword, theme, questions, teamCount, teams, idleTimeoutMinutes, questionSelectionMode, questionsPerTeam, maxVideoPerTeam, turnOrderRule, buzzerDelayMs, antiCheat, language } = req.body || {};
         const newRoom = roomManager.createRoom({
             name, pin, password, mcPassword, theme, questions, teamCount, teams, idleTimeoutMinutes,
-            questionSelectionMode, questionsPerTeam, turnOrderRule, buzzerDelayMs, antiCheat, language,
+            questionSelectionMode, questionsPerTeam, maxVideoPerTeam, turnOrderRule, buzzerDelayMs, antiCheat, language,
             ownerId: reqUser ? reqUser.id : null,
             ownerUsername: reqUser ? reqUser.username : null
         });
@@ -575,12 +677,26 @@ app.post('/api/room/create', async (req, res) => {
                         JSON.stringify({ name: initName, questions: normBank, updatedAt: Date.now() }, null, 2),
                         'utf8'
                     );
+                    const taggedBank = videoQuota.cloneAndTagBank(normBank);
+                    newRoom.gameState.originalQuestionBank = videoQuota.cloneAndTagBank(normBank);
+                    newRoom.gameState.questionBank = taggedBank;
+                    newRoom.gameState.swapLog = [];
                     newRoom.gameState.activeBankSlot = '1';
                     newRoom.gameState.questionCount = {
                         "10": normBank["10"].length,
                         "20": normBank["20"].length,
                         "40": normBank["40"].length
                     };
+                    const clampedOnCreate = videoQuota.clampMaxVideoPerTeam(
+                        newRoom.gameState.settings && newRoom.gameState.settings.maxVideoPerTeam,
+                        taggedBank,
+                        (newRoom.gameState.settings && newRoom.gameState.settings.teamCount) || 4,
+                        (newRoom.gameState.settings && newRoom.gameState.settings.questionsPerTeam) || 3
+                    );
+                    if (newRoom.gameState.settings) {
+                        newRoom.gameState.settings.maxVideoPerTeam = clampedOnCreate.value;
+                    }
+                    newRoom.gameState.videoQuotaStats = clampedOnCreate.stats;
                 }
             } catch (qErr) {
                 console.warn('[Rooms] Không thể lưu bộ đề khởi tạo cho phòng:', qErr.message);
@@ -1223,25 +1339,41 @@ function normalizePublicTheme(raw) {
     return '';
 }
 
-async function resolveInitialThemeForRequest(req) {
+async function resolveInitialRoomContext(req, role = 'display') {
     try {
         const rawPin = req.query && req.query.pin ? String(req.query.pin).trim().replace(/\D/g, '') : '';
+        let rawState = null;
+        let resolvedTheme = '';
         if (rawPin) {
             const cleanPin = rawPin.padStart(6, '0');
             const room = await getOrRestoreRoom(cleanPin);
-            if (room && room.gameState && room.gameState.settings && room.gameState.settings.theme) {
-                return normalizePublicTheme(room.gameState.settings.theme);
+            if (room && room.gameState) {
+                rawState = room.gameState;
+                resolvedTheme = normalizePublicTheme(room.gameState.settings && room.gameState.settings.theme) || normalizePublicTheme(room.theme);
+            } else if (room && room.theme) {
+                resolvedTheme = normalizePublicTheme(room.theme);
             }
-            if (room && room.theme) {
-                return normalizePublicTheme(room.theme);
-            }
+        } else if (gameState) {
+            // Desktop single-room fallback (only when no explicit cloud PIN is provided)
+            rawState = gameState;
+            resolvedTheme = normalizePublicTheme(gameState.settings && gameState.settings.theme);
         }
-        // Desktop single-room fallback (only when no explicit cloud PIN is provided)
-        if (!rawPin && gameState && gameState.settings && gameState.settings.theme) {
-            return normalizePublicTheme(gameState.settings.theme);
+        const safeState = rawState ? buildFilteredState(rawState, role) : null;
+        if (safeState && typeof safeState === 'object') {
+            safeState.serverNow = Date.now();
         }
+        return { theme: resolvedTheme, state: safeState };
     } catch (_) {}
-    return '';
+    return { theme: '', state: null };
+}
+
+function safeJsonForInlineScript(val) {
+    return JSON.stringify(val)
+        .replace(/</g, '\\u003c')
+        .replace(/>/g, '\\u003e')
+        .replace(/&/g, '\\u0026')
+        .replace(/\u2028/g, '\\u2028')
+        .replace(/\u2029/g, '\\u2029');
 }
 
 const themeHtmlCache = new Map();
@@ -1255,18 +1387,59 @@ function readPublicHtmlFresh(fileName) {
     return content;
 }
 
-app.get(['/screen.html', '/overlay.html', '/scoreboard.html'], async (req, res, next) => {
+app.get(['/screen.html', '/overlay.html', '/scoreboard.html', '/contestant.html'], async (req, res, next) => {
     try {
         const fileName = req.path.replace(/^\/+/, '');
         let html = readPublicHtmlFresh(fileName);
-        const resolvedTheme = await resolveInitialThemeForRequest(req);
+        const stateRole = (fileName === 'contestant.html') ? 'contestant' : 'display';
+        const { theme: resolvedTheme, state: safeInitialState } = await resolveInitialRoomContext(req, stateRole);
         const bootClass = resolvedTheme || 'theme-booting';
-        const injectScript = `<script>window.__INITIAL_ROOM_THEME__=${JSON.stringify(resolvedTheme)};</script>`;
-        html = html.replace('<head>', '<head>\n    ' + injectScript);
+
+        let headInjection = `<script>window.__INITIAL_ROOM_THEME__=${safeJsonForInlineScript(resolvedTheme)};`;
+        if (safeInitialState) {
+            headInjection += `window.__INITIAL_ROOM_STATE__=${safeJsonForInlineScript(safeInitialState)};`;
+        }
+        headInjection += `</script>`;
+
+        const isO27Boot = (fileName === 'screen.html' || fileName === 'overlay.html') && (resolvedTheme === 'o27_sapphire' || resolvedTheme === 'o27_crimson');
+        if (isO27Boot) {
+            const o27Mode = fileName === 'overlay.html' ? 'overlay' : 'display';
+            const styleHref = o27Mode === 'overlay' ? '/o27/overlay-style.css?v=6' : '/o27/display-style.css?v=6';
+            const bgPreloadHref = resolvedTheme === 'o27_crimson' ? '/o27/media/bg_crimson3d.webp?v=5' : '/o27/media/bg_sapphire3d.webp?v=5';
+            const preloadParts = [
+                `\n    <link rel="preload" href="${styleHref}" as="style">`,
+                `\n    <link rel="preload" href="/o27/shared/olympia3d-themes.css?v=4" as="style">`,
+                `\n    <link rel="preload" href="/o27/shared/vendor/three.min.js" as="script">`,
+                `\n    <link rel="preload" href="/o27/shared/olympia3d-scene.js?v=6" as="script">`,
+                `\n    <link rel="preload" href="/o27/shared/olympia3d-engine.js?v=6" as="script">`,
+                `\n    <link rel="preload" href="/o27/o27_bridge.js?v=8" as="script">`
+            ];
+            if (o27Mode === 'display') {
+                preloadParts.push(`\n    <link rel="preload" href="${bgPreloadHref}" as="image" type="image/webp">`);
+                if (resolvedTheme === 'o27_crimson') {
+                    preloadParts.push(`\n    <link rel="preload" href="/assets/logo-owl-crimson.png?v=2" as="image">`);
+                    preloadParts.push(`\n    <link rel="preload" href="/assets/logo-text-crimson.png?v=2" as="image">`);
+                }
+            }
+            headInjection += preloadParts.join('');
+        } else if (fileName === 'scoreboard.html' && (resolvedTheme === 'o27_sapphire' || resolvedTheme === 'o27_crimson')) {
+            const sbBgHref = resolvedTheme === 'o27_crimson' ? '/o27/media/bg_crimson3d.webp?v=5' : '/o27/media/bg_sapphire3d.webp?v=5';
+            headInjection += `\n    <link rel="preload" href="${sbBgHref}" as="image" type="image/webp">`;
+        }
+
+        html = html.replace('<head>', '<head>\n    ' + headInjection);
         if (fileName === 'screen.html') {
-            html = html.replace(/<body[^>]*>/i, `<body class="${bootClass} main-screen">`);
+            const hideO27Initially = Boolean(safeInitialState && (safeInitialState.showOverallScoreboard || safeInitialState.showQRCode || safeInitialState.isVideoPlaying || safeInitialState.activeRound === 1));
+            const earlyFrame = isO27Boot
+                ? `\n    <iframe id="o27StageFrame" class="${hideO27Initially ? '' : 'active'}" src="/o27/stage.html?mode=display&theme=${resolvedTheme === 'o27_crimson' ? 'crimson3d' : 'sapphire3d'}&v=8" allow="autoplay" allowtransparency="true"></iframe>`
+                : '';
+            html = html.replace(/<body[^>]*>/i, `<body class="${bootClass} main-screen">${earlyFrame}`);
         } else if (fileName === 'overlay.html') {
-            html = html.replace(/<body[^>]*>/i, `<body class="${bootClass} overlay-mode">`);
+            const hideO27Initially = Boolean(safeInitialState && (safeInitialState.showOverallScoreboard || safeInitialState.showQRCode || safeInitialState.isVideoPlaying || safeInitialState.activeRound === 1));
+            const earlyFrame = isO27Boot
+                ? `\n    <iframe id="o27StageFrame" class="${hideO27Initially ? '' : 'active'}" src="/o27/stage.html?mode=overlay&theme=${resolvedTheme === 'o27_crimson' ? 'crimson3d' : 'sapphire3d'}&v=8" allow="autoplay" allowtransparency="true"></iframe>`
+                : '';
+            html = html.replace(/<body[^>]*>/i, `<body class="${bootClass} overlay-mode">${earlyFrame}`);
         } else if (fileName === 'scoreboard.html') {
             html = html.replace(/<body[^>]*>/i, `<body class="${bootClass} scoreboard-page">`);
         }
@@ -1282,14 +1455,35 @@ app.get(['/screen.html', '/overlay.html', '/scoreboard.html'], async (req, res, 
 
 // Static file serving AFTER all API routes (so /api/* requests reach handlers first)
 const staticOptions = {
-    setHeaders: (res, path) => {
-        if (path.endsWith('.html') || path.endsWith('.js')) {
-            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-            res.setHeader('Pragma', 'no-cache');
-            res.setHeader('Expires', '0');
+    etag: true,
+    lastModified: true,
+    setHeaders: (res, filePath) => {
+        const normPath = String(filePath || '').replace(/\\/g, '/').toLowerCase();
+        if (normPath.endsWith('.html')) {
+            if (normPath.endsWith('/o27/stage.html')) {
+                res.setHeader('Cache-Control', 'no-cache');
+            } else {
+                res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+                res.setHeader('Pragma', 'no-cache');
+                res.setHeader('Expires', '0');
+            }
+        } else if (normPath.includes('/vendor/three.min.js') || normPath.includes('/o27/shared/fonts/') || normPath.includes('/o27/media/bg_') || normPath.endsWith('.woff2')) {
+            res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+        } else if (/\.(webp|png|jpg|jpeg|gif|ico|webm|mp3|ogg|wav)$/.test(normPath)) {
+            res.setHeader('Cache-Control', 'public, max-age=86400');
+        } else if (normPath.endsWith('.js') || normPath.endsWith('.css')) {
+            // Allow ETag 304 validation instead of no-store full re-download on every F5
+            res.setHeader('Cache-Control', 'no-cache');
         }
     }
 };
+// Versioned static O27 assets (?v=...) are immutable -> 0ms browser/OBS disk cache hit on reload!
+app.use('/o27', (req, res, next) => {
+    if (req.method === 'GET' && req.query && req.query.v) {
+        res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+    }
+    next();
+});
 app.use(express.static(path.join(__dirname, 'public'), staticOptions));
 app.get('/api/capabilities', (req, res) => {
     const isDesktop = process.env.IS_DESKTOP_APP === 'true';
@@ -1515,6 +1709,7 @@ app.get('/font/:name', (req, res) => {
     let name = decodeURIComponent(req.params.name);
     let fontPath = fontDictionary[name];
     if (fontPath && fs.existsSync(fontPath)) {
+        res.setHeader('Cache-Control', 'public, max-age=604800');
         res.sendFile(fontPath);
     } else {
         res.status(404).send('Not found');
@@ -4371,6 +4566,34 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
             const hopeStarActive = Boolean(state.currentQuestion && state.currentQuestion.isHopeStar && canUseHopeStar);
             state.hopeStarPendingNext = false;
 
+            // Bảo đảm maxVideoPerTeam luôn hợp lệ >= K_min ngay trước khi mở câu
+            if (state.settings && state.settings.maxVideoPerTeam !== null && state.settings.maxVideoPerTeam !== undefined) {
+                const preCheckM1 = videoQuota.clampMaxVideoPerTeam(
+                    state.settings.maxVideoPerTeam,
+                    state.questionBank,
+                    state.settings.teamCount || (Array.isArray(state.teams) ? state.teams.length : 4),
+                    state.settings.questionsPerTeam || 3
+                );
+                state.videoQuotaStats = preCheckM1.stats;
+                if (preCheckM1.clamped) {
+                    state.settings.maxVideoPerTeam = preCheckM1.value;
+                    emitActionError(socket, `⚠️ Đã tự động nâng định mức video tối đa từ ${preCheckM1.previousValue} lên ${preCheckM1.value} câu/đội cho phù hợp bộ đề!`);
+                }
+            }
+
+            // Nguyên tắc tối đa K câu video/thí sinh (Mode 1): Hoán đổi ngầm (Silent Swap) + Look-ahead Reservation
+            let swapRes = { swapped: false, isVideo: Boolean(data && data.vid && String(data.vid).trim()) };
+            if (data.points && data.idx !== undefined && data.idx !== null && data.idx !== -1) {
+                swapRes = videoQuota.applySilentSwapForMode1(state, mainTeamId, data.points, data.idx, isTeamFinished);
+            }
+            const bankSlotObj = (state.questionBank && state.questionBank[String(data.points)] && data.idx !== undefined && data.idx >= 0)
+                ? state.questionBank[String(data.points)][data.idx]
+                : null;
+            const resolvedText = (bankSlotObj && (swapRes.swapped || !data.text)) ? (bankSlotObj.q || "") : (data.text || (bankSlotObj && bankSlotObj.q) || "");
+            const resolvedAnswer = (bankSlotObj && (swapRes.swapped || !data.answer)) ? (bankSlotObj.a || "") : (data.answer || (bankSlotObj && bankSlotObj.a) || "");
+            const resolvedVid = bankSlotObj ? (bankSlotObj.vid || "") : (data.vid || "");
+            const resolvedIsVideo = Boolean(resolvedVid && String(resolvedVid).trim().length > 0);
+
             state.currentQuestion = {
                 active: true,
                 resolved: false,
@@ -4378,9 +4601,9 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
                 mainTeamId: mainTeamId,
                 isHopeStar: hopeStarActive,
                 deductedFromMain: false,
-                text: data.text || "",
-                answer: data.answer || "",
-                vid: data.vid || "",
+                text: resolvedText,
+                answer: resolvedAnswer,
+                vid: resolvedVid,
                 idx: data.idx
             };
             
@@ -4396,7 +4619,7 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
                 if (!state.teamQuestionHistory[mainTeamId]) state.teamQuestionHistory[mainTeamId] = [];
                 let exists = state.teamQuestionHistory[mainTeamId].find(q => q.points == data.points && q.idx == data.idx);
                 if (!exists) {
-                    state.teamQuestionHistory[mainTeamId].push({ points: data.points, idx: data.idx, mode: 1 });
+                    state.teamQuestionHistory[mainTeamId].push({ points: data.points, idx: data.idx, mode: 1, isVideo: resolvedIsVideo });
                 }
             }
             
@@ -4446,11 +4669,30 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
                 state.turnOrder = [mainTeamId, ...state.turnOrder.filter(id => id !== mainTeamId)];
             }
 
+            // Bảo đảm maxVideoPerTeam luôn >= K_min ngay tại thời điểm chốt gói
+            if (state.settings && state.settings.maxVideoPerTeam !== null && state.settings.maxVideoPerTeam !== undefined) {
+                const preCheckPkg = videoQuota.clampMaxVideoPerTeam(
+                    state.settings.maxVideoPerTeam,
+                    state.questionBank,
+                    state.settings.teamCount || (Array.isArray(state.teams) ? state.teams.length : 4),
+                    state.settings.questionsPerTeam || 3
+                );
+                state.videoQuotaStats = preCheckPkg.stats;
+                if (preCheckPkg.clamped) {
+                    state.settings.maxVideoPerTeam = preCheckPkg.value;
+                    emitActionError(socket, `⚠️ Đã tự động nâng định mức video tối đa từ ${preCheckPkg.previousValue} lên ${preCheckPkg.value} câu/đội cho phù hợp bộ đề!`);
+                }
+            }
+
             let finalPackage = [];
+            const lockTimestamp = Date.now();
+            const pkgTurnKey = `pkg_${mainTeamId}_${lockTimestamp}`;
             
             if (mode === 2) {
                 // Mode 2: data.package is [{points, idx}, ...]
                 finalPackage = Array.isArray(data.package) ? data.package : [];
+                // Nguyên tắc tối đa K câu video/thí sinh (Mode 2): Hoán đổi ngầm + Look-ahead Reservation trước khi khóa
+                videoQuota.applySilentSwapForMode2Package(state, mainTeamId, finalPackage, isTeamFinished, pkgTurnKey);
                 // Mode 2: Mark all chosen questions as played immediately
                 finalPackage.forEach(q => {
                     if (q && q.points && q.idx !== undefined && q.idx !== -1) {
@@ -4461,29 +4703,9 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
                     }
                 });
             } else if (mode === 3) {
-                // Mode 3: data.package is [{points, idx}, ...]
+                // Mode 3: data.package is [{points, idx}, ...] — Bốc gói tổ hợp theo định mức K video + Look-ahead Reservation
                 const pkgArr = Array.isArray(data.package) ? data.package : [];
-                pkgArr.forEach(item => {
-                    let points = (item && typeof item === 'object') ? parseInt(item.points, 10) : parseInt(item, 10);
-                    if (isNaN(points)) return;
-                    let totalQs = (state.questionCount && state.questionCount[points])
-                        || (state.questionBank && Array.isArray(state.questionBank[points]) ? state.questionBank[points].length : 0)
-                        || 12;
-                    let played = state.playedQuestions[points] || [];
-                    let available = [];
-                    for (let i = 0; i < totalQs; i++) {
-                        if (!played.includes(i)) available.push(i);
-                    }
-                    
-                    let chosenIdx = -1;
-                    if (available.length > 0) {
-                        let randIndex = Math.floor(Math.random() * available.length);
-                        chosenIdx = available[randIndex];
-                        if (!state.playedQuestions[points]) state.playedQuestions[points] = [];
-                        state.playedQuestions[points].push(chosenIdx); // mark as played immediately
-                    }
-                    finalPackage.push({ points: points, idx: chosenIdx });
-                });
+                finalPackage = videoQuota.drawMode3PackageWithQuota(state, mainTeamId, pkgArr, isTeamFinished);
             }
 
             state.isGridVisibleOnOverlay = false;
@@ -4493,17 +4715,22 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
                 mainTeamId: mainTeamId,
                 questions: finalPackage,
                 currentIndex: -1,
-                lockedAt: Date.now()
+                lockedAt: lockTimestamp,
+                turnKey: pkgTurnKey
             };
             
-            // Lịch sử câu hỏi
+            // Lịch sử câu hỏi (kèm cờ isVideo phục vụ bộ đếm định mức)
             if (!state.teamQuestionHistory) state.teamQuestionHistory = { 1: [], 2: [], 3: [], 4: [] };
             if (!state.teamQuestionHistory[mainTeamId]) state.teamQuestionHistory[mainTeamId] = [];
             finalPackage.forEach(q => {
                 if (q && q.points && q.idx !== undefined) {
+                    const bankItem = (state.questionBank && state.questionBank[String(q.points)] && q.idx >= 0)
+                        ? state.questionBank[String(q.points)][q.idx]
+                        : null;
+                    const itemIsVideo = videoQuota.isVideoQuestion(bankItem);
                     let exists = state.teamQuestionHistory[mainTeamId].find(x => x.points == q.points && x.idx == q.idx);
                     if (!exists) {
-                        state.teamQuestionHistory[mainTeamId].push({ points: q.points, idx: q.idx, mode: mode });
+                        state.teamQuestionHistory[mainTeamId].push({ points: q.points, idx: q.idx, mode: mode, isVideo: itemIsVideo });
                     }
                 }
             });
@@ -4545,10 +4772,20 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
             let pkg = state.lockedPackage;
 
             if (data.cancel) {
-                // Hoàn trả các câu chưa mở (nếu chưa mở câu nào thì trả lại toàn bộ gói)
+                // Hoàn trả các câu chưa mở VÀ hoàn tác LIFO các cặp Silent Swap của lượt này
                 if (pkg && Array.isArray(pkg.questions)) {
                     const startReturnIdx = (typeof pkg.currentIndex === 'number' && pkg.currentIndex >= 0) ? (pkg.currentIndex + 1) : 0;
                     const pkgTeamId = pkg.mainTeamId;
+                    const revealedSlotsByTier = { '10': new Set(), '20': new Set(), '40': new Set() };
+                    for (let i = 0; i < startReturnIdx && i < pkg.questions.length; i++) {
+                        const rq = pkg.questions[i];
+                        if (rq && rq.points !== undefined && rq.idx !== undefined && rq.idx !== -1 && revealedSlotsByTier[String(rq.points)]) {
+                            revealedSlotsByTier[String(rq.points)].add(Number(rq.idx));
+                        }
+                    }
+                    if (pkg.turnKey) {
+                        videoQuota.rollbackSwapsForTurn(state, pkg.turnKey, startReturnIdx > 0 ? revealedSlotsByTier : null);
+                    }
                     for (let i = startReturnIdx; i < pkg.questions.length; i++) {
                         const q = pkg.questions[i];
                         if (q && q.points !== undefined && q.idx !== undefined && q.idx !== -1) {
@@ -4621,14 +4858,13 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
 
             if (pkg.currentIndex < pkg.questions.length) {
                 let qData = pkg.questions[pkg.currentIndex] || {};
-                let qText = data.text || "";
-                let qAns = data.answer || "";
-                let qVid = data.vid || "";
-                if (!qText && state.questionBank && state.questionBank[qData.points] && state.questionBank[qData.points][qData.idx]) {
-                    qText = state.questionBank[qData.points][qData.idx].q || "";
-                    qAns = state.questionBank[qData.points][qData.idx].a || "";
-                    qVid = state.questionBank[qData.points][qData.idx].vid || "";
-                }
+                const bankItem = (state.questionBank && state.questionBank[String(qData.points)] && qData.idx !== undefined && qData.idx >= 0)
+                    ? state.questionBank[String(qData.points)][qData.idx]
+                    : null;
+                // Ưu tiên tuyệt đối dữ liệu chuẩn trên server (đảm bảo phản ánh đúng câu sau Silent Swap!)
+                let qText = bankItem ? (bankItem.q || "") : (data.text || "");
+                let qAns = bankItem ? (bankItem.a || "") : (data.answer || "");
+                let qVid = bankItem ? (bankItem.vid || "") : (data.vid || "");
 
                 // Giữ nguyên Ngôi sao Hy vọng khi chuyển sang bất kỳ câu nào (Q1, Q2, Q3...) nếu Admin đã bật sẵn trước khi mở câu!
                 // Chỉ tắt sao khi câu trước ĐÃ thực sự dùng Ngôi sao (wasArmedForNext === false & đội đã vào hopeStarUsedTeams).
@@ -5117,6 +5353,20 @@ let oldQuestionsPerTeam = state.settings.questionsPerTeam || 3;
             updateTurnOrder(state, false);
         }
 
+        // Chuẩn hóa & ép định mức tối thiểu K_min cho maxVideoPerTeam (chuẩn liên mức điểm)
+        const teamCntNow = (state.settings && parseInt(state.settings.teamCount, 10)) || (Array.isArray(state.teams) ? state.teams.length : 4);
+        const clampedVidSetting = videoQuota.clampMaxVideoPerTeam(
+            state.settings.maxVideoPerTeam,
+            state.questionBank,
+            teamCntNow,
+            newQuestionsPerTeam
+        );
+        state.settings.maxVideoPerTeam = clampedVidSetting.value;
+        state.videoQuotaStats = clampedVidSetting.stats;
+        if (clampedVidSetting.clamped) {
+            emitActionError(socket, `⚠️ Đã tự động nâng định mức video tối đa từ ${clampedVidSetting.previousValue} lên ${clampedVidSetting.value} câu/đội để phù hợp bộ đề hiện tại!`);
+        }
+
         broadcastState(socket);
     });
 
@@ -5545,6 +5795,11 @@ let oldQuestionsPerTeam = state.settings.questionsPerTeam || 3;
         state.activeBankSlot = null;
         state.lockedPackage = null;
         state.pendingPackage = null;
+        state.swapLog = [];
+        if (state.originalQuestionBank) {
+            state.questionBank = videoQuota.cloneAndTagBank(state.originalQuestionBank);
+            state.questionBankRevision = (state.questionBankRevision || 0) + 1;
+        }
         state.currentMedia = null;
         state.isVideoPlaying = false;
         state.playedQuestions = { "10": [], "20": [], "40": [] };
@@ -5590,6 +5845,17 @@ if (newCount < 2 || newCount > 6) return;
             }
         }
         state.teams = newTeams;
+        const clampedOnTeamCnt = videoQuota.clampMaxVideoPerTeam(
+            state.settings && state.settings.maxVideoPerTeam,
+            state.questionBank,
+            newCount,
+            (state.settings && parseInt(state.settings.questionsPerTeam, 10)) || 3
+        );
+        state.settings.maxVideoPerTeam = clampedOnTeamCnt.value;
+        state.videoQuotaStats = clampedOnTeamCnt.stats;
+        if (clampedOnTeamCnt.clamped) {
+            emitActionError(socket, `⚠️ Đã tự động nâng định mức video tối đa từ ${clampedOnTeamCnt.previousValue} lên ${clampedOnTeamCnt.value} câu/đội sau khi đổi số đội!`);
+        }
 
         // Cập nhật lại avatar timestamps
         let newTimestamps = {};
@@ -6160,6 +6426,44 @@ state.showOverallScoreboard = show;
         } catch(e) {
             console.error("Lỗi cập nhật avatar đội:", e);
         }
+    });
+
+    socket.on('syncQuestionBank', (payload) => {
+        const state = getActiveState(socket);
+        const rawBank = (payload && payload.bank) ? payload.bank : payload;
+        if (!rawBank || typeof rawBank !== 'object') return;
+        const normBank = normalizeQuestionBankServer(rawBank);
+        const taggedWorking = videoQuota.cloneAndTagBank(normBank);
+        state.originalQuestionBank = videoQuota.cloneAndTagBank(normBank);
+        state.questionBank = taggedWorking;
+        state.swapLog = [];
+        state.questionBankRevision = (state.questionBankRevision || 0) + 1;
+        state.questionCount = {
+            "10": taggedWorking["10"].length,
+            "20": taggedWorking["20"].length,
+            "40": taggedWorking["40"].length
+        };
+        const teamCnt = (state.settings && parseInt(state.settings.teamCount, 10)) || (Array.isArray(state.teams) ? state.teams.length : 4);
+        const qPerTeam = (state.settings && parseInt(state.settings.questionsPerTeam, 10)) || 3;
+        const clamped = videoQuota.clampMaxVideoPerTeam(
+            state.settings && state.settings.maxVideoPerTeam,
+            taggedWorking,
+            teamCnt,
+            qPerTeam
+        );
+        if (state.settings) {
+            state.settings.maxVideoPerTeam = clamped.value;
+        }
+        state.videoQuotaStats = clamped.stats;
+        if (clamped.clamped) {
+            emitActionError(socket, `⚠️ Bộ đề mới có định mức video tối thiểu K_min = ${clamped.value}. Hệ thống đã tự động nâng giới hạn từ ${clamped.previousValue} lên ${clamped.value} câu/đội!`);
+        }
+        if (socket.currentRoomPin) {
+            scheduleSaveRooms(150);
+        } else {
+            saveStateToDiskSync();
+        }
+        broadcastState(socket);
     });
 
     socket.on('setQuestionCount', (counts) => {
