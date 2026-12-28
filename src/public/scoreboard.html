@@ -349,12 +349,12 @@
             border-radius: 0 !important;
         }
 
-        /* Subtle golden broadcast highlight ONLY when this contestant buzzes in */
+        /* Clean luminous broadcast highlight when contestant buzzes in (NO jarring yellow border / brown glow!) */
         .podium-shell.is-buzzed {
-            background: linear-gradient(135deg, #fef08a 0%, #f59e0b 45%, #fde047 75%, #d97706 100%) !important;
+            background: linear-gradient(135deg, #ffffff 0%, var(--sb-accent) 48%, #ffffff 100%) !important;
             box-shadow:
                 0 28px 90px rgba(0, 0, 0, 0.76),
-                0 0 84px rgba(251, 191, 36, 0.78) !important;
+                0 0 72px var(--sb-accent-glow) !important;
         }
 
         .podium-shell.is-eliminated {
@@ -374,13 +374,13 @@
         }
 
         .podium-top-line {
-            height: 5px;
+            height: 4px;
             width: 100%;
             flex-shrink: 0;
-            background: linear-gradient(90deg, transparent 0%, var(--sb-accent) 25%, #ffffff 50%, var(--sb-gold) 75%, transparent 100%);
+            background: linear-gradient(90deg, transparent 0%, var(--sb-accent) 28%, #ffffff 50%, var(--sb-accent) 72%, transparent 100%);
         }
         .podium-shell.is-buzzed .podium-top-line {
-            background: linear-gradient(90deg, #b45309, #fef08a, #ffffff, #fef08a, #b45309);
+            background: linear-gradient(90deg, var(--sb-accent), #ffffff, var(--sb-accent));
         }
 
         /* Clean Full-Width Header: ONLY Name + School (100% generous width, ZERO diacritic clipping!) */
@@ -475,12 +475,12 @@
             height: 540px;
             border-radius: 50%;
             background: radial-gradient(ellipse at center, var(--sb-accent-soft) 0%, transparent 70%);
-            opacity: 0.36;
+            opacity: 0.34;
             pointer-events: none;
         }
         .podium-shell.is-buzzed .score-chamber::before {
-            background: radial-gradient(ellipse at center, rgba(251, 191, 36, 0.48) 0%, transparent 70%);
-            opacity: 0.68;
+            background: radial-gradient(ellipse at center, var(--sb-accent-glow) 0%, transparent 70%);
+            opacity: 0.52;
         }
 
         .team-score {
