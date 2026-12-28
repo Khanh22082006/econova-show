@@ -51,6 +51,8 @@ function buildFilteredState(data, role) {
     delete cloned.questions;
     delete cloned.videoQuotaStats;
     delete cloned.swapLog;
+    delete cloned.matchLedger;
+    delete cloned.auditLog;
     delete cloned.questionBankRevision;
     // Lọc sạch mọi cờ nội bộ (isVideo / swapped / originalSlotId) khỏi teamQuestionHistory & lockedPackage cho các vai trò không phải Admin
     if (cloned.teamQuestionHistory && typeof cloned.teamQuestionHistory === 'object') {
@@ -2999,16 +3001,190 @@ function closeCurrentQuestion(pin = null) {
     clearBuzzerTimeout(gameState, pin);
 }
 
-function updateTeamScore(teamId, points, reason = "Chỉnh sửa thủ công", targetState = null) {
+const MAX_SCORE_LOG_ENTRIES = 2000;
+const MAX_MATCH_LEDGER_ENTRIES = 500;
+const MAX_AUDIT_LOG_ENTRIES = 500;
+
+function formatVnTimeStr(ts) {
+    try {
+        return new Date(ts).toLocaleTimeString('vi-VN', {
+            hour12: false,
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            timeZone: 'Asia/Ho_Chi_Minh'
+        });
+    } catch (_) {
+        const d = new Date(ts);
+        return [d.getHours(), d.getMinutes(), d.getSeconds()].map(n => String(n).padStart(2, '0')).join(':');
+    }
+}
+
+function getTeamNameById(state, teamId) {
+    if (teamId == null || !state || !Array.isArray(state.teams)) return '';
+    const t = state.teams.find(x => Number(x.id) === Number(teamId));
+    return t ? (t.name || `Đội ${t.id}`) : `Đội ${teamId}`;
+}
+
+function buildQuestionSnapshot(state, q) {
+    if (!q || typeof q !== 'object') return null;
+    const isTieBreak = Boolean(q.isTieBreak || (state && state.tieBreak && state.tieBreak.active));
+    const idxNum = (q.idx != null && !isNaN(Number(q.idx))) ? Number(q.idx) : null;
+    const mainTeamId = q.mainTeamId != null ? Number(q.mainTeamId) : null;
+    const isVideo = Boolean(q.vid && String(q.vid).trim()) || Boolean(q.isVideo);
+    return {
+        isTieBreak,
+        tieBreakNumber: isTieBreak ? (q.tieBreakNumber || (state && state.tieBreak && state.tieBreak.questionNumber) || 1) : null,
+        points: Number(q.points) || 0,
+        idx: idxNum,
+        displayIdx: idxNum !== null ? (idxNum + 1) : null,
+        isVideo,
+        isHopeStar: Boolean(q.isHopeStar && !(state && state.hopeStarPendingNext)),
+        text: String(q.text || '').trim(),
+        answer: String(q.answer || '').trim(),
+        mainTeamId,
+        mainTeamName: mainTeamId != null ? getTeamNameById(state, mainTeamId) : ''
+    };
+}
+
+function appendScoreLog(state, opts = {}) {
+    if (!state) return null;
+    if (!Array.isArray(state.scoreLog)) state.scoreLog = [];
+    const now = opts.time || Date.now();
+    const teamId = opts.teamId != null ? Number(opts.teamId) : null;
+    const team = (teamId != null && Array.isArray(state.teams))
+        ? state.teams.find(t => Number(t.id) === teamId)
+        : null;
+    const entry = {
+        id: require('crypto').randomUUID(),
+        time: now,
+        timeStr: formatVnTimeStr(now),
+        teamId,
+        teamName: opts.teamName || (team ? team.name : getTeamNameById(state, teamId)),
+        delta: Number(opts.delta) || 0,
+        scoreAfter: opts.scoreAfter != null ? Number(opts.scoreAfter) : (team ? Number(team.score) || 0 : null),
+        reason: String(opts.reason || 'Chỉnh sửa thủ công'),
+        category: opts.category || 'manual',
+        round: opts.round || (state.tieBreak && state.tieBreak.active ? 'Câu hỏi phụ' : (state.activeRound === 1 ? 'Vòng 1' : 'Vòng 2')),
+        buzzTimeMs: (opts.buzzTimeMs != null && Number.isFinite(Number(opts.buzzTimeMs))) ? Math.round(Number(opts.buzzTimeMs)) : null,
+        questionMeta: opts.questionMeta || null
+    };
+    state.scoreLog.unshift(entry);
+    if (state.scoreLog.length > MAX_SCORE_LOG_ENTRIES) {
+        state.scoreLog.length = MAX_SCORE_LOG_ENTRIES;
+    }
+    return entry;
+}
+
+function upsertMatchLedger(state, patch = {}) {
+    if (!state) return null;
+    if (!Array.isArray(state.matchLedger)) state.matchLedger = [];
+    const now = Date.now();
+    const q = state.currentQuestion || {};
+    const snap = patch.questionMeta || buildQuestionSnapshot(state, q) || {};
+    const isTieBreak = Boolean(patch.isTieBreak ?? snap.isTieBreak);
+    const round = patch.round || (isTieBreak ? 'Câu hỏi phụ' : 'Vòng 2');
+    const key = patch.ledgerKey || (isTieBreak
+        ? `TB_${snap.tieBreakNumber || (state.tieBreak && state.tieBreak.questionNumber) || 1}`
+        : `R2_${snap.mainTeamId ?? 'X'}_${snap.points ?? 0}_${snap.idx ?? 'X'}_${(state.lockedPackage && state.lockedPackage.currentIndex != null) ? state.lockedPackage.currentIndex : ''}`);
+
+    let rec = state.matchLedger.find(r => r.ledgerKey === key);
+    if (!rec) {
+        rec = {
+            seq: state.matchLedger.length + 1,
+            ledgerKey: key,
+            id: require('crypto').randomUUID(),
+            time: now,
+            timeStr: formatVnTimeStr(now),
+            round,
+            isTieBreak,
+            tieBreakNumber: isTieBreak ? (snap.tieBreakNumber || null) : null,
+            mainTeamId: snap.mainTeamId != null ? snap.mainTeamId : null,
+            mainTeamName: snap.mainTeamName || '',
+            points: Number(snap.points) || 0,
+            idx: snap.idx != null ? snap.idx : null,
+            displayIdx: snap.displayIdx != null ? snap.displayIdx : null,
+            isVideo: Boolean(snap.isVideo),
+            isHopeStar: Boolean(snap.isHopeStar),
+            text: snap.text || '',
+            answer: snap.answer || '',
+            mainResult: isTieBreak ? 'tiebreak' : 'unanswered',
+            mainDelta: 0,
+            stealTeamId: null,
+            stealTeamName: '',
+            stealResult: null,
+            stealDelta: 0,
+            buzzTimeMs: null,
+            tieBreakWrongTeams: []
+        };
+        state.matchLedger.push(rec);
+        if (state.matchLedger.length > MAX_MATCH_LEDGER_ENTRIES) {
+            state.matchLedger.shift();
+        }
+    }
+
+    // Keep text/answer/hopeStar fresh if edited or revealed mid-question
+    if (snap.text) rec.text = snap.text;
+    if (snap.answer) rec.answer = snap.answer;
+    if (snap.isHopeStar) rec.isHopeStar = true;
+    if (snap.isVideo) rec.isVideo = true;
+    if (patch.mainResult !== undefined) rec.mainResult = patch.mainResult;
+    if (patch.mainDelta !== undefined) rec.mainDelta = Number(patch.mainDelta) || 0;
+    if (patch.addMainDelta) rec.mainDelta = (Number(rec.mainDelta) || 0) + Number(patch.addMainDelta);
+    if (patch.stealTeamId !== undefined) {
+        rec.stealTeamId = patch.stealTeamId != null ? Number(patch.stealTeamId) : null;
+        rec.stealTeamName = patch.stealTeamName || (rec.stealTeamId != null ? getTeamNameById(state, rec.stealTeamId) : '');
+    }
+    if (patch.stealResult !== undefined) rec.stealResult = patch.stealResult;
+    if (patch.stealDelta !== undefined) rec.stealDelta = Number(patch.stealDelta) || 0;
+    if (patch.buzzTimeMs != null && Number.isFinite(Number(patch.buzzTimeMs))) {
+        rec.buzzTimeMs = Math.round(Number(patch.buzzTimeMs));
+    }
+    if (patch.addTieBreakWrong) {
+        if (!Array.isArray(rec.tieBreakWrongTeams)) rec.tieBreakWrongTeams = [];
+        rec.tieBreakWrongTeams.push(patch.addTieBreakWrong);
+    }
+    rec.updatedAt = now;
+    return rec;
+}
+
+function appendAuditLog(state, action, detail, teamId = null, extra = {}) {
+    if (!state) return;
+    if (!Array.isArray(state.auditLog)) state.auditLog = [];
+    const now = Date.now();
+    state.auditLog.unshift({
+        id: require('crypto').randomUUID(),
+        time: now,
+        timeStr: formatVnTimeStr(now),
+        action: String(action || ''),
+        teamId: teamId != null ? Number(teamId) : null,
+        teamName: teamId != null ? getTeamNameById(state, teamId) : '',
+        detail: String(detail || ''),
+        ...extra
+    });
+    if (state.auditLog.length > MAX_AUDIT_LOG_ENTRIES) {
+        state.auditLog.length = MAX_AUDIT_LOG_ENTRIES;
+    }
+}
+
+function updateTeamScore(teamId, points, reason = "Chỉnh sửa thủ công", targetState = null, extraOpts = {}) {
     let state = targetState || gameState;
     let team = state.teams ? state.teams.find(t => t.id === teamId) : null;
     if (team) {
         team.score += points;
         if (team.score < 0) team.score = 0;
-        
-        if (!state.scoreLog) state.scoreLog = [];
-        state.scoreLog.unshift({ id: require('crypto').randomUUID(), time: Date.now(), teamId: teamId, delta: points, reason: reason });
-        if (state.scoreLog.length > 50) state.scoreLog.pop();
+
+        appendScoreLog(state, {
+            teamId: team.id,
+            teamName: team.name,
+            delta: points,
+            scoreAfter: team.score,
+            reason: reason,
+            category: extraOpts.category || 'manual',
+            round: extraOpts.round,
+            buzzTimeMs: extraOpts.buzzTimeMs,
+            questionMeta: extraOpts.questionMeta
+        });
 
         updateTurnOrder(state);
     }
@@ -4204,21 +4380,44 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         state.isBuzzerLocked = true;
         if (state.currentQuestion) state.currentQuestion.resolved = true;
 
+        const buzzMs = (state.buzzTimes && state.buzzTimes[winnerId] != null) ? Number(state.buzzTimes[winnerId]) : null;
+        const tbSnap = buildQuestionSnapshot(state, state.currentQuestion);
         if (tb.awardPoints > 0) {
             const tObj = (state.teams || []).find(t => Number(t.id) === Number(winnerId));
             if (tObj) {
                 tObj.score += tb.awardPoints;
-                if (!state.scoreLog) state.scoreLog = [];
-                state.scoreLog.unshift({
-                    id: require('crypto').randomUUID(),
-                    time: Date.now(),
+                appendScoreLog(state, {
                     teamId: tObj.id,
+                    teamName: tObj.name,
                     delta: tb.awardPoints,
-                    reason: `Thắng Câu hỏi phụ #${tb.questionNumber || 1}`
+                    scoreAfter: tObj.score,
+                    reason: `Thắng Câu hỏi phụ #${tb.questionNumber || 1}`,
+                    category: 'tiebreak_win',
+                    round: 'Câu hỏi phụ',
+                    buzzTimeMs: buzzMs,
+                    questionMeta: tbSnap
                 });
-                if (state.scoreLog.length > 50) state.scoreLog.pop();
             }
+        } else {
+            appendScoreLog(state, {
+                teamId: winnerId,
+                delta: 0,
+                reason: `Thắng Câu hỏi phụ #${tb.questionNumber || 1} (Phân hạng)`,
+                category: 'tiebreak_win',
+                round: 'Câu hỏi phụ',
+                buzzTimeMs: buzzMs,
+                questionMeta: tbSnap
+            });
         }
+        upsertMatchLedger(state, {
+            isTieBreak: true,
+            round: 'Câu hỏi phụ',
+            questionMeta: tbSnap,
+            stealTeamId: winnerId,
+            stealResult: 'correct',
+            stealDelta: tb.awardPoints || 0,
+            buzzTimeMs: buzzMs
+        });
         broadcastState(socket);
         playSoundInRoom(socket, 'correct');
     });
@@ -4240,6 +4439,27 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         }
         if (!Array.isArray(state.wrongBuzzes)) state.wrongBuzzes = [];
         if (!state.wrongBuzzes.includes(Number(wrongId))) state.wrongBuzzes.push(Number(wrongId));
+        const wrongBuzzMs = (state.buzzTimes && state.buzzTimes[wrongId] != null) ? Number(state.buzzTimes[wrongId]) : null;
+        const tbWrongSnap = buildQuestionSnapshot(state, state.currentQuestion);
+        upsertMatchLedger(state, {
+            isTieBreak: true,
+            round: 'Câu hỏi phụ',
+            questionMeta: tbWrongSnap,
+            addTieBreakWrong: {
+                teamId: Number(wrongId),
+                teamName: getTeamNameById(state, wrongId),
+                buzzTimeMs: wrongBuzzMs != null ? Math.round(wrongBuzzMs) : null
+            }
+        });
+        appendScoreLog(state, {
+            teamId: wrongId,
+            delta: 0,
+            reason: `Câu hỏi phụ #${tb.questionNumber || 1} — Trả lời SAI (bị loại khỏi câu này)`,
+            category: 'tiebreak_wrong',
+            round: 'Câu hỏi phụ',
+            buzzTimeMs: wrongBuzzMs,
+            questionMeta: tbWrongSnap
+        });
         state.buzzedTeam = null;
         state.isBuzzerLocked = true;
         broadcastState(socket);
@@ -4967,15 +5187,29 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         if (!q.active || !q.mainTeamId || q.resolved) return;
 
         const effectiveHopeStar = Boolean(q.isHopeStar && !state.hopeStarPendingNext);
+        const qSnap = buildQuestionSnapshot(state, q);
+        if (qSnap) qSnap.isHopeStar = effectiveHopeStar;
         let team = state.teams.find(t => t.id === q.mainTeamId);
+        let pts = effectiveHopeStar ? q.points * 2 : q.points;
         if (team) {
-            let pts = effectiveHopeStar ? q.points * 2 : q.points;
             team.score += pts;
-            
-            if (!state.scoreLog) state.scoreLog = [];
-            state.scoreLog.unshift({ id: require('crypto').randomUUID(), time: Date.now(), teamId: team.id, delta: pts, reason: effectiveHopeStar ? "Đội chính ĐÚNG (Ngôi sao hy vọng)" : "Đội chính trả lời ĐÚNG" });
-            if (state.scoreLog.length > 50) state.scoreLog.pop();
+            appendScoreLog(state, {
+                teamId: team.id,
+                teamName: team.name,
+                delta: pts,
+                scoreAfter: team.score,
+                reason: effectiveHopeStar ? "Đội chính ĐÚNG (Ngôi sao hy vọng)" : "Đội chính trả lời ĐÚNG",
+                category: 'main_correct',
+                round: 'Vòng 2',
+                questionMeta: qSnap
+            });
         }
+        upsertMatchLedger(state, {
+            round: 'Vòng 2',
+            questionMeta: qSnap,
+            mainResult: 'correct',
+            mainDelta: pts
+        });
         q.resolved = true;
         if (state.lockedPackage && Array.isArray(state.lockedPackage.questions)) {
             const ci = state.lockedPackage.currentIndex;
@@ -5023,18 +5257,35 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         }
         let q = state.currentQuestion;
 
+        const startQSnap = (q && q.active) ? buildQuestionSnapshot(state, q) : null;
+        let mainWrongDelta = 0;
         if (q && q.active && q.isHopeStar && !state.hopeStarPendingNext && !q.deductedFromMain) {
             let team = state.teams.find(t => t.id === q.mainTeamId);
             if (team) { 
                 team.score -= q.points; 
                 if (team.score < 0) team.score = 0; 
-
-                if (!state.scoreLog) state.scoreLog = [];
-                state.scoreLog.unshift({ id: require('crypto').randomUUID(), time: Date.now(), teamId: team.id, delta: -q.points, reason: "Đội chính SAI (Ngôi sao hy vọng)" });
-                if (state.scoreLog.length > 50) state.scoreLog.pop();
+                mainWrongDelta = -q.points;
+                appendScoreLog(state, {
+                    teamId: team.id,
+                    teamName: team.name,
+                    delta: -q.points,
+                    scoreAfter: team.score,
+                    reason: "Đội chính SAI (Ngôi sao hy vọng)",
+                    category: 'main_wrong',
+                    round: 'Vòng 2',
+                    questionMeta: startQSnap
+                });
             }
             markHopeStarUsed(state, q.mainTeamId);
             q.deductedFromMain = true;
+        }
+        if (q && q.active && q.mainTeamId) {
+            upsertMatchLedger(state, {
+                round: 'Vòng 2',
+                questionMeta: startQSnap,
+                mainResult: 'wrong',
+                addMainDelta: mainWrongDelta
+            });
         }
 
         if (state.lockedPackage && Array.isArray(state.lockedPackage.questions)) {
@@ -5103,26 +5354,56 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         let buzzedId = state.buzzedTeam;
 
         if (buzzedId && !q.resolved) {
+            const stealSnap = buildQuestionSnapshot(state, q);
+            const stealBuzzMs = (state.buzzTimes && state.buzzTimes[buzzedId] != null) ? Number(state.buzzTimes[buzzedId]) : null;
             let bTeam = state.teams.find(t => t.id === buzzedId);
             let pts = (q && q.points) ? q.points : 10;
             if (bTeam) {
                 bTeam.score += pts;
-                if (!state.scoreLog) state.scoreLog = [];
-                state.scoreLog.unshift({ id: require('crypto').randomUUID(), time: Date.now(), teamId: bTeam.id, delta: pts, reason: "Giành quyền trả lời ĐÚNG" });
+                appendScoreLog(state, {
+                    teamId: bTeam.id,
+                    teamName: bTeam.name,
+                    delta: pts,
+                    scoreAfter: bTeam.score,
+                    reason: "Giành quyền trả lời ĐÚNG",
+                    category: 'steal_correct',
+                    round: 'Vòng 2',
+                    buzzTimeMs: stealBuzzMs,
+                    questionMeta: stealSnap
+                });
             }
 
+            let mainDeductDelta = 0;
             if (q.active && q.mainTeamId && !q.deductedFromMain) {
                 let mTeam = state.teams.find(t => t.id === q.mainTeamId);
                 if (mTeam && mTeam.id !== buzzedId) { 
                     mTeam.score -= pts; 
                     if (mTeam.score < 0) mTeam.score = 0; 
-                    
-                    if (!state.scoreLog) state.scoreLog = [];
-                    state.scoreLog.unshift({ id: require('crypto').randomUUID(), time: Date.now(), teamId: mTeam.id, delta: -pts, reason: "Bị trừ vì đội khác giành quyền" });
+                    mainDeductDelta = -pts;
+                    appendScoreLog(state, {
+                        teamId: mTeam.id,
+                        teamName: mTeam.name,
+                        delta: -pts,
+                        scoreAfter: mTeam.score,
+                        reason: "Bị trừ vì đội khác giành quyền",
+                        category: 'steal_deduct',
+                        round: 'Vòng 2',
+                        buzzTimeMs: stealBuzzMs,
+                        questionMeta: stealSnap
+                    });
                 }
                 q.deductedFromMain = true;
             }
-            if (state.scoreLog && state.scoreLog.length > 50) state.scoreLog.length = 50;
+            upsertMatchLedger(state, {
+                round: 'Vòng 2',
+                questionMeta: stealSnap,
+                mainResult: 'wrong',
+                addMainDelta: mainDeductDelta,
+                stealTeamId: buzzedId,
+                stealResult: 'correct',
+                stealDelta: pts,
+                buzzTimeMs: stealBuzzMs
+            });
         }
         q.resolved = true;
         // Không reset isHopeStar ở đây - để MC tắt thủ công
@@ -5146,7 +5427,23 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
         let pts = (q && q.points) ? q.points : 10;
 
         if (buzzedId && !q.resolved) {
-            updateTeamScore(buzzedId, -(pts / 2), "Bấm chuông trả lời SAI", state);
+            const wrongSnap = buildQuestionSnapshot(state, q);
+            const wrongBuzzMs = (state.buzzTimes && state.buzzTimes[buzzedId] != null) ? Number(state.buzzTimes[buzzedId]) : null;
+            updateTeamScore(buzzedId, -(pts / 2), "Bấm chuông trả lời SAI", state, {
+                category: 'steal_wrong',
+                round: 'Vòng 2',
+                buzzTimeMs: wrongBuzzMs,
+                questionMeta: wrongSnap
+            });
+            upsertMatchLedger(state, {
+                round: 'Vòng 2',
+                questionMeta: wrongSnap,
+                mainResult: 'wrong',
+                stealTeamId: buzzedId,
+                stealResult: 'wrong',
+                stealDelta: -(pts / 2),
+                buzzTimeMs: wrongBuzzMs
+            });
         }
 
         q.resolved = true;
@@ -5238,6 +5535,11 @@ if (!socket.isAdmin || !state.scoreLog) return;
                 team.score -= log.delta;
                 if (team.score < 0) team.score = 0;
             }
+            appendAuditLog(state, 'undo_score', `Hoàn tác (${log.delta >= 0 ? '+' : ''}${log.delta}đ): ${log.reason}`, log.teamId, {
+                originalDelta: log.delta,
+                originalReason: log.reason,
+                scoreAfter: team ? team.score : null
+            });
             state.scoreLog.splice(logIndex, 1);
             updateTurnOrder(state);
             broadcastState(socket);
@@ -5564,15 +5866,15 @@ let oldQuestionsPerTeam = state.settings.questionsPerTeam || 3;
             if (diff !== 0) {
                 t.score = Math.max(0, (Number(t.score) || 0) + diff);
                 sc.appliedDelta = desired;
-                if (!state.scoreLog) state.scoreLog = [];
-                state.scoreLog.unshift({
-                    id: require('crypto').randomUUID(),
-                    time: Date.now(),
+                appendScoreLog(state, {
                     teamId: t.id,
+                    teamName: t.name,
                     delta: diff,
-                    reason: `Chấm điểm Vòng 1 (Pitch ${sc.pitch} + Q&A ${sc.qa})`
+                    scoreAfter: t.score,
+                    reason: `Chấm điểm Vòng 1 (Pitch ${sc.pitch} + Q&A ${sc.qa})`,
+                    category: 'round1',
+                    round: 'Vòng 1'
                 });
-                if (state.scoreLog.length > 50) state.scoreLog.pop();
                 changed++;
             }
         });
@@ -5799,6 +6101,14 @@ let oldQuestionsPerTeam = state.settings.questionsPerTeam || 3;
         state.lockedPackage = null;
         state.pendingPackage = null;
         state.swapLog = [];
+        state.scoreLog = [];
+        state.matchLedger = [];
+        state.auditLog = [];
+        state.teamQuestionHistory = {};
+        if (state.round1 && state.round1.scores) {
+            state.round1.scores = {};
+            state.round1.finishedTeams = [];
+        }
         if (state.originalQuestionBank) {
             state.questionBank = videoQuota.cloneAndTagBank(state.originalQuestionBank);
             state.questionBankRevision = (state.questionBankRevision || 0) + 1;
