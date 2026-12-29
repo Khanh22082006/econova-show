@@ -11,7 +11,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <script src="/pwa-register.js" defer></script>
     <script src="/lang.js"></script>
-    <title data-i18n="sb_page_title">Econova Show - Bảng Điểm</title>
+    <title>Econova Show - Scoreboard</title>
     <script>
         const urlParams = new URLSearchParams(window.location.search);
         let pinParam = urlParams.get('pin');
@@ -539,7 +539,7 @@
                 <img class="sb-brand-owl" id="sbLogoOwl" src="/assets/logo-owl.png" alt="Econova">
                 <img class="sb-brand-text" id="sbLogoText" src="/assets/logo-text.png" alt="ECONOVA">
             </div>
-            <h1 data-i18n="sb_choose">CHỌN ĐỘI BẢNG ĐIỂM</h1>
+            <h1>SELECT TEAM SCOREBOARD</h1>
             <div id="teamBtns"></div>
         </div>
 
@@ -553,7 +553,7 @@
                             <span class="ph-name-text" id="myName">—</span>
                         </div>
                         <div class="ph-school" id="mySchool"></div>
-                        <button type="button" class="switch-team-btn" id="switchTeamBtn" title="Đổi đội hiển thị">⇄</button>
+                        <button type="button" class="switch-team-btn" id="switchTeamBtn" title="Switch team">⇄</button>
                     </div>
                     <div class="score-chamber">
                         <div class="team-score" id="myScore">0</div>
@@ -783,7 +783,7 @@
                         <div class="tbtn-school"></div>
                     </div>
                 `;
-                btn.querySelector('.tbtn-name-text').textContent = t.name || `ĐỘI ${idx + 1}`;
+                btn.querySelector('.tbtn-name-text').textContent = t.name || `TEAM ${idx + 1}`;
                 const scEl = btn.querySelector('.tbtn-school');
                 if (t.school) {
                     scEl.textContent = t.school;
@@ -815,7 +815,7 @@
             const scoreEl = document.getElementById('myScore');
             const shell = document.getElementById('podiumShell');
 
-            if (nameEl) nameEl.textContent = team.name || `ĐỘI ${teamIdx + 1}`;
+            if (nameEl) nameEl.textContent = team.name || `TEAM ${teamIdx + 1}`;
             if (schoolEl) {
                 schoolEl.textContent = team.school || '';
                 schoolEl.style.display = team.school ? '' : 'none';

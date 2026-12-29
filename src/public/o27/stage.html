@@ -651,10 +651,19 @@
         }
         .vd-pkg-card {
             text-align: center !important;
+            gap: 0 !important;
         }
         .vd-pkg-num, .vd-pkg-unit {
             width: 100% !important;
             text-align: center !important;
+        }
+        body.mode-display .vd-pkg-num {
+            font-size: 142px !important;
+            line-height: 1 !important;
+        }
+        body.mode-overlay .vd-pkg-num {
+            font-size: 86px !important;
+            line-height: 1 !important;
         }
         html.o27-webm-on .vd-pkg-col.selected .vd-pkg-card,
         html.o27-webm-on .vd-pkg-card.active {
@@ -974,7 +983,7 @@
     <script src="/o27/shared/vendor/three.min.js" defer></script>
     <script src="/o27/shared/olympia3d-scene.js?v=8" defer></script>
     <script src="/o27/shared/olympia3d-engine.js?v=7" defer></script>
-    <script src="/o27/o27_bridge.js?v=10" defer></script>
+    <script src="/o27/o27_bridge.js?v=11" defer></script>
 </head>
 <body>
     <canvas id="olympia3dCanvas"></canvas>
@@ -1017,13 +1026,13 @@
                 <div class="o3d-stage-main">
                     <div class="ls-topbar" id="lsTopbar">
                         <div class="ls-topbar-left">
-                            <div class="ls-round-name" id="lsRoundName">CÂU HỎI PHỤ</div>
-                            <div class="ls-counter" id="lsCounter">Câu 1</div>
+                            <div class="ls-round-name" id="lsRoundName">TIE-BREAKER</div>
+                            <div class="ls-counter" id="lsCounter">Q1</div>
                         </div>
                         <div class="ls-teams" id="lsTeams"></div>
-                        <div class="o3d-shared-cap" id="lsSharedCap">CÂU HỎI PHỤ #1</div>
+                        <div class="o3d-shared-cap" id="lsSharedCap">TIE-BREAKER #1</div>
                     </div>
-                    <div class="o3d-center-cap" id="lsCenterCap">CÂU HỎI PHỤ • CÂU 1</div>
+                    <div class="o3d-center-cap" id="lsCenterCap">TIE-BREAKER • Q1</div>
                     <div class="ls-question-area" id="lsQuestionArea" style="display:none;">
                         <div class="ls-q-text" id="lsQText"></div>
                         <img id="lsMedia" class="q-media" style="display:none;">
@@ -1031,9 +1040,9 @@
                     </div>
                 </div>
                 <div class="o3d-score-column">
-                    <div class="o3d-score-cap" id="lsScoreCap">CÂU 1</div>
+                    <div class="o3d-score-cap" id="lsScoreCap">Q1</div>
                     <div class="o3d-main-score-box" id="lsMainScoreBox">
-                        <div class="o3d-main-score-pill" id="lsMainScorePill">CÂU HỎI PHỤ</div>
+                        <div class="o3d-main-score-pill" id="lsMainScorePill">TIE-BREAKER</div>
                         <div class="o3d-main-score-val" id="lsMainScoreVal">—</div>
                     </div>
                 </div>
@@ -1062,7 +1071,7 @@
                         <img id="lfMedia" class="q-media" style="display:none;">
                         <div class="lf-timers" id="lfTimers" style="display:none;">
                             <div class="lf-timer think" id="lfThinkTimer">
-                                <span class="lf-timer-label">⏱ Thời gian</span>
+                                <span class="lf-timer-label">TIME</span>
                                 <div class="lf-timer-bar">
                                     <div class="lf-timer-fill" id="lfThinkFill"></div>
                                     <div class="timer-circle" id="lfThinkCircle"></div>
@@ -1076,12 +1085,12 @@
                 <div class="o3d-score-column">
                     <div class="o3d-score-cap" id="lfScoreCap"></div>
                     <div class="o3d-main-score-box" id="lfMainScoreBox">
-                        <div class="o3d-main-score-pill" id="lfMainScorePill">10 ĐIỂM</div>
+                        <div class="o3d-main-score-pill" id="lfMainScorePill">10</div>
                         <div class="o3d-main-score-val" id="lfMainScoreVal">0</div>
                     </div>
                 </div>
 
-                <div class="o3d-hope-star-badge" id="lfHopeStar" style="display:none;" aria-label="Ngôi sao hy vọng">
+                <div class="o3d-hope-star-badge" id="lfHopeStar" style="display:none;" aria-label="Hope Star">
                     <canvas class="o3d-hope-star-canvas" width="300" height="300"></canvas>
                 </div>
             </div>
@@ -1090,13 +1099,13 @@
         <!-- OBS OVERLAY MODE DOM: EXACT OLYMPIA 27 #ovKD (CÂU HỎI PHỤ) -->
         <div id="ovKD" class="ov-layout" style="display:none;">
             <div class="ov-rail-wrap" id="ovKdRailWrap">
-                <div class="o3d-center-cap" id="ovKdCenterCap">CÂU HỎI PHỤ • CÂU 1</div>
+                <div class="o3d-center-cap" id="ovKdCenterCap">TIE-BREAKER • Q1</div>
                 <div class="ov-stage-main">
                     <div class="ov-scores-row" id="ovKdScores">
                         <div class="ov-chips-grid" id="ovKdChipsGrid"></div>
-                        <div class="o3d-shared-cap" id="ovKdSharedCap">CÂU HỎI PHỤ #1</div>
+                        <div class="o3d-shared-cap" id="ovKdSharedCap">TIE-BREAKER #1</div>
                         <div class="ov-kd-meta" style="display:none !important;">
-                            <span class="ov-kd-idx" id="ovKdIdx">Câu 1</span>
+                            <span class="ov-kd-idx" id="ovKdIdx">Q1</span>
                         </div>
                         <div class="ov-shutter-door" id="ovKdShutter"></div>
                     </div>
@@ -1112,9 +1121,9 @@
                     </div>
                 </div>
                 <div class="o3d-score-column">
-                    <div class="o3d-score-cap" id="ovKdScoreCap">CÂU 1</div>
+                    <div class="o3d-score-cap" id="ovKdScoreCap">Q1</div>
                     <div class="o3d-main-score-box" id="ovKdMainScoreBox">
-                        <div class="o3d-main-score-pill" id="ovKdMainScorePill" style="display:none !important;">CÂU HỎI PHỤ</div>
+                        <div class="o3d-main-score-pill" id="ovKdMainScorePill" style="display:none !important;">TIE-BREAKER</div>
                         <div class="o3d-main-score-val" id="ovKdMainScoreVal">—</div>
                     </div>
                 </div>
@@ -1143,7 +1152,7 @@
                             <img class="ov-q-media" id="ovVdQMedia" style="display:none;">
                         </div>
                         <div class="ov-think-row" id="ovVdThinkRow" style="display:none;">
-                            <span class="ov-think-label">⏱ Thời gian</span>
+                            <span class="ov-think-label">TIME</span>
                             <div class="ov-think-track">
                                 <div class="ov-think-fill" id="ovVdThinkFill"></div>
                                 <div class="timer-circle" id="ovVdThinkCircle"></div>
@@ -1155,11 +1164,11 @@
                 <div class="o3d-score-column">
                     <div class="o3d-score-cap" id="ovVdScoreCap"></div>
                     <div class="o3d-main-score-box" id="ovVdMainScoreBox">
-                        <div class="o3d-main-score-pill" id="ovVdMainScorePill" style="display:none !important;">10 ĐIỂM</div>
+                        <div class="o3d-main-score-pill" id="ovVdMainScorePill" style="display:none !important;">10</div>
                         <div class="o3d-main-score-val" id="ovVdMainScoreVal">0</div>
                     </div>
                 </div>
-                <div class="o3d-hope-star-badge" id="ovVdHopeStar" style="display:none;" aria-label="Ngôi sao hy vọng">
+                <div class="o3d-hope-star-badge" id="ovVdHopeStar" style="display:none;" aria-label="Hope Star">
                     <canvas class="o3d-hope-star-canvas" width="300" height="300"></canvas>
                 </div>
             </div>

@@ -62,7 +62,7 @@
         const tParam = toStageThemeParam(preferredTheme);
         frame = document.createElement('iframe');
         frame.id = 'o27StageFrame';
-        frame.src = `/o27/stage.html?mode=${mode}&theme=${tParam}&v=12`;
+        frame.src = `/o27/stage.html?mode=${mode}&theme=${tParam}&v=13`;
         frame.setAttribute('allow', 'autoplay');
         frame.setAttribute('allowtransparency', 'true');
         frame._o27LoadBound = true;

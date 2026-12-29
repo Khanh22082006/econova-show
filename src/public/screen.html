@@ -609,7 +609,7 @@
     <script src="/shared.js"></script>
     <script src="/app.js"></script>
     <link rel="stylesheet" href="/o27/o27_host.css?v=5">
-    <script src="/o27/o27_host.js?v=13" defer></script>
+    <script src="/o27/o27_host.js?v=14" defer></script>
 </head>
 <body class="theme-booting main-screen">
     <script>
@@ -646,17 +646,17 @@
         })();
     </script>
     <div id="qrCodeOverlay" onclick="this.style.display='none'">
-        <div class="qr-title">QUÉT MÃ ĐỂ VÀO PHÒNG THI</div>
+        <div class="qr-title">SCAN TO JOIN ROOM</div>
         <div id="qrCodeContainer"></div>
-        <div class="qr-subtitle">Hoặc truy cập bằng địa chỉ web:</div>
-        <div class="qr-ip" id="qrIpText">Đang tải IP...</div>
+        <div class="qr-subtitle">Or visit:</div>
+        <div class="qr-ip" id="qrIpText">Loading IP...</div>
     </div>
     
     <div id="videoOverlay">
         <video id="mainVideoNative" playsinline webkit-playsinline="true" preload="auto" controlsList="nodownload noplaybackrate" disablePictureInPicture style="width: 100%; height: 100%; object-fit: contain; display: block; background: #000;"></video>
         <canvas id="mainVideoCanvas" width="1920" height="1080" style="width: 100%; height: 100%; object-fit: contain; display: none;"></canvas>
         <iframe id="mainVideoIframe" style="display: none; width: 90%; height: 80%; border: none; border-radius: 12px; box-shadow: 0 0 30px rgba(0,0,0,0.8);" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>
-        <button id="unmuteFloatingBtn" onclick="unmuteVideoOnInteraction()" style="display:none; position:absolute; top:25px; right:25px; z-index:10000; background:rgba(235, 77, 75, 0.95); color:#fff; border:2px solid #fff; border-radius:30px; padding:12px 24px; font-size:18px; font-weight:bold; cursor:pointer; box-shadow:0 0 25px rgba(255,0,0,0.9); letter-spacing: 0.5px;">🔊 BẤM ĐỂ BẬT TIẾNG</button>
+        <button id="unmuteFloatingBtn" onclick="unmuteVideoOnInteraction()" style="display:none; position:absolute; top:25px; right:25px; z-index:10000; background:rgba(235, 77, 75, 0.95); color:#fff; border:2px solid #fff; border-radius:30px; padding:12px 24px; font-size:18px; font-weight:bold; cursor:pointer; box-shadow:0 0 25px rgba(255,0,0,0.9); letter-spacing: 0.5px;">UNMUTE AUDIO</button>
         <div id="videoErrorNotice" style="display:none; color:#ff4757; font-size: 22px; text-align:center; padding: 25px; background: rgba(0,0,0,0.92); border: 2px solid #ff4757; border-radius: 12px; max-width: 80%; line-height: 1.5; z-index: 9999;">
             ⚠️ <b>Chưa tìm thấy file video trên máy chủ</b><br>
             <span style="color:#feca57; font-size: 16px; word-break: break-all;" id="videoErrorPath"></span><br><br>
@@ -722,9 +722,9 @@
         </div>
 
         <div class="grid-container" id="qGrid" style="display: none;">
-            <div class="grid-col"><div class="grid-header" id="gh10" style="color: #10ac84" data-i18n="scr_pts_10">10 ĐIỂM</div><div class="grid-cells" id="grid10"></div></div>
-            <div class="grid-col"><div class="grid-header" id="gh20" style="color: #f39c12" data-i18n="scr_pts_20">20 ĐIỂM</div><div class="grid-cells" id="grid20"></div></div>
-            <div class="grid-col"><div class="grid-header" id="gh40" style="color: #e17055" data-i18n="scr_pts_40">40 ĐIỂM</div><div class="grid-cells" id="grid40"></div></div>
+            <div class="grid-col"><div class="grid-header" id="gh10" style="color: #10ac84">10</div><div class="grid-cells" id="grid10"></div></div>
+            <div class="grid-col"><div class="grid-header" id="gh20" style="color: #f39c12">20</div><div class="grid-cells" id="grid20"></div></div>
+            <div class="grid-col"><div class="grid-header" id="gh40" style="color: #e17055">40</div><div class="grid-cells" id="grid40"></div></div>
         </div>
 
         <div class="scoreboard-area default-only" id="defaultScoreboard" style="display: none;"></div>
@@ -736,40 +736,40 @@
     </div>
     <div id="round1-window-picker">
         <div class="r1-picker-card">
-            <div style="font-size:13px; font-weight:800; letter-spacing:0.12em; text-transform:uppercase; color:#7dd3fc;">VÒNG 1 · GẮN CỬA SỔ PHÍA SAU ĐỒNG HỒ</div>
-            <div style="font-size:22px; font-weight:900; color:#ffffff; line-height:1.3;">Chọn cửa sổ PowerPoint / Canva / Màn hình trình chiếu</div>
-            <div style="font-size:13.5px; color:#94a3b8; line-height:1.5;">Sau khi chọn xong, bảng này sẽ tự biến mất hoàn toàn để sạch sóng LED.<br>Rê chuột lên góc trên-phải hoặc bấm phím <b>W</b> bất cứ lúc nào để đổi cửa sổ.</div>
-            <button type="button" class="r1-picker-btn" onclick="startRound1WindowCapture()">Chọn cửa sổ / Màn hình nền</button>
+            <div style="font-size:13px; font-weight:800; letter-spacing:0.12em; text-transform:uppercase; color:#7dd3fc;">ROUND 1 · LIVE WINDOW BACKDROP</div>
+            <div style="font-size:22px; font-weight:900; color:#ffffff; line-height:1.3;">Select PowerPoint / Canva / Presentation Window</div>
+            <div style="font-size:13.5px; color:#94a3b8; line-height:1.5;">This panel disappears automatically once selected for a clean LED feed.<br>Hover the top-right corner or press <b>W</b> anytime to switch windows.</div>
+            <button type="button" class="r1-picker-btn" onclick="startRound1WindowCapture()">Choose Window / Screen</button>
         </div>
     </div>
     <div id="round1-window-hoverzone">
         <div id="round1-window-toolbar">
-            <button type="button" class="r1-wt-btn" onclick="startRound1WindowCapture()">Đổi cửa sổ (W)</button>
-            <button type="button" class="r1-wt-btn" id="r1WtFitBtn" onclick="toggleRound1WindowFitLocal()">Khít 16:9</button>
-            <button type="button" class="r1-wt-btn danger" onclick="stopRound1WindowCapture()">Dừng gắn</button>
+            <button type="button" class="r1-wt-btn" onclick="startRound1WindowCapture()">Switch Window (W)</button>
+            <button type="button" class="r1-wt-btn" id="r1WtFitBtn" onclick="toggleRound1WindowFitLocal()">Fit 16:9</button>
+            <button type="button" class="r1-wt-btn danger" onclick="stopRound1WindowCapture()">Stop Capture</button>
         </div>
     </div>
 
     <!-- ROUND 1: FULLSCREEN SLIDE PRESENTATION -->
     <div id="round1-slide-stage">
-        <img id="round1-slide-img" alt="Slide Vòng 1">
+        <img id="round1-slide-img" alt="Round 1 Slide">
     </div>
 
     <!-- ROUND 1: FULLSCREEN BROADCAST PITCHING STAGE -->
     <div id="round1-pitch-stage">
         <img class="r1s-logo" src="/assets/logo-text.png" alt="ECONOVA">
-        <div class="r1s-phase" id="r1StagePhase">🎤 PITCHING</div>
-        <div class="r1s-team" id="r1StageTeam">ĐỘI 1</div>
+        <div class="r1s-phase" id="r1StagePhase">PITCHING</div>
+        <div class="r1s-team" id="r1StageTeam">TEAM 1</div>
         <div class="r1s-topic" id="r1StageTopic"></div>
         <div class="r1s-clock" id="r1StageClock">03:00</div>
-        <div class="r1s-overtime-tag" id="r1StageOvertime">⚠️ VƯỢT THỜI GIAN</div>
+        <div class="r1s-overtime-tag" id="r1StageOvertime">OVERTIME</div>
         <div class="r1s-bar-track"><div class="r1s-bar-fill" id="r1StageBarFill"></div></div>
     </div>
 
     <!-- ROUND 1: BROADCAST CORNER HUD TIMER -->
     <div id="round1-timer-container" class="r1-hud-card" style="display: none; position: fixed; z-index: 1000; transition: all 0.25s; pointer-events: none; text-align: center;">
         <div class="r1-hud-meta">
-            <span class="r1-hud-team" id="r1HudTeam">ĐỘI 1</span>
+            <span class="r1-hud-team" id="r1HudTeam">TEAM 1</span>
             <span class="r1-hud-phase" id="r1HudPhase">PITCHING</span>
         </div>
         <div style="line-height: 1.05;">
@@ -1454,7 +1454,7 @@
                 
                 const btn = document.getElementById('audioUnlockFloatingBtn');
                 if (btn) {
-                    btn.innerHTML = '<span>🔊 ĐÃ BẬT ÂM THANH MÀN HÌNH</span>';
+                    btn.innerHTML = '<span>AUDIO ENABLED</span>';
                     btn.style.background = 'rgba(16, 172, 132, 0.9)';
                     setTimeout(() => { btn.style.display = 'none'; }, 1500);
                 }
@@ -2702,7 +2702,7 @@
 
             var lang = (state.settings && state.settings.language) || 'vi';
             if(typeof applyTranslations === 'function') applyTranslations(lang);
-            var textPts = (typeof t === 'function') ? t('scr_pts', lang) : 'ĐIỂM';
+            var textPts = '';
 
             document.getElementById('gh10').textContent = `10 ${textPts}`;
             document.getElementById('gh20').textContent = `20 ${textPts}`;
@@ -2782,11 +2782,11 @@
                         }
                     }).join('');
                     
-                    var labelText = `Câu ${i + 1}`;
+                    var labelText = `Q${i + 1}`;
                     if (qData && mode === 2) {
                         var databaseIdx = qData.idx !== undefined ? qData.idx : -1;
                         if (databaseIdx !== -1) {
-                            labelText = `Câu ${i + 1}: ${databaseIdx + 1}`;
+                            labelText = `Q${i + 1}: ${databaseIdx + 1}`;
                         }
                     }
                     
@@ -2989,15 +2989,15 @@
                     if (defQPoints && currentTheme === 'default') {
                         if (q.isTieBreak) {
                             defQPoints.style.display = 'block';
-                            defQPoints.textContent = `CÂU HỎI PHỤ #${q.tieBreakNumber || 1}`;
+                            defQPoints.textContent = `TIE-BREAKER #${q.tieBreakNumber || 1}`;
                         } else {
                             var isMode1 = Boolean((state.lockedPackage && state.lockedPackage.mode === 1) || (state.pendingPackage && state.pendingPackage.mode === 1) || (!state.lockedPackage && state.settings && Number(state.settings.questionSelectionMode) === 1));
                             defQPoints.style.display = isMode1 ? 'block' : 'none';
-                            defQPoints.textContent = ptsVal ? `${ptsVal} ${textPts}` : '';
+                            defQPoints.textContent = ptsVal ? `${ptsVal}` : '';
                         }
                     }
                     if (ascQPoints && currentTheme === 'ascend_2026') {
-                        ascQPoints.textContent = q.isTieBreak ? `CÂU HỎI PHỤ #${q.tieBreakNumber || 1}` : (ptsVal ? `${ptsVal} ${textPts}` : '');
+                        ascQPoints.textContent = q.isTieBreak ? `TIE-BREAKER #${q.tieBreakNumber || 1}` : (ptsVal ? `${ptsVal}` : '');
                     }
                 } else {
                     if (defQPoints) defQPoints.textContent = '';
@@ -3038,14 +3038,14 @@
                         ascendPtsBox.innerHTML = questions2.map((question, index) => {
                             var pointValue = question ? (question.points !== undefined ? question.points : (question.point !== undefined ? question.point : (question.score !== undefined ? question.score : question.value))) : undefined;
                             var baseLbl = pointValue !== undefined && pointValue !== null ? pointValue : (index + 1);
-                            var label = (questions2.length === 1 && pointValue !== undefined && pointValue !== null) ? `${pointValue} ${textPts}` : baseLbl;
+                            var label = baseLbl;
                             var isActive = q && q.active && !q.isHidden && state.lockedPackage && (state.lockedPackage.currentIndex === index);
                             return `<div class="ascend-pts-chip${isActive ? ' active-pts' : ''}" style="background:${isActive ? 'linear-gradient(135deg, #5bd4ff 0%, #24b0ff 100%)' : 'rgba(255,255,255,0.85)'}; color:${isActive ? '#07131f' : '#000000'}; width:${chipWidthPercent}; flex:0 0 ${chipWidthPercent}; max-width:${chipWidthPercent}; white-space:nowrap;">${label}</div>`;
                         }).join('');
                     } else {
                         var labelText = (q && q.active && q.isTieBreak)
-                            ? `CÂU HỎI PHỤ #${q.tieBreakNumber || 1}`
-                            : (ptsVal ? `${ptsVal} ${textPts}` : '');
+                            ? `TIE-BREAKER #${q.tieBreakNumber || 1}`
+                            : (ptsVal ? `${ptsVal}` : '');
                         if (labelText) {
                             ascendPtsBox.style.display = 'flex';
                             ascendPtsBox.style.setProperty('--ascend-chip-count', '1');
@@ -3071,7 +3071,7 @@
                         defaultPkgContainer.innerHTML = questions3.map((question, index) => {
                             var pointValue = question ? (question.points !== undefined ? question.points : (question.point !== undefined ? question.point : (question.score !== undefined ? question.score : question.value))) : undefined;
                             var baseLbl = pointValue !== undefined && pointValue !== null ? pointValue : (index + 1);
-                            var label = (questions3.length === 1 && pointValue !== undefined && pointValue !== null) ? `${pointValue} ${textPts}` : baseLbl;
+                            var label = baseLbl;
                             var isActive = q && q.active && !q.isHidden && state.lockedPackage && (state.lockedPackage.currentIndex === index);
                             var bg = isActive ? 'linear-gradient(180deg, #ff9900, #ff5500)' : 'linear-gradient(180deg, #111, #333)';
                             var border = isActive ? '2px solid #fff' : '2px solid #555';
@@ -3614,7 +3614,7 @@
             var hasStream = Boolean(r1WindowStream && r1WindowStream.active);
             var fit = r1WindowFitLocalOverride || ((state && state.round1 && state.round1.windowFit) || 'contain');
             if (winVideo) winVideo.classList.toggle('fit-cover', fit === 'cover');
-            if (fitBtn) fitBtn.textContent = fit === 'cover' ? 'Phủ kín' : 'Khít 16:9';
+            if (fitBtn) fitBtn.textContent = fit === 'cover' ? 'Fill' : 'Fit 16:9';
             if (winStage) winStage.style.display = (activeWinMode && hasStream) ? 'flex' : 'none';
             if (picker) picker.style.display = (activeWinMode && !hasStream) ? 'flex' : 'none';
             if (hoverzone) hoverzone.style.display = (activeWinMode && hasStream) ? 'flex' : 'none';
@@ -3703,11 +3703,11 @@
             var r1 = state.round1 || {};
             var mode = r1.displayMode || 'off';
             var team = (state.teams || []).find(t => Number(t.id) === Number(r1.activeTeamId)) || (state.teams && state.teams[0]);
-            var teamName = team ? team.name : 'ĐỘI 1';
+            var teamName = team ? team.name : 'TEAM 1';
             var phaseMap = {
-                pitching: { hud: 'PITCHING', stage: '🎤 THUYẾT TRÌNH (PITCHING)', cls: '' },
-                qa: { hud: 'HỎI ĐÁP BGK', stage: '❓ HỎI ĐÁP BGK (Q&A)', cls: 'qa' },
-                prep: { hud: 'CHUẨN BỊ', stage: '⏳ CHUẨN BỊ LƯỢT THI', cls: 'prep' }
+                pitching: { hud: 'PITCHING', stage: 'PITCHING', cls: '' },
+                qa: { hud: 'Q&A', stage: 'JUDGES Q&A', cls: 'qa' },
+                prep: { hud: 'PREP', stage: 'PREPARATION', cls: 'prep' }
             };
             var pInfo = phaseMap[r1.phase] || phaseMap.pitching;
 
@@ -4499,9 +4499,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
                     if (mode === 2 && parseInt(targetQ.points) === colPts) {
                         if (targetQ.idx !== undefined && targetQ.idx !== -1) {
-                            badgeText = `Câu ${targetQ.idx + 1}`;
+                            badgeText = `Q${targetQ.idx + 1}`;
                         } else {
-                            badgeText = `Câu ${mode2StartQ + col}`;
+                            badgeText = `Q${mode2StartQ + col}`;
                         }
                     }
                 }
@@ -4770,7 +4770,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             bgColor = 'rgba(0,0,0,0.8)';
                         }
                         
-                        var cellLabel = (numPoints === 1) ? (qItem.points + ' ĐIỂM') : qItem.points;
+                        var cellLabel = qItem.points;
                         rowCellsHtml += `<div class="pack-poly ${isActive?'active':''}" data-global-idx="${globalIdx}" style="clip-path: polygon(${boxSlant_row}px 0, 100% 0, calc(100% - ${boxSlant_row}px) 100%, 0 100%); margin-left: ${cellIdx===0?'0':(-boxSlant_row+'px')}; background: ${bgColor}; color: ${color}; width: ${W_cell}px; min-width: ${W_cell}px; max-width: ${W_cell}px; flex: 0 0 ${W_cell}px; border: ${borderStyle}; box-shadow: ${cellGlow}; display: flex; align-items: center; justify-content: center; font-size: ${numPoints === 1 ? '26px' : cellFs}; font-weight: 900; box-sizing: border-box; height: 100%; white-space: nowrap;">${cellLabel}</div>`;
                         
                         if (cellIdx < C - 1) {
@@ -4789,7 +4789,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
                 ptsHtml = rowsHtml;
             } else if (isV3TB) {
-                var tbDispText = 'CÂU PHỤ #' + ((state.currentQuestion && state.currentQuestion.tieBreakNumber) || 1);
+                var tbDispText = 'TIE-BREAKER #' + ((state.currentQuestion && state.currentQuestion.tieBreakNumber) || 1);
                 ptsHtml += `<div class="pack-poly active" style="clip-path: polygon(${boxSlant}px 0, 100% 0, calc(100% - ${boxSlant}px) 100%, 0 100%); background: linear-gradient(135deg, #0ea5e9, #1d4ed8); color: #ffffff; width: ${packW}px; max-width: ${packW}px; flex: 0 0 ${packW}px; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 900; height: 100%; box-sizing: border-box;">${tbDispText}</div>`;
             } else if (mode === 1) {
                 var activeQPoints = 10;
@@ -4798,7 +4798,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     activeQPoints = parseInt(state.currentQuestion.points) || 10;
                     activeQIdx = state.currentQuestion.idx !== undefined ? state.currentQuestion.idx + 1 : 1;
                 }
-                var dispText = activeQPoints + ' ĐIỂM';
+                var dispText = String(activeQPoints);
                 var bgColor = 'linear-gradient(135deg, #cc0000, #880000)';
                 var color = '#ffffff';
                 

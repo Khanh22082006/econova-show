@@ -469,7 +469,6 @@
                 return `<div class="vd-pkg-col${isColActive ? ' selected' : ''}" data-pkg-pt="${pt}">
                     <div class="vd-pkg-card${isColActive ? ' active' : ''}">
                         <div class="vd-pkg-num">${pt}</div>
-                        <div class="vd-pkg-unit">ĐIỂM</div>
                     </div>
                     <div class="o27-mode1-cells${mode === 2 ? ' o27-mode2-cells' : ''}${denseGridCls}">${cells}</div>
                 </div>`;
@@ -495,7 +494,6 @@
             return `<div class="vd-pkg-col${hasAnyAtPt ? ' selected' : ''}" data-pkg-pt="${pt}">
                 <div class="vd-pkg-card${hasAnyAtPt ? ' active' : ''}">
                     <div class="vd-pkg-num">${pt}</div>
-                    <div class="vd-pkg-unit">ĐIỂM</div>
                 </div>
                 <div class="vd-pkg-dots${dotDensity}">${dots}</div>
             </div>`;
@@ -745,7 +743,7 @@
                 layoutScore.style.display = 'none';
             }
             const wasHidden = vdPkgOverlay.style.display !== 'flex';
-            const pkgTitle = '<div id="vdPkgTitle" style="font-size:52px; font-weight:800; height:64px; line-height:64px; letter-spacing:5px; color:var(--o3d-gold, #fbbf24); text-transform:uppercase; text-shadow:0 4px 20px rgba(0,0,0,0.6);">CHỌN GÓI CÂU HỎI</div>';
+            const pkgTitle = '<div id="vdPkgTitle" style="font-size:52px; font-weight:800; height:64px; line-height:64px; letter-spacing:5px; color:var(--o3d-gold, #fbbf24); text-transform:uppercase; text-shadow:0 4px 20px rgba(0,0,0,0.6);">SELECT QUESTION PACKAGE</div>';
             const nextHtml = pkgTitle + buildPackageStageHtml(state);
             if (vdPkgOverlay.dataset.lastHtml !== nextHtml) {
                 vdPkgOverlay.dataset.lastHtml = nextHtml;
@@ -790,11 +788,11 @@
             const tbNum = Number(q.tieBreakNumber) || 1;
 
             const lsCenterCap = document.getElementById('lsCenterCap');
-            if (lsCenterCap) lsCenterCap.textContent = `CÂU HỎI PHỤ • CÂU ${tbNum}`;
+            if (lsCenterCap) lsCenterCap.textContent = `TIE-BREAKER • Q${tbNum}`;
             const lsSharedCap = document.getElementById('lsSharedCap');
-            if (lsSharedCap) lsSharedCap.textContent = `CÂU HỎI PHỤ #${tbNum}`;
+            if (lsSharedCap) lsSharedCap.textContent = `TIE-BREAKER #${tbNum}`;
             const lsScoreCap = document.getElementById('lsScoreCap');
-            if (lsScoreCap) lsScoreCap.textContent = `CÂU ${tbNum}`;
+            if (lsScoreCap) lsScoreCap.textContent = `Q${tbNum}`;
 
             const lsTeams = document.getElementById('lsTeams');
             if (lsTeams && teams.length > 0) {
@@ -872,7 +870,7 @@
             if (el) {
                 el.style.display = p ? '' : 'none';
                 if (p) {
-                    el.textContent = isSinglePkg ? `${p.points} ĐIỂM` : p.points;
+                    el.textContent = String(p.points);
                     el.className = 'lf-pkg' + (isSinglePkg ? ' single-pts' : '') + pkgClassSuffix(pkg, p, i, isRevealed);
                 }
             }
@@ -894,8 +892,8 @@
         }
 
         const capPillsHtml = (q && q.isTieBreak)
-            ? `<span class="o3d-cap-tiebreak">CÂU HỎI PHỤ #${q.tieBreakNumber || 1}</span>`
-            : pkgs.map((p, i) => `<span class="o3d-cap-pkg${isSinglePkg ? ' single-pts' : ''}${pkgClassSuffix(pkg, p, i, isRevealed)}">${isSinglePkg ? `${p.points} ĐIỂM` : p.points}</span>`).join('');
+            ? `<span class="o3d-cap-tiebreak">TIE-BREAKER #${q.tieBreakNumber || 1}</span>`
+            : pkgs.map((p, i) => `<span class="o3d-cap-pkg${isSinglePkg ? ' single-pts' : ''}${pkgClassSuffix(pkg, p, i, isRevealed)}">${p.points}</span>`).join('');
         const lfCenterCap = document.getElementById('lfCenterCap');
         if (lfCenterCap) {
             if (lfCenterCap.dataset.lastHtml !== capPillsHtml) {
@@ -952,7 +950,7 @@
         const curPts = isRevealed && q.points ? q.points : (pkgs[0]?.points || 10);
         const lfMainPill = document.getElementById('lfMainScorePill');
         const lfMainVal = document.getElementById('lfMainScoreVal');
-        if (lfMainPill) lfMainPill.textContent = isTB ? `CÂU PHỤ #${q.tieBreakNumber || 1}` : (isRevealed ? `${curPts} ĐIỂM` : '');
+        if (lfMainPill) lfMainPill.textContent = isTB ? `TIE-BREAKER #${q.tieBreakNumber || 1}` : (isRevealed ? `${curPts}` : '');
         if (lfMainVal) applyRollingScore(lfMainVal, 'd_main', isTB ? tiedLeaderScore : (activeTeam ? (activeTeam.score ?? 0) : '—'));
 
         const hopeActive = Boolean(q.isHopeStar);
@@ -1046,11 +1044,11 @@
             if (kdQBox) kdQBox.classList.add('visible');
 
             const ovKdCenterCap = document.getElementById('ovKdCenterCap');
-            if (ovKdCenterCap) ovKdCenterCap.textContent = `CÂU HỎI PHỤ • CÂU ${tbNum}`;
+            if (ovKdCenterCap) ovKdCenterCap.textContent = `TIE-BREAKER • Q${tbNum}`;
             const ovKdSharedCap = document.getElementById('ovKdSharedCap');
-            if (ovKdSharedCap) ovKdSharedCap.textContent = `CÂU HỎI PHỤ #${tbNum}`;
+            if (ovKdSharedCap) ovKdSharedCap.textContent = `TIE-BREAKER #${tbNum}`;
             const ovKdScoreCap = document.getElementById('ovKdScoreCap');
-            if (ovKdScoreCap) ovKdScoreCap.textContent = `CÂU ${tbNum}`;
+            if (ovKdScoreCap) ovKdScoreCap.textContent = `Q${tbNum}`;
 
             const chipsGrid = document.getElementById('ovKdChipsGrid');
             const scoresRow = document.getElementById('ovKdScores');
@@ -1156,8 +1154,8 @@
 
         const isSingleOvPkg = pkgs.length === 1;
         const ovCapHtml = (q && q.isTieBreak)
-            ? `<span class="o3d-cap-tiebreak">CÂU HỎI PHỤ #${q.tieBreakNumber || 1}</span>`
-            : pkgs.map((p, i) => `<span class="o3d-cap-pkg${isSingleOvPkg ? ' single-pts' : ''}${pkgClassSuffix(pkg, p, i, isRevealed)}">${isSingleOvPkg ? `${p.points} ĐIỂM` : p.points}</span>`).join('');
+            ? `<span class="o3d-cap-tiebreak">TIE-BREAKER #${q.tieBreakNumber || 1}</span>`
+            : pkgs.map((p, i) => `<span class="o3d-cap-pkg${isSingleOvPkg ? ' single-pts' : ''}${pkgClassSuffix(pkg, p, i, isRevealed)}">${p.points}</span>`).join('');
         function applyOvCapDensity(el) {
             if (!el) return;
             el.classList.remove('pkg-dense-1', 'pkg-dense-2', 'pkg-wrap-2', 'pkg-single');
@@ -1177,8 +1175,8 @@
         const ovPkgRow = document.getElementById('ovVdPkgs') || document.getElementById('ovVdPkgRow') || document.querySelector('#ovVD .ov-vd-pkgs, #ovVD .ov-vd-pkg-row');
         if (ovPkgRow) {
             const ovPkgRowHtml = (q && q.isTieBreak)
-                ? `<div class="ov-vd-tiebreak">CÂU HỎI PHỤ #${q.tieBreakNumber || 1}</div>`
-                : pkgs.map((p, i) => `<div class="ov-vd-pkg${isSingleOvPkg ? ' single-pts' : ''}${pkgClassSuffix(pkg, p, i, isRevealed)}">${isSingleOvPkg ? `${p.points} ĐIỂM` : p.points}</div>`).join('');
+                ? `<div class="ov-vd-tiebreak">TIE-BREAKER #${q.tieBreakNumber || 1}</div>`
+                : pkgs.map((p, i) => `<div class="ov-vd-pkg${isSingleOvPkg ? ' single-pts' : ''}${pkgClassSuffix(pkg, p, i, isRevealed)}">${p.points}</div>`).join('');
             if (ovPkgRow.dataset.lastHtml !== ovPkgRowHtml) {
                 ovPkgRow.dataset.lastHtml = ovPkgRowHtml;
                 ovPkgRow.innerHTML = ovPkgRowHtml;

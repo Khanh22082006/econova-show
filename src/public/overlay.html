@@ -455,7 +455,7 @@
     </style>
     <link rel="stylesheet" href="v3_anim.css?v=5">
     <link rel="stylesheet" href="/o27/o27_host.css?v=5">
-    <script src="/o27/o27_host.js?v=13" defer></script>
+    <script src="/o27/o27_host.js?v=14" defer></script>
 </head>
 <body class="theme-booting overlay-mode">
     <script>
@@ -479,7 +479,7 @@
     <div id="videoOverlay">
         <canvas id="mainVideoCanvas" width="1920" height="1080" style="width: 100%; height: 100%; object-fit: contain; display: block;"></canvas>
         <iframe id="mainVideoIframe" style="display: none; width: 90%; height: 80%; border: none; border-radius: 12px; box-shadow: 0 0 30px rgba(0,0,0,0.8);" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>
-        <button id="unmuteFloatingBtn" onclick="unmuteVideoOnInteraction()" style="display:none; position:absolute; top:25px; right:25px; z-index:10000; background:rgba(235, 77, 75, 0.95); color:#fff; border:2px solid #fff; border-radius:30px; padding:12px 24px; font-size:18px; font-weight:bold; cursor:pointer; box-shadow:0 0 25px rgba(255,0,0,0.9); letter-spacing: 0.5px;">🔊 BẤM ĐỂ BẬT TIẾNG</button>
+        <button id="unmuteFloatingBtn" onclick="unmuteVideoOnInteraction()" style="display:none; position:absolute; top:25px; right:25px; z-index:10000; background:rgba(235, 77, 75, 0.95); color:#fff; border:2px solid #fff; border-radius:30px; padding:12px 24px; font-size:18px; font-weight:bold; cursor:pointer; box-shadow:0 0 25px rgba(255,0,0,0.9); letter-spacing: 0.5px;">UNMUTE AUDIO</button>
         <div id="videoErrorNotice" style="display:none; color:#ff4757; font-size: 22px; text-align:center; padding: 25px; background: rgba(0,0,0,0.92); border: 2px solid #ff4757; border-radius: 12px; max-width: 80%; line-height: 1.5; z-index: 9999;">
             ⚠️ <b>Chưa tìm thấy file video trên máy chủ</b><br>
             <span style="color:#feca57; font-size: 16px; word-break: break-all;" id="videoErrorPath"></span><br><br>
@@ -507,7 +507,7 @@
                 <div id="packagePointsContainer"></div>
 
                 <div class="question-box" id="qBox">
-                    <div class="q-meta" id="qPoints">- <span data-i18n="scr_pts">ĐIỂM</span></div>
+                    <div class="q-meta" id="qPoints">-</div>
                     <div class="compact-scoreboard default-only" id="compactScoreboard"></div>
                     <div id="hopeStarBadge" class="hope-star-badge" style="display: none;"></div>
                     <div class="question-text" id="qText" style="color: #fff !important; z-index: 9999; display: block;">&nbsp;</div>
@@ -534,9 +534,9 @@
         <div class="scoreboard-area default-only" id="defaultScoreboard" style="display: none;"></div>
 
         <div class="grid-container" id="qGrid" style="display: none; position: absolute; bottom: 120px; left: 0; right: 0; margin: auto; z-index: 50;">
-            <div class="grid-col"><div class="grid-header" id="gh10" style="color: #10ac84">10&nbsp;<span data-i18n="scr_pts">ĐIỂM</span></div><div class="grid-cells" id="grid10"></div></div>
-            <div class="grid-col"><div class="grid-header" id="gh20" style="color: #f39c12">20&nbsp;<span data-i18n="scr_pts">ĐIỂM</span></div><div class="grid-cells" id="grid20"></div></div>
-            <div class="grid-col"><div class="grid-header" id="gh40" style="color: #e17055">40&nbsp;<span data-i18n="scr_pts">ĐIỂM</span></div><div class="grid-cells" id="grid40"></div></div>
+            <div class="grid-col"><div class="grid-header" id="gh10" style="color: #10ac84">10</div><div class="grid-cells" id="grid10"></div></div>
+            <div class="grid-col"><div class="grid-header" id="gh20" style="color: #f39c12">20</div><div class="grid-cells" id="grid20"></div></div>
+            <div class="grid-col"><div class="grid-header" id="gh40" style="color: #e17055">40</div><div class="grid-cells" id="grid40"></div></div>
         </div>
     </div>
 
@@ -1203,9 +1203,9 @@
             var team = (state.teams || []).find(t => Number(t.id) === Number(r1.activeTeamId)) || (state.teams && state.teams[0]);
             var teamEl = document.getElementById('r1HudTeam');
             var phaseEl = document.getElementById('r1HudPhase');
-            if (teamEl) teamEl.textContent = team ? team.name : 'ĐỘI 1';
+            if (teamEl) teamEl.textContent = team ? team.name : 'TEAM 1';
             if (phaseEl) {
-                var pMap = { pitching: ['PITCHING', ''], qa: ['HỎI ĐÁP BGK', 'qa'], prep: ['CHUẨN BỊ', 'prep'] };
+                var pMap = { pitching: ['PITCHING', ''], qa: ['Q&A', 'qa'], prep: ['PREP', 'prep'] };
                 var p = pMap[r1.phase] || pMap.pitching;
                 phaseEl.textContent = p[0];
                 phaseEl.className = 'r1-hud-phase' + (p[1] ? ' ' + p[1] : '');
@@ -1863,11 +1863,11 @@
                         }
                     }).join('');
                     
-                    var labelText = `Câu ${i + 1}`;
+                    var labelText = `Q${i + 1}`;
                     if (qData && mode === 2) {
                         var databaseIdx = qData.idx !== undefined ? qData.idx : -1;
                         if (databaseIdx !== -1) {
-                            labelText = `Câu ${i + 1}: ${databaseIdx + 1}`;
+                            labelText = `Q${i + 1}: ${databaseIdx + 1}`;
                         }
                     }
                     
@@ -2057,19 +2057,19 @@
             if (q.active && q.isTieBreak) {
                 if (qPoints) {
                     qPoints.style.display = (currentTheme === 'default') ? 'block' : 'none';
-                    qPoints.textContent = `CÂU HỎI PHỤ #${q.tieBreakNumber || 1}`;
+                    qPoints.textContent = `TIE-BREAKER #${q.tieBreakNumber || 1}`;
                 }
             } else if (q.active && q.points) {
                 if (qPoints) {
                     const isMode1 = Boolean((state.lockedPackage && state.lockedPackage.mode === 1) || (state.pendingPackage && state.pendingPackage.mode === 1) || (!state.lockedPackage && state.settings && Number(state.settings.questionSelectionMode) === 1));
                     qPoints.style.display = (isMode1 && currentTheme === 'default') ? 'block' : 'none';
                     const ptsVal = (typeof q.points === 'object') ? (q.points.value || q.points.points || q.points.score || parseInt(JSON.stringify(q.points))) : parseInt(q.points) || q.points;
-                    qPoints.innerHTML = `${ptsVal} <span data-i18n="scr_pts">ĐIỂM</span>`;
+                    qPoints.textContent = `${ptsVal}`;
                 }
             } else {
                 if (qPoints) {
                     qPoints.style.display = 'none';
-                    qPoints.innerHTML = `- <span data-i18n="scr_pts">ĐIỂM</span>`;
+                    qPoints.textContent = '-';
                 }
             }
 
@@ -2078,7 +2078,7 @@
                 const hasStar = Boolean(qNow.isHopeStar || qNow.hopeStar || (state.hopeStar && state.hopeStar.active));
                 if (hasStar) {
                     hopeStarBadge.style.display = 'block';
-                    hopeStarBadge.innerHTML = `<span style="color:#ffd700">★</span> NGÔI SAO HY VỌNG`;
+                    hopeStarBadge.innerHTML = `<span style="color:#ffd700">★</span> HOPE STAR`;
                 } else {
                     hopeStarBadge.style.display = 'none';
                 }
@@ -2090,12 +2090,12 @@
                     if (q && q.active && q.isTieBreak) {
                         ascendPtsBox.style.display = 'flex';
                         ascendPtsBox.style.setProperty('--ascend-chip-count', '1');
-                        ascendPtsBox.innerHTML = `<div class="ascend-pts-chip active-pts" style="background:linear-gradient(135deg, #5bd4ff 0%, #24b0ff 100%); color:#07131f; width:100%; height:100%; font-size:15px; padding:0 8px; box-sizing:border-box; font-weight:900; display:flex; align-items:center; justify-content:center; flex: 1 1 100%; max-width: 100%; white-space:nowrap;">CÂU HỎI PHỤ #${q.tieBreakNumber || 1}</div>`;
+                        ascendPtsBox.innerHTML = `<div class="ascend-pts-chip active-pts" style="background:linear-gradient(135deg, #5bd4ff 0%, #24b0ff 100%); color:#07131f; width:100%; height:100%; font-size:15px; padding:0 8px; box-sizing:border-box; font-weight:900; display:flex; align-items:center; justify-content:center; flex: 1 1 100%; max-width: 100%; white-space:nowrap;">TIE-BREAKER #${q.tieBreakNumber || 1}</div>`;
                     } else if (isMode1) {
                         ascendPtsBox.style.display = 'flex';
                         ascendPtsBox.style.setProperty('--ascend-chip-count', '1');
                         const ptsVal = (q && q.points !== undefined && q.points !== null) ? (typeof q.points === 'object' ? (q.points.value || q.points.points || q.points.score || parseInt(JSON.stringify(q.points))) : parseInt(q.points) || q.points) : null;
-                        const labelText = ptsVal ? `${ptsVal} ĐIỂM` : '';
+                        const labelText = ptsVal ? `${ptsVal}` : '';
                         ascendPtsBox.innerHTML = `<div class="ascend-pts-chip active-pts" style="background:linear-gradient(135deg, #5bd4ff 0%, #24b0ff 100%); color:#07131f; width:100%; height:100%; font-size:24px; font-weight:900; display:flex; align-items:center; justify-content:center; flex: 1 1 100%; max-width: 100%;">${labelText}</div>`;
                     } else {
                         const showPackageChips = Boolean((state.lockedPackage || state.pendingPackage) && ((state.lockedPackage && state.lockedPackage.mode === 2) || (state.lockedPackage && state.lockedPackage.mode === 3) || (state.pendingPackage && state.pendingPackage.mode === 2) || (state.pendingPackage && state.pendingPackage.mode === 3)));
@@ -2109,7 +2109,7 @@
                             ascendPtsBox.innerHTML = questions2.map((question, index) => {
                                 const pointValue = question ? (question.points !== undefined ? question.points : (question.point !== undefined ? question.point : (question.score !== undefined ? question.score : question.value))) : undefined;
                                 const baseLbl = pointValue !== undefined && pointValue !== null ? pointValue : (index + 1);
-                                const label = (questions2.length === 1 && pointValue !== undefined && pointValue !== null) ? `${pointValue} ĐIỂM` : baseLbl;
+                                const label = baseLbl;
                                 const isActive = q && q.active && !q.isHidden && state.lockedPackage && (state.lockedPackage.currentIndex === index);
                                 return `<div class="ascend-pts-chip${isActive ? ' active-pts' : ''}" style="background:${isActive ? 'linear-gradient(135deg, #5bd4ff 0%, #24b0ff 100%)' : 'rgba(255,255,255,0.85)'}; color:${isActive ? '#07131f' : '#000000'}; width:${chipWidthPercent}; flex:0 0 ${chipWidthPercent}; max-width:${chipWidthPercent}; white-space:nowrap;">${label}</div>`;
                             }).join('');
@@ -2143,7 +2143,7 @@
                         packagePointsContainer.innerHTML = questions3.map((question, index) => {
                             const pointValue = question ? (question.points !== undefined ? question.points : (question.point !== undefined ? question.point : (question.score !== undefined ? question.score : question.value))) : undefined;
                             const baseLbl = pointValue !== undefined && pointValue !== null ? pointValue : (index + 1);
-                            const label = (questions3.length === 1 && pointValue !== undefined && pointValue !== null) ? `${pointValue} ĐIỂM` : baseLbl;
+                            const label = baseLbl;
                             const isActive = q && q.active && !q.isHidden && state.lockedPackage && (state.lockedPackage.currentIndex === index);
                             const bg = isActive ? 'linear-gradient(180deg, #ff9900, #ff5500)' : 'linear-gradient(180deg, #111, #333)';
                             const border = isActive ? '2px solid #fff' : '2px solid #555';
@@ -2364,7 +2364,7 @@
 
     <div id="round1-timer-container" class="r1-hud-card" style="display: none; position: fixed; z-index: 1000; transition: all 0.25s; pointer-events: none; text-align: center;">
         <div class="r1-hud-meta">
-            <span class="r1-hud-team" id="r1HudTeam">ĐỘI 1</span>
+            <span class="r1-hud-team" id="r1HudTeam">TEAM 1</span>
             <span class="r1-hud-phase" id="r1HudPhase">PITCHING</span>
         </div>
         <div style="line-height: 1.05;">
@@ -3230,9 +3230,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
                     if (mode === 2 && parseInt(targetQ.points) === colPts) {
                         if (targetQ.idx !== undefined && targetQ.idx !== -1) {
-                            badgeText = `Câu ${targetQ.idx + 1}`;
+                            badgeText = `Q${targetQ.idx + 1}`;
                         } else {
-                            badgeText = `Câu ${mode2StartQ + col}`;
+                            badgeText = `Q${mode2StartQ + col}`;
                         }
                     }
                 }
@@ -3496,7 +3496,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             bgColor = 'rgba(0,0,0,0.8)';
                         }
                         
-                        var cellLabel = (numPoints === 1) ? (qItem.points + ' ĐIỂM') : qItem.points;
+                        var cellLabel = qItem.points;
                         rowCellsHtml += `<div class="pack-poly ${isActive?'active':''}" data-global-idx="${globalIdx}" style="clip-path: polygon(${boxSlant_row}px 0, 100% 0, calc(100% - ${boxSlant_row}px) 100%, 0 100%); margin-left: ${cellIdx===0?'0':(-boxSlant_row+'px')}; background: ${bgColor}; color: ${color}; width: ${W_cell}px; min-width: ${W_cell}px; max-width: ${W_cell}px; flex: 0 0 ${W_cell}px; border: ${borderStyle}; box-shadow: ${cellGlow}; display: flex; align-items: center; justify-content: center; font-size: ${numPoints === 1 ? '20px' : cellFs}; font-weight: 900; box-sizing: border-box; height: 100%; white-space: nowrap;">${cellLabel}</div>`;
                         
                         if (cellIdx < C - 1) {
@@ -3515,7 +3515,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 });
                 ptsHtml = rowsHtml;
             } else if (isV3TB) {
-                var tbDispText = 'CÂU PHỤ #' + ((state.currentQuestion && state.currentQuestion.tieBreakNumber) || 1);
+                var tbDispText = 'TIE-BREAKER #' + ((state.currentQuestion && state.currentQuestion.tieBreakNumber) || 1);
                 ptsHtml += `<div class="pack-poly active" style="clip-path: polygon(${boxSlant}px 0, 100% 0, calc(100% - ${boxSlant}px) 100%, 0 100%); background: linear-gradient(135deg, #0ea5e9, #1d4ed8); color: #ffffff; width: ${packW}px; max-width: ${packW}px; flex: 0 0 ${packW}px; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 900;">${tbDispText}</div>`;
             } else if (mode === 1) {
                 var activeQPoints = 10;
@@ -3524,7 +3524,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     activeQPoints = parseInt(state.currentQuestion.points) || 10;
                     activeQIdx = state.currentQuestion.idx !== undefined ? state.currentQuestion.idx + 1 : 1;
                 }
-                var dispText = activeQPoints + ' ĐIỂM';
+                var dispText = String(activeQPoints);
                 var bgColor = 'linear-gradient(135deg, #cc0000, #880000)';
                 var color = '#ffffff';
                 
