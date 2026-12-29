@@ -611,27 +611,93 @@
             document.fonts.ready.then(() => requestAnimationFrame(fitAllScoreboardNames));
         }
 
-        const socket = io();
+        const socket = io({
+            reconnection: true,
+            reconnectionAttempts: Infinity,
+            reconnectionDelay: 800,
+            reconnectionDelayMax: 4000
+        });
         const sbRoomPin = new URLSearchParams(window.location.search).get('pin') || sessionStorage.getItem('currentRoomPin') || '';
         const sbPinKey = sbRoomPin || 'local';
 
-        function doJoinRoom() {
+        let sbJoinRetryTimer = null;
+        let sbJoinInFlight = false;
+        let sbLastJoinSyncAt = 0;
+        let sbLastAppliedVer = 0;
+        let sbLastBootId = '';
+        function doJoinRoom(force) {
             const params = new URLSearchParams(window.location.search);
             const roomPin = params.get('pin') || sessionStorage.getItem('currentRoomPin') || '';
             const displayKey = params.get('key') || sessionStorage.getItem('displayKey_' + roomPin) || '';
             if (roomPin && displayKey) {
                 try { sessionStorage.setItem('displayKey_' + roomPin, displayKey); } catch (e) {}
             }
-            if (roomPin) {
-                socket.emit('joinRoom', { pin: roomPin, displayKey: displayKey }, (res) => {
-                    if (res && res.gameState && typeof handleUpdateState === 'function') {
-                        handleUpdateState(res.gameState);
-                    }
-                });
+            if (!roomPin) return;
+            if (!socket.connected) {
+                try { socket.connect(); } catch (_) {}
+                return;
             }
+            if (sbJoinInFlight && !force) return;
+            sbJoinInFlight = true;
+            clearTimeout(sbJoinRetryTimer);
+            let acked = false;
+            sbJoinRetryTimer = setTimeout(() => {
+                if (!acked) {
+                    sbJoinInFlight = false;
+                    if (socket.connected) doJoinRoom(true);
+                }
+            }, 4000);
+            socket.emit('joinRoom', { pin: roomPin, displayKey: displayKey }, (res) => {
+                acked = true;
+                sbJoinInFlight = false;
+                clearTimeout(sbJoinRetryTimer);
+                sbLastJoinSyncAt = Date.now();
+                if (res && res.gameState && typeof handleUpdateState === 'function') {
+                    sbLastAppliedVer = 0;
+                    sbLastBootId = res.gameState.serverBootId || sbLastBootId || '';
+                    handleUpdateState(res.gameState);
+                }
+            });
+        }
+        function syncScoreboardViaHttpIfDrifted(forceApply) {
+            if (!sbRoomPin) return;
+            fetch('/api/room/state?pin=' + encodeURIComponent(sbRoomPin) + '&role=display', { cache: 'no-store' })
+                .then(r => r.json())
+                .then(data => {
+                    if (!data || !data.success || !data.gameState) return;
+                    const st = data.gameState;
+                    const bootChanged = Boolean(st.serverBootId && sbLastBootId && st.serverBootId !== sbLastBootId);
+                    const verDrifted = (typeof st.stateVersion === 'number' && st.stateVersion !== sbLastAppliedVer);
+                    if (forceApply || bootChanged || verDrifted) {
+                        if (bootChanged || forceApply) sbLastAppliedVer = 0;
+                        if (typeof handleUpdateState === 'function') handleUpdateState(st);
+                        if (verDrifted && Date.now() - sbLastJoinSyncAt > 5000) {
+                            doJoinRoom(true);
+                        }
+                    }
+                })
+                .catch(() => {});
         }
         if (socket.connected) doJoinRoom();
-        socket.on('connect', doJoinRoom);
+        socket.on('connect', () => { sbJoinInFlight = false; doJoinRoom(true); });
+        socket.on('disconnect', () => { sbJoinInFlight = false; clearTimeout(sbJoinRetryTimer); });
+        window.addEventListener('online', () => {
+            if (!socket.connected) { try { socket.connect(); } catch (_) {} }
+            doJoinRoom(true);
+            syncScoreboardViaHttpIfDrifted(true);
+        });
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) {
+                if (!socket.connected) { try { socket.connect(); } catch (_) {} }
+                doJoinRoom(true);
+                syncScoreboardViaHttpIfDrifted(false);
+            }
+        });
+        setInterval(() => {
+            if (document.hidden) return;
+            if (!socket.connected) { try { socket.connect(); } catch (_) {} }
+            syncScoreboardViaHttpIfDrifted(false);
+        }, 10000);
 
         const savedSbTeam = sessionStorage.getItem('scoreboardTeamId_' + sbPinKey);
         let myTeamId = (savedSbTeam !== null && !isNaN(parseInt(savedSbTeam, 10))) ? parseInt(savedSbTeam, 10) : null;
@@ -772,6 +838,14 @@
 
         function handleUpdateState(state) {
             if (!state) return;
+            if (state.serverBootId) {
+                if (sbLastBootId && state.serverBootId !== sbLastBootId) sbLastAppliedVer = 0;
+                sbLastBootId = state.serverBootId;
+            }
+            if (typeof state.stateVersion === 'number') {
+                if (sbLastAppliedVer && state.stateVersion < sbLastAppliedVer) return;
+                sbLastAppliedVer = state.stateVersion;
+            }
             lastState = state;
 
             if (state.settings) {

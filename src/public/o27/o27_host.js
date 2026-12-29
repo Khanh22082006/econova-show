@@ -21,12 +21,39 @@
         return theme === 'o27_crimson' ? 'crimson3d' : 'sapphire3d';
     }
 
+    function markFrameReady() {
+        if (!frame) frame = document.getElementById('o27StageFrame') || null;
+        if (!frame) return false;
+        const canAccessStage = Boolean(frame.contentWindow && frame.contentWindow.O27Stage);
+        if (canAccessStage) frameReady = true;
+        if (frameReady) {
+            frame.classList.add('ready');
+            const stToSend = latestState || window.currentState || window.__INITIAL_ROOM_STATE__;
+            if (stToSend) {
+                try {
+                    if (canAccessStage && typeof frame.contentWindow.O27Stage.applyState === 'function') {
+                        frame.contentWindow.O27Stage.applyState(stToSend);
+                    } else {
+                        frame.contentWindow.postMessage({ type: 'o27:state', state: stToSend }, '*');
+                    }
+                } catch (_) {
+                    try { frame.contentWindow.postMessage({ type: 'o27:state', state: stToSend }, '*'); } catch (__) {}
+                }
+            }
+        }
+        return frameReady;
+    }
+
     function ensureFrame(preferredTheme) {
         if (!frame) {
             frame = document.getElementById('o27StageFrame') || null;
         }
         if (frame) {
-            if (!frameReady && frame.contentWindow && frame.contentWindow.O27Stage) {
+            if (!frame._o27LoadBound) {
+                frame._o27LoadBound = true;
+                frame.addEventListener('load', () => { markFrameReady(); });
+            }
+            if (frameReady || (frame.contentWindow && frame.contentWindow.O27Stage)) {
                 frameReady = true;
                 frame.classList.add('ready');
             }
@@ -35,15 +62,24 @@
         const tParam = toStageThemeParam(preferredTheme);
         frame = document.createElement('iframe');
         frame.id = 'o27StageFrame';
-        frame.src = `/o27/stage.html?mode=${mode}&theme=${tParam}&v=11`;
+        frame.src = `/o27/stage.html?mode=${mode}&theme=${tParam}&v=12`;
         frame.setAttribute('allow', 'autoplay');
         frame.setAttribute('allowtransparency', 'true');
+        frame._o27LoadBound = true;
+        frame.addEventListener('load', () => { markFrameReady(); });
         document.body.appendChild(frame);
         return frame;
     }
 
     function postToFrame(msg) {
-        if (frame && frame.contentWindow && frameReady) {
+        if (!frame) frame = document.getElementById('o27StageFrame') || null;
+        if (!frame || !frame.contentWindow) return;
+        if (!frameReady && frame.contentWindow.O27Stage) {
+            frameReady = true;
+            frame.classList.add('ready');
+        }
+        if (frameReady) {
+            frame.classList.add('ready');
             frame.contentWindow.postMessage(msg, '*');
         }
     }
@@ -51,12 +87,7 @@
     window.addEventListener('message', (ev) => {
         if (ev && ev.data && ev.data.type === 'o27:ready') {
             frameReady = true;
-            if (!frame) frame = document.getElementById('o27StageFrame') || null;
-            if (frame) frame.classList.add('ready');
-            const stToSend = latestState || window.currentState || window.__INITIAL_ROOM_STATE__;
-            if (stToSend) {
-                postToFrame({ type: 'o27:state', state: stToSend });
-            }
+            markFrameReady();
         }
     });
 
@@ -66,10 +97,10 @@
         const f0 = ensureFrame(initTheme);
         const hideInit = Boolean(latestState && (latestState.showOverallScoreboard || latestState.showQRCode || latestState.isVideoPlaying || latestState.activeRound === 1));
         f0.classList.toggle('active', !hideInit);
-        if (frameReady && latestState) {
-            f0.classList.add('ready');
-            postToFrame({ type: 'o27:state', state: latestState });
-        }
+        markFrameReady();
+        // Safety handshake checks in case SW-cached iframe posted o27:ready before defer o27_host.js bound its listener
+        setTimeout(() => { if (!frameReady || (frame && !frame.classList.contains('ready'))) markFrameReady(); }, 120);
+        setTimeout(() => { if (!frameReady || (frame && !frame.classList.contains('ready'))) markFrameReady(); }, 600);
     }
 
     window.EconovaO27 = {

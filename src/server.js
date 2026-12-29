@@ -34,18 +34,23 @@ const io = new Server(server, {
         methods: ["GET", "POST"]
     },
     maxHttpBufferSize: 1e8, // 100 MB
-    pingInterval: 10000,
-    pingTimeout: 5000
+    pingInterval: 20000,
+    pingTimeout: 25000
 });
+const SERVER_BOOT_ID = Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
 
 // --- ANTI-CHEAT: CENTRALIZED STATE FILTERING BY AUTHENTICATED ROLE ---
 function buildFilteredState(data, role) {
     if (!data) return data;
     if (role === 'admin') {
+        data.serverBootId = SERVER_BOOT_ID;
+        data.serverNow = Date.now();
         return data;
     }
 
     const cloned = JSON.parse(JSON.stringify(data));
+    cloned.serverBootId = SERVER_BOOT_ID;
+    cloned.serverNow = Date.now();
     delete cloned.questionBank;
     delete cloned.originalQuestionBank;
     delete cloned.questions;
@@ -415,28 +420,30 @@ function buildRoomsSnapshot() {
     return toSave;
 }
 
-// --- Restore rooms from a snapshot array ---
-function restoreRoomsFromSnapshot(data) {
+// --- Restore rooms from a snapshot array (NEVER overwrite an already-live room in RAM!) ---
+function restoreRoomsFromSnapshot(data, onlyPin = null) {
     if (!Array.isArray(data) || data.length === 0) return 0;
     let count = 0;
     data.forEach(r => {
-        if (!r.pin || !r.password) {
+        if (!r || !r.pin || !r.password) {
             console.log(`[RoomPersist] Bỏ qua và tự động gỡ phòng lỗi: PIN ${r ? r.pin : 'N/A'}`);
             return;
         }
-        if (!roomManager.rooms.has(r.pin)) {
-            roomManager.createRoom({
-                pin: r.pin,
-                name: r.name,
-                password: r.password,
-                mcPassword: r.mcPassword,
-                displayKey: r.displayKey,
-                ownerId: r.ownerId || null,
-                ownerUsername: r.ownerUsername || null,
-                theme: r.theme,
-                idleTimeoutMinutes: r.idleTimeoutMs ? Math.round(r.idleTimeoutMs / 60000) : 180
-            });
-        }
+        if (onlyPin && r.pin !== onlyPin) return;
+        // CRITICAL ANTI-ROLLBACK GUARD: If room is already live in RAM, NEVER overwrite its live gameState with an older disk/cloud snapshot!
+        if (roomManager.rooms.has(r.pin)) return;
+
+        roomManager.createRoom({
+            pin: r.pin,
+            name: r.name,
+            password: r.password,
+            mcPassword: r.mcPassword,
+            displayKey: r.displayKey,
+            ownerId: r.ownerId || null,
+            ownerUsername: r.ownerUsername || null,
+            theme: r.theme,
+            idleTimeoutMinutes: r.idleTimeoutMs ? Math.round(r.idleTimeoutMs / 60000) : 360
+        });
         const room = roomManager.getRoom(r.pin);
         if (room) {
             if (r.gameState) {
@@ -453,6 +460,7 @@ function restoreRoomsFromSnapshot(data) {
             }
             room.gameState.isRoomOpen = true;
             room.gameState.roomPIN = r.pin;
+            room.gameState.serverBootId = SERVER_BOOT_ID;
             room.lastActive = Date.now();
             if (!Array.isArray(room.gameState.playedTeams)) room.gameState.playedTeams = [];
             if (!Array.isArray(room.gameState.hopeStarUsedTeams)) room.gameState.hopeStarUsedTeams = [];
@@ -475,11 +483,11 @@ function saveRoomsToDisk() {
 }
 
 // Layer 1: Load from local disk
-function loadRoomsFromDisk() {
+function loadRoomsFromDisk(onlyPin = null) {
     try {
         if (fs.existsSync(ROOMS_PERSIST_FILE)) {
             const data = JSON.parse(fs.readFileSync(ROOMS_PERSIST_FILE, 'utf8'));
-            const n = restoreRoomsFromSnapshot(data);
+            const n = restoreRoomsFromSnapshot(data, onlyPin);
             if (n > 0) console.log(`[RoomPersist/Disk] Khôi phục ${n} phòng từ disk`);
         }
     } catch(e) {
@@ -496,13 +504,13 @@ async function saveRoomsToCloud() {
 }
 
 // Layer 2: Load from Upstash Redis cloud
-async function loadRoomsFromCloud() {
+async function loadRoomsFromCloud(onlyPin = null) {
     if (!UPSTASH_URL) return false;
     try {
         const data = await upstashGet(UPSTASH_KEY);
         if (!data) return false;
         const parsed = typeof data === 'string' ? JSON.parse(data) : data;
-        const n = restoreRoomsFromSnapshot(parsed);
+        const n = restoreRoomsFromSnapshot(parsed, onlyPin);
         if (n > 0) console.log(`[RoomPersist/Cloud] Khôi phục ${n} phòng từ Upstash Redis`);
         return n > 0;
     } catch(e) {
@@ -545,25 +553,33 @@ async function loadRoomsOnStartup() {
 loadRoomsOnStartup().catch(e => console.error('[RoomPersist] Startup error:', e));
 
 // ===================================================================
-// --- CENTRALIZED ASYNC ROOM RESOLVER (RAM -> Cloud -> Disk) ---
+// --- CENTRALIZED ASYNC ROOM RESOLVER (RAM -> Cloud -> Disk, with negative lookup throttle) ---
+const missingRoomLookupAt = new Map();
 async function getOrRestoreRoom(rawPin) {
     if (!rawPin) return null;
     const pin = rawPin.toString().trim().replace(/\D/g, '').padStart(6, '0');
     if (!pin) return null;
 
     let room = roomManager.getRoom(pin);
-    if (!room) {
-        try {
-            await loadRoomsFromCloud();
-            room = roomManager.getRoom(pin);
-            if (room) console.log(`[RoomResolver] Phòng ${pin} đã được khôi phục từ Cloud`);
-        } catch(e) {
-            console.error('[RoomResolver] Lỗi Cloud:', e.message);
-        }
+    if (room) {
+        missingRoomLookupAt.delete(pin);
+        room.lastActive = Date.now();
+        return room;
+    }
+    const lastMiss = missingRoomLookupAt.get(pin) || 0;
+    if (Date.now() - lastMiss < 15000) {
+        return null;
+    }
+    try {
+        await loadRoomsFromCloud(pin);
+        room = roomManager.getRoom(pin);
+        if (room) console.log(`[RoomResolver] Phòng ${pin} đã được khôi phục từ Cloud`);
+    } catch(e) {
+        console.error('[RoomResolver] Lỗi Cloud:', e.message);
     }
     if (!room) {
         try {
-            loadRoomsFromDisk();
+            loadRoomsFromDisk(pin);
             room = roomManager.getRoom(pin);
             if (room) console.log(`[RoomResolver] Phòng ${pin} đã được khôi phục từ Disk`);
         } catch(e) {
@@ -571,16 +587,19 @@ async function getOrRestoreRoom(rawPin) {
         }
     }
     if (room) {
+        missingRoomLookupAt.delete(pin);
         room.lastActive = Date.now();
+    } else {
+        missingRoomLookupAt.set(pin, Date.now());
     }
     return room;
 }
 
-// TỰ ĐỘNG GIẢI PHÓNG PHÒNG KHÔNG HOẠT ĐỘNG SAU 3 PHÚT
-// Điều kiện: không có client nào đang kết nối VÀ admin không ở trong phòng
+// TỰ ĐỘNG GIẢI PHÓNG PHÒNG KHÔNG HOẠT ĐỘNG SAU 6 GIỜ (tránh đóng nhầm giữa buổi duyệt/nghỉ giải lao)
+// Điều kiện: không có client nào đang kết nối
 // Kiểm tra mỗi 60 giây
 // ===================================================================
-const ROOM_IDLE_TIMEOUT_MS = 60 * 60 * 1000; // 60 phút
+const ROOM_IDLE_TIMEOUT_MS = 6 * 60 * 60 * 1000; // 6 giờ
 
 setInterval(() => {
     const now = Date.now();
@@ -817,24 +836,17 @@ app.all('/api/room/verify_contestant', async (req, res) => {
     res.json(result);
 });
 
-// Instant HTTP pre-fetch for contestant page (loads teams before WebSocket connects)
+// Instant HTTP pre-fetch & self-healing sync endpoint (supports ?role=display|contestant)
 app.get('/api/room/state', async (req, res) => {
     const pin = (req.query.pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0');
     let room = await getOrRestoreRoom(pin);
     if (!room) {
         return res.status(404).json({ success: false, message: 'Phòng không tồn tại hoặc đã bị gỡ. Vui lòng liên hệ Admin tạo lại phòng.' });
     }
-    let safeState = JSON.parse(JSON.stringify(room.gameState));
-    delete safeState.questionBank;
-    delete safeState.questions;
-    if (safeState.currentQuestion) { safeState.currentQuestion.answer = ""; safeState.currentQuestion.vid = ""; }
-    if (safeState.lockedPackage && safeState.lockedPackage.questions) {
-        safeState.lockedPackage.questions.forEach(q => { delete q.answer; delete q.vid; });
-    }
-    if (safeState.pendingPackage && safeState.pendingPackage.questions) {
-        safeState.pendingPackage.questions.forEach(q => { delete q.answer; delete q.vid; });
-    }
-    res.json({ success: true, room: { pin: room.pin, name: room.name, theme: room.theme }, gameState: safeState });
+    const role = (req.query.role === 'display') ? 'display' : 'contestant';
+    const safeState = buildFilteredState(room.gameState, role);
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.json({ success: true, serverBootId: SERVER_BOOT_ID, stateVersion: safeState.stateVersion || 0, room: { pin: room.pin, name: room.name, theme: room.theme }, gameState: safeState });
 });
 
 // HTTP Buzzer Fallback: Cho phép thí sinh bấm chuông qua HTTP POST nếu Socket gián đoạn
@@ -1414,7 +1426,7 @@ app.get(['/screen.html', '/overlay.html', '/scoreboard.html', '/contestant.html'
                 `\n    <link rel="preload" href="/o27/shared/vendor/three.min.js" as="script">`,
                 `\n    <link rel="preload" href="/o27/shared/olympia3d-scene.js?v=8" as="script">`,
                 `\n    <link rel="preload" href="/o27/shared/olympia3d-engine.js?v=7" as="script">`,
-                `\n    <link rel="preload" href="/o27/o27_bridge.js?v=9" as="script">`
+                `\n    <link rel="preload" href="/o27/o27_bridge.js?v=10" as="script">`
             ];
             if (o27Mode === 'display') {
                 preloadParts.push(`\n    <link rel="preload" href="${bgPreloadHref}" as="image" type="image/webp">`);
@@ -1433,7 +1445,7 @@ app.get(['/screen.html', '/overlay.html', '/scoreboard.html', '/contestant.html'
         if (fileName === 'screen.html') {
             const hideO27Initially = Boolean(safeInitialState && (safeInitialState.showOverallScoreboard || safeInitialState.showQRCode || safeInitialState.isVideoPlaying || safeInitialState.activeRound === 1));
             const earlyFrame = isO27Boot
-                ? `\n    <iframe id="o27StageFrame" class="${hideO27Initially ? '' : 'active'}" src="/o27/stage.html?mode=display&theme=${resolvedTheme === 'o27_crimson' ? 'crimson3d' : 'sapphire3d'}&v=11" allow="autoplay" allowtransparency="true"></iframe>`
+                ? `\n    <iframe id="o27StageFrame" class="${hideO27Initially ? '' : 'active'}" src="/o27/stage.html?mode=display&theme=${resolvedTheme === 'o27_crimson' ? 'crimson3d' : 'sapphire3d'}&v=12" allow="autoplay" allowtransparency="true"></iframe>`
                 : '';
             const r1InitActive = Boolean(safeInitialState && safeInitialState.activeRound === 1);
             const r1BgModeRaw = (safeInitialState && safeInitialState.round1 && safeInitialState.round1.bgMode) || 'transparent';
@@ -1446,7 +1458,7 @@ app.get(['/screen.html', '/overlay.html', '/scoreboard.html', '/contestant.html'
         } else if (fileName === 'overlay.html') {
             const hideO27Initially = Boolean(safeInitialState && (safeInitialState.showOverallScoreboard || safeInitialState.showQRCode || safeInitialState.isVideoPlaying || safeInitialState.activeRound === 1));
             const earlyFrame = isO27Boot
-                ? `\n    <iframe id="o27StageFrame" class="${hideO27Initially ? '' : 'active'}" src="/o27/stage.html?mode=overlay&theme=${resolvedTheme === 'o27_crimson' ? 'crimson3d' : 'sapphire3d'}&v=11" allow="autoplay" allowtransparency="true"></iframe>`
+                ? `\n    <iframe id="o27StageFrame" class="${hideO27Initially ? '' : 'active'}" src="/o27/stage.html?mode=overlay&theme=${resolvedTheme === 'o27_crimson' ? 'crimson3d' : 'sapphire3d'}&v=12" allow="autoplay" allowtransparency="true"></iframe>`
                 : '';
             html = html.replace(/<body[^>]*>/i, `<body class="${bootClass} overlay-mode">${earlyFrame}`);
         } else if (fileName === 'scoreboard.html') {
@@ -3600,6 +3612,7 @@ function makeBuzzerPausePayload(targetState, exactElapsedMs = null) {
 function bumpStateVersion(targetState) {
     if (!targetState || typeof targetState !== 'object') return 0;
     targetState.stateVersion = (Number(targetState.stateVersion) || 0) + 1;
+    targetState.serverBootId = SERVER_BOOT_ID;
     targetState.serverNow = Date.now();
     return targetState.stateVersion;
 }
@@ -3716,6 +3729,8 @@ io.on('connection', (socket) => {
         if (room) {
             socket.join(roomPin);
             socket.currentRoomPin = roomPin;
+            room.lastActive = Date.now();
+            if (room.gameState) room.gameState.roomPIN = roomPin;
             if (displayKey && roomManager.verifyDisplayKey(roomPin, displayKey)) {
                 socket.isDisplay = true;
             }

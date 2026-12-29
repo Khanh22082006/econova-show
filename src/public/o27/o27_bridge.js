@@ -77,7 +77,9 @@
     let lockHoldTimer = null;
     let outroTimer = null;
     let inLockHold = false;
+    let inLockHoldAt = 0;
     let inOutro = false;
+    let inOutroAt = 0;
     let outroCompletedForStage = false;
 
     // Timer tracking (LEFT -> RIGHT 0% -> 100%, holds frozen at 100% or buzz point until next question/close)
@@ -1374,13 +1376,17 @@
                 clearTimeout(lockHoldTimer);
                 clearTimeout(outroTimer);
                 inLockHold = true;
+                inLockHoldAt = Date.now();
                 inOutro = false;
+                inOutroAt = 0;
                 outroCompletedForStage = false;
                 renderStage(state, 'package');
 
                 lockHoldTimer = setTimeout(() => {
                     inLockHold = false;
+                    inLockHoldAt = 0;
                     inOutro = true;
+                    inOutroAt = Date.now();
                     const pkgHost = IS_OVERLAY ? ovVdPackage : vdPkgOverlay;
                     if (pkgHost) { pkgHost.classList.remove('o27-pkg-intro'); pkgHost.classList.add('o27-pkg-outro'); }
                     if (olympia3D && typeof olympia3D.triggerVdPkgOutro === 'function') {
@@ -1388,6 +1394,7 @@
                     }
                     outroTimer = setTimeout(() => {
                         inOutro = false;
+                        inOutroAt = 0;
                         outroCompletedForStage = true;
                         if (pkgHost) {
                             pkgHost.style.display = 'none';
@@ -1405,7 +1412,24 @@
             if (inLockHold) {
                 clearTimeout(lockHoldTimer);
                 inLockHold = false;
+                inLockHoldAt = 0;
             }
+        }
+
+        // Anti-freeze watchdog: never let background-tab timer throttling wedge inOutro/inLockHold > 2.6s!
+        const nowGuard = Date.now();
+        if (inOutro && inOutroAt > 0 && (nowGuard - inOutroAt) > 2600) {
+            clearTimeout(outroTimer);
+            inOutro = false;
+            inOutroAt = 0;
+            outroCompletedForStage = true;
+            const pkgHostGuard = IS_OVERLAY ? ovVdPackage : vdPkgOverlay;
+            if (pkgHostGuard) { pkgHostGuard.style.display = 'none'; pkgHostGuard.classList.remove('o27-pkg-outro'); }
+        }
+        if (inLockHold && inLockHoldAt > 0 && (nowGuard - inLockHoldAt) > 2600) {
+            clearTimeout(lockHoldTimer);
+            inLockHold = false;
+            inLockHoldAt = 0;
         }
 
         if (inOutro) {
@@ -1423,6 +1447,7 @@
         if (!shouldShowPkg && currentStageKind === 'package' && !outroCompletedForStage && !IS_BAKE) {
             clearTimeout(outroTimer);
             inOutro = true;
+            inOutroAt = Date.now();
             const pkgHost = IS_OVERLAY ? ovVdPackage : vdPkgOverlay;
             if (pkgHost) { pkgHost.classList.remove('o27-pkg-intro'); pkgHost.classList.add('o27-pkg-outro'); }
             if (olympia3D && typeof olympia3D.triggerVdPkgOutro === 'function') {
@@ -1430,6 +1455,7 @@
             }
             outroTimer = setTimeout(() => {
                 inOutro = false;
+                inOutroAt = 0;
                 outroCompletedForStage = true;
                 if (pkgHost) {
                     pkgHost.style.display = 'none';
@@ -1623,14 +1649,27 @@
     // Q15: 0ms Tab-Switch / OBS Hide-Show Recovery WITHOUT replaying intro!
     function recoverOnVisible() {
         updateViewportScale();
+        if (inOutro && inOutroAt > 0 && (Date.now() - inOutroAt) > 1500) {
+            clearTimeout(outroTimer);
+            inOutro = false;
+            inOutroAt = 0;
+            outroCompletedForStage = true;
+        }
+        if (inLockHold && inLockHoldAt > 0 && (Date.now() - inLockHoldAt) > 1800) {
+            clearTimeout(lockHoldTimer);
+            inLockHold = false;
+            inLockHoldAt = 0;
+        }
         if (activeEngine === 'realtime3d' && olympia3D) {
             if (olympia3D.contextLost && typeof olympia3D._initGL === 'function') {
                 olympia3D.contextLost = false;
                 olympia3D._initGL();
             }
+            if (currentState) applyEconovaState(currentState);
             olympia3D.renderNow(true);
             setTimeout(() => { if (olympia3D) olympia3D.renderNow(true); }, 80);
         } else if (activeEngine === 'webm_alpha') {
+            if (currentState) applyEconovaState(currentState);
             startWebmBlitLoop();
             if (currentWebmSrc && webmVideo.paused) {
                 webmVideo.play().catch(() => {});

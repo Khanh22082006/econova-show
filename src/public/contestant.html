@@ -2034,6 +2034,12 @@
 
         function handleUpdateState(state) {
             if (!state) return;
+            if (state.serverBootId) {
+                if (window.__lastServerBootId && state.serverBootId !== window.__lastServerBootId) {
+                    lastAppliedStateVersion = 0;
+                }
+                window.__lastServerBootId = state.serverBootId;
+            }
             if (typeof state.stateVersion === 'number') {
                 if (state.stateVersion < lastAppliedStateVersion) return;
                 lastAppliedStateVersion = state.stateVersion;

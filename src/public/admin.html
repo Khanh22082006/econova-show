@@ -2024,7 +2024,12 @@
     </main>
 
     <script>
-        const socket = io();
+        const socket = io({
+            reconnection: true,
+            reconnectionAttempts: Infinity,
+            reconnectionDelay: 800,
+            reconnectionDelayMax: 4000
+        });
         socket.on('debugLog', (msg) => {
             let logDiv = document.getElementById('debugLogContainer');
             if (logDiv) {
@@ -2237,20 +2242,36 @@
             window.location.href = './index.html';
         } else {
             let isLoggingIn = false;
-            function doAdminLogin() {
-                if (isLoggingIn) return;
+            let adminLoginWatchdog = null;
+            function doAdminLogin(force) {
+                if (isLoggingIn && !force) return;
+                if (!socket.connected) {
+                    try { socket.connect(); } catch (_) {}
+                    return;
+                }
                 isLoggingIn = true;
+                clearTimeout(adminLoginWatchdog);
+                let acked = false;
+                adminLoginWatchdog = setTimeout(() => {
+                    if (!acked) {
+                        isLoggingIn = false;
+                        if (socket.connected) doAdminLogin(true);
+                    }
+                }, 6000);
                 const loginPayload = adminRoomPin
                     ? { pin: adminRoomPin, password: adminPin || '', authToken: accountAuthToken || '' }
                     : (adminPin || '');
                 socket.emit('adminLogin', loginPayload, (res) => {
+                    acked = true;
                     isLoggingIn = false;
+                    clearTimeout(adminLoginWatchdog);
                     if (!res || !res.success) {
                         const msg = (res && res.message) ? res.message : 'Xác thực thất bại. Vui lòng đăng nhập lại.';
                         _nativeBrowserAlert(msg);
                         sessionStorage.removeItem('adminAuth');
                         window.location.href = './index.html';
                     } else {
+                        window.__lastAppliedStateVersion = 0;
                         const authTag = res.user ? `Đã kết nối (${res.user.username})` : 'Đã kết nối Live';
                         updateAdminConnectionUI(true, authTag);
                         if (res.room && res.room.displayKey) {
@@ -2263,7 +2284,19 @@
             if (socket.connected) {
                 doAdminLogin();
             }
-            socket.on('connect', doAdminLogin);
+            socket.on('connect', () => { isLoggingIn = false; doAdminLogin(true); });
+            socket.on('disconnect', () => { isLoggingIn = false; clearTimeout(adminLoginWatchdog); });
+            socket.on('connect_error', () => { isLoggingIn = false; clearTimeout(adminLoginWatchdog); });
+            window.addEventListener('online', () => {
+                if (!socket.connected) { try { socket.connect(); } catch (_) {} }
+                doAdminLogin(true);
+            });
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden) {
+                    if (!socket.connected) { try { socket.connect(); } catch (_) {} }
+                    else socket.emit('requestState');
+                }
+            });
         }
         
         // === DEVICE MANAGEMENT LOGIC ===
@@ -5629,6 +5662,12 @@
         socket.on('connect', () => { window.__lastAppliedStateVersion = 0; });
         socket.on('updateState', (state) => {
             if (!state) return;
+            if (state.serverBootId) {
+                if (window.__lastServerBootId && state.serverBootId !== window.__lastServerBootId) {
+                    window.__lastAppliedStateVersion = 0;
+                }
+                window.__lastServerBootId = state.serverBootId;
+            }
             if (typeof state.stateVersion === 'number') {
                 if (typeof window.__lastAppliedStateVersion === 'number' && state.stateVersion < window.__lastAppliedStateVersion) return;
                 window.__lastAppliedStateVersion = state.stateVersion;

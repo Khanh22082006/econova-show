@@ -635,7 +635,12 @@
     </div>
 
     <script>
-        const socket = io();
+        const socket = io({
+            reconnection: true,
+            reconnectionAttempts: Infinity,
+            reconnectionDelay: 800,
+            reconnectionDelayMax: 4000
+        });
         let currentState = null;
         let countdownInterval = null;
 
@@ -649,17 +654,34 @@
         });
         
         let isMcLoggingIn = false;
-        function doMcLogin() {
-            if (isMcLoggingIn) return;
+        let mcLoginWatchdog = null;
+        function doMcLogin(force) {
+            if (isMcLoggingIn && !force) return;
+            if (!socket.connected) {
+                try { socket.connect(); } catch (_) {}
+                return;
+            }
             isMcLoggingIn = true;
+            clearTimeout(mcLoginWatchdog);
+            let acked = false;
+            mcLoginWatchdog = setTimeout(() => {
+                if (!acked) {
+                    isMcLoggingIn = false;
+                    if (socket.connected) doMcLogin(true);
+                }
+            }, 6000);
             const mcPayload = roomPin ? { pin: roomPin, password: mcPin || '', authToken: mcAuthToken || '' } : mcPin;
             socket.emit('mcLogin', mcPayload, (res) => {
+                acked = true;
                 isMcLoggingIn = false;
+                clearTimeout(mcLoginWatchdog);
                 if (!res || !res.success) {
                     const msg = (res && res.message) ? res.message : 'Sai mã PIN MC! Đang chuyển về trang chủ...';
                     alert(msg);
                     sessionStorage.removeItem('mcAuth');
                     window.location.href = './index.html';
+                } else {
+                    window.__lastAppliedStateVersion = 0;
                 }
             });
         }
@@ -668,7 +690,19 @@
             if (socket.connected) {
                 doMcLogin();
             }
-            socket.on('connect', doMcLogin);
+            socket.on('connect', () => { isMcLoggingIn = false; doMcLogin(true); });
+            socket.on('disconnect', () => { isMcLoggingIn = false; clearTimeout(mcLoginWatchdog); });
+            socket.on('connect_error', () => { isMcLoggingIn = false; clearTimeout(mcLoginWatchdog); });
+            window.addEventListener('online', () => {
+                if (!socket.connected) { try { socket.connect(); } catch (_) {} }
+                doMcLogin(true);
+            });
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden) {
+                    if (!socket.connected) { try { socket.connect(); } catch (_) {} }
+                    else socket.emit('requestState');
+                }
+            });
         } else {
             window.location.href = './index.html';
         }
@@ -780,6 +814,12 @@
         socket.on('connect', () => { window.__lastAppliedStateVersion = 0; });
         socket.on('updateState', (state) => {
             if (!state) return;
+            if (state.serverBootId) {
+                if (window.__lastServerBootId && state.serverBootId !== window.__lastServerBootId) {
+                    window.__lastAppliedStateVersion = 0;
+                }
+                window.__lastServerBootId = state.serverBootId;
+            }
             if (typeof state.stateVersion === 'number') {
                 if (typeof window.__lastAppliedStateVersion === 'number' && state.stateVersion < window.__lastAppliedStateVersion) return;
                 window.__lastAppliedStateVersion = state.stateVersion;

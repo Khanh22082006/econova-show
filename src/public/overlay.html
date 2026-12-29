@@ -455,7 +455,7 @@
     </style>
     <link rel="stylesheet" href="v3_anim.css?v=5">
     <link rel="stylesheet" href="/o27/o27_host.css?v=4">
-    <script src="/o27/o27_host.js?v=11" defer></script>
+    <script src="/o27/o27_host.js?v=12" defer></script>
 </head>
 <body class="theme-booting overlay-mode">
     <script>
@@ -539,7 +539,12 @@
     <!-- Anti-IDM: Audio played exclusively via WebAudio / detached JS Audio() — zero DOM <audio> elements -->
 
     <script>
-        const socket = io();
+        const socket = io({
+            reconnection: true,
+            reconnectionAttempts: Infinity,
+            reconnectionDelay: 800,
+            reconnectionDelayMax: 4000
+        });
         (function prefetchOverlayState() {
             if (window.__INITIAL_ROOM_STATE__) {
                 window.pendingInitialState = window.__INITIAL_ROOM_STATE__;
@@ -548,7 +553,7 @@
             const params = new URLSearchParams(window.location.search);
             const roomPin = params.get('pin') || sessionStorage.getItem('currentRoomPin') || '';
             if (roomPin) {
-                fetch('/api/room/state?pin=' + encodeURIComponent(roomPin))
+                fetch('/api/room/state?pin=' + encodeURIComponent(roomPin) + '&role=display')
                     .then(r => r.json())
                     .then(data => {
                         if (data && data.success && data.gameState) {
@@ -559,26 +564,88 @@
                     .catch(() => {});
             }
         })();
-        function doJoinRoom() {
+        let ovJoinRetryTimer = null;
+        let ovJoinInFlight = false;
+        let ovLastJoinSyncAt = 0;
+        function doJoinRoom(force) {
             const params = new URLSearchParams(window.location.search);
             const roomPin = params.get('pin') || sessionStorage.getItem('currentRoomPin') || '';
             const displayKey = params.get('key') || sessionStorage.getItem('displayKey_' + roomPin) || '';
             if (roomPin && displayKey) {
                 try { sessionStorage.setItem('displayKey_' + roomPin, displayKey); } catch(e) {}
             }
-            if (roomPin) {
-                socket.emit('joinRoom', { pin: roomPin, displayKey: displayKey }, (res) => {
-                    if (res && res.gameState) {
-                        window.__lastAppliedStateVersion = 0;
-                        if (typeof handleUpdateState === 'function') handleUpdateState(res.gameState);
-                    }
-                });
+            if (!roomPin) return;
+            if (!socket.connected) {
+                try { socket.connect(); } catch (_) {}
+                return;
             }
+            if (ovJoinInFlight && !force) return;
+            ovJoinInFlight = true;
+            clearTimeout(ovJoinRetryTimer);
+            let acked = false;
+            ovJoinRetryTimer = setTimeout(() => {
+                if (!acked) {
+                    ovJoinInFlight = false;
+                    if (socket.connected) doJoinRoom(true);
+                }
+            }, 4000);
+            socket.emit('joinRoom', { pin: roomPin, displayKey: displayKey }, (res) => {
+                acked = true;
+                ovJoinInFlight = false;
+                clearTimeout(ovJoinRetryTimer);
+                ovLastJoinSyncAt = Date.now();
+                if (res && res.gameState) {
+                    window.__lastAppliedStateVersion = 0;
+                    window.__lastServerBootId = res.gameState.serverBootId || window.__lastServerBootId || '';
+                    if (typeof handleUpdateState === 'function') handleUpdateState(res.gameState);
+                    else window.pendingInitialState = res.gameState;
+                }
+            });
+        }
+        function syncOverlayViaHttpIfDrifted(forceApply) {
+            const params = new URLSearchParams(window.location.search);
+            const roomPin = params.get('pin') || sessionStorage.getItem('currentRoomPin') || '';
+            if (!roomPin) return;
+            fetch('/api/room/state?pin=' + encodeURIComponent(roomPin) + '&role=display', { cache: 'no-store' })
+                .then(r => r.json())
+                .then(data => {
+                    if (!data || !data.success || !data.gameState) return;
+                    const st = data.gameState;
+                    const bootChanged = Boolean(st.serverBootId && window.__lastServerBootId && st.serverBootId !== window.__lastServerBootId);
+                    const verDrifted = (typeof st.stateVersion === 'number' && st.stateVersion !== window.__lastAppliedStateVersion);
+                    if (forceApply || bootChanged || verDrifted) {
+                        if (bootChanged || forceApply) window.__lastAppliedStateVersion = 0;
+                        if (typeof handleUpdateState === 'function') handleUpdateState(st);
+                        else window.pendingInitialState = st;
+                        if (verDrifted && Date.now() - ovLastJoinSyncAt > 5000) {
+                            doJoinRoom(true);
+                        }
+                    }
+                })
+                .catch(() => {});
         }
         if (socket.connected) {
             doJoinRoom();
         }
-        socket.on('connect', doJoinRoom);
+        socket.on('connect', () => { ovJoinInFlight = false; doJoinRoom(true); });
+        socket.on('disconnect', () => { ovJoinInFlight = false; clearTimeout(ovJoinRetryTimer); });
+        window.addEventListener('online', () => {
+            if (!socket.connected) { try { socket.connect(); } catch (_) {} }
+            doJoinRoom(true);
+            syncOverlayViaHttpIfDrifted(true);
+        });
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) {
+                if (!socket.connected) { try { socket.connect(); } catch (_) {} }
+                doJoinRoom(true);
+                syncOverlayViaHttpIfDrifted(false);
+            }
+        });
+        setInterval(() => {
+            if (document.hidden) return;
+            if (!socket.connected) { try { socket.connect(); } catch (_) {} }
+            syncOverlayViaHttpIfDrifted(false);
+        }, 10000);
         var currentTheme = window.__INITIAL_ROOM_THEME__ || 'theme-booting';
         function autoResizeText(force) {
             if (typeof currentTheme === 'undefined') return;
@@ -1511,6 +1578,12 @@
         // STATE UPDATE (DÀNH CHO CỔ ĐIỂN VÀ ASCEND)
         function handleUpdateState(state) {
             if (!state) return;
+            if (state.serverBootId) {
+                if (window.__lastServerBootId && state.serverBootId !== window.__lastServerBootId) {
+                    window.__lastAppliedStateVersion = 0;
+                }
+                window.__lastServerBootId = state.serverBootId;
+            }
             if (typeof state.stateVersion === 'number') {
                 if (typeof window.__lastAppliedStateVersion === 'number' && state.stateVersion < window.__lastAppliedStateVersion) return;
                 window.__lastAppliedStateVersion = state.stateVersion;
