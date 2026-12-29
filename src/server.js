@@ -1460,7 +1460,8 @@ app.get(['/screen.html', '/overlay.html', '/scoreboard.html', '/contestant.html'
             const earlyFrame = isO27Boot
                 ? `\n    <iframe id="o27StageFrame" class="${hideO27Initially ? '' : 'active'}" src="/o27/stage.html?mode=overlay&theme=${resolvedTheme === 'o27_crimson' ? 'crimson3d' : 'sapphire3d'}&v=12" allow="autoplay" allowtransparency="true"></iframe>`
                 : '';
-            html = html.replace(/<body[^>]*>/i, `<body class="${bootClass} overlay-mode">${earlyFrame}`);
+            const r1OvCls = Boolean(safeInitialState && safeInitialState.activeRound === 1 && !safeInitialState.showOverallScoreboard && !safeInitialState.showQRCode && !safeInitialState.isVideoPlaying) ? ' r1-active' : '';
+            html = html.replace(/<body[^>]*>/i, `<body class="${bootClass} overlay-mode${r1OvCls}">${earlyFrame}`);
         } else if (fileName === 'scoreboard.html') {
             html = html.replace(/<body[^>]*>/i, `<body class="${bootClass} scoreboard-page">`);
         }
@@ -2530,9 +2531,13 @@ app.post('/api/slides/upload', (req, res) => {
         let status = null;
         if (room) {
             status = roomManager.setSlideDeck(cleanPin, { deckKey, deckName, slideList: savedUrls });
+            if (room.gameState) {
+                room.gameState.activeRound = 1;
+                ensureRound1State(room.gameState);
+            }
             scheduleSaveRooms(300);
             io.to(cleanPin).emit('ppt-status', status);
-            io.to(cleanPin).emit('updateState', { ...room.gameState, serverNow: Date.now() });
+            broadcastState(null, 'updateState', room.gameState);
         } else {
             gameState.round1Slide = {
                 activeDeckKey: deckKey,
@@ -3917,7 +3922,7 @@ const roomPin = (pin || '').toString().trim().replace(/\D/g, '').padStart(6, '0'
     const mcAllowedEvents = [
         'correctMainTeam', 'startBuzzer', 'correctBuzzedTeam', 'wrongBuzzedTeam',
         'startCountdown', 'playSound', 'closeQuestion', 'timer-action', 'stop-timer',
-        'round1:timer', 'round1:update',
+        'round1:timer', 'round1:update', 'change-round',
         'ppt-next', 'ppt-prev', 'ppt-jump', 'ppt-sync', 'ppt-switch-deck', 'ppt-save-notes',
         'audioPlayBgm', 'audioStopBgm', 'audioSetConfig', 'audioStopAll', 'audioPlayCustomSfx', 'audioStopSfx',
         'playRoundIntro', 'stopRoundIntro', 'playVideo', 'closeVideo',
@@ -5727,6 +5732,7 @@ let oldQuestionsPerTeam = state.settings.questionsPerTeam || 3;
         const state = getActiveState(socket);
         const r1 = ensureRound1State(state);
         if (r1 && action && typeof action === 'object') {
+            state.activeRound = 1;
             if (action.type === 'SET_TIME') {
                 const secs = Math.max(0, Math.min(7200, parseInt(action.seconds, 10) || 0));
                 r1.durationSec = secs;
@@ -5776,6 +5782,7 @@ let oldQuestionsPerTeam = state.settings.questionsPerTeam || 3;
         const state = getActiveState(socket);
         const r1 = ensureRound1State(state);
         if (!r1 || !action || typeof action !== 'object') return;
+        state.activeRound = 1;
         const type = String(action.type || '').toUpperCase();
         if (type === 'SET' || type === 'SET_TIME') {
             const secs = Math.max(5, Math.min(7200, parseInt(action.seconds, 10) || 180));
@@ -5822,6 +5829,7 @@ let oldQuestionsPerTeam = state.settings.questionsPerTeam || 3;
         const state = getActiveState(socket);
         const r1 = ensureRound1State(state);
         if (!r1 || !patch || typeof patch !== 'object') return;
+        state.activeRound = 1;
         if (patch.activeTeamId !== undefined) {
             const tid = parseInt(patch.activeTeamId, 10);
             if (!isNaN(tid) && tid > 0) r1.activeTeamId = tid;
@@ -5937,6 +5945,11 @@ let oldQuestionsPerTeam = state.settings.questionsPerTeam || 3;
         if (!pin) return;
         const status = roomManager.switchSlideDeck(pin, deckKey);
         if (status) {
+            const state = getActiveState(socket);
+            if (state) {
+                state.activeRound = 1;
+                ensureRound1State(state);
+            }
             scheduleSaveRooms(300);
             io.to(pin).emit('ppt-status', status);
             broadcastState(socket);
@@ -6062,6 +6075,8 @@ let oldQuestionsPerTeam = state.settings.questionsPerTeam || 3;
     socket.on('ppt-next', async () => {
         const pin = socket.currentRoomPin;
         if (pin) {
+            const state = getActiveState(socket);
+            if (state) { state.activeRound = 1; ensureRound1State(state); }
             const status = roomManager.nextSlide(pin);
             if (status) io.to(pin).emit('ppt-status', status);
             broadcastState(socket);
@@ -6074,6 +6089,8 @@ let oldQuestionsPerTeam = state.settings.questionsPerTeam || 3;
     socket.on('ppt-prev', async () => {
         const pin = socket.currentRoomPin;
         if (pin) {
+            const state = getActiveState(socket);
+            if (state) { state.activeRound = 1; ensureRound1State(state); }
             const status = roomManager.prevSlide(pin);
             if (status) io.to(pin).emit('ppt-status', status);
             broadcastState(socket);
@@ -6114,6 +6131,8 @@ let oldQuestionsPerTeam = state.settings.questionsPerTeam || 3;
     socket.on('ppt-jump', async (slideIndex) => {
         const pin = socket.currentRoomPin;
         if (pin) {
+            const state = getActiveState(socket);
+            if (state) { state.activeRound = 1; ensureRound1State(state); }
             const status = roomManager.gotoSlide(pin, slideIndex);
             if (status) io.to(pin).emit('ppt-status', status);
             broadcastState(socket);

@@ -454,8 +454,8 @@
         }
     </style>
     <link rel="stylesheet" href="v3_anim.css?v=5">
-    <link rel="stylesheet" href="/o27/o27_host.css?v=4">
-    <script src="/o27/o27_host.js?v=12" defer></script>
+    <link rel="stylesheet" href="/o27/o27_host.css?v=5">
+    <script src="/o27/o27_host.js?v=13" defer></script>
 </head>
 <body class="theme-booting overlay-mode">
     <script>
@@ -464,9 +464,13 @@
                 var p = new URLSearchParams(window.location.search).get('pin') || sessionStorage.getItem('currentRoomPin') || '';
                 var t = window.__INITIAL_ROOM_THEME__ || localStorage.getItem('econova_theme_' + (p || 'local')) || '';
                 if (t === 'v4_crystal') t = 'o27_sapphire';
+                var initSt = window.__INITIAL_ROOM_STATE__ || null;
+                var r1OvExtra = Boolean(initSt && initSt.activeRound === 1 && !initSt.showOverallScoreboard && !initSt.showQRCode && !initSt.isVideoPlaying) ? ' r1-active' : '';
                 if (['default', 'ascend_2026', 'v3', 'o27_sapphire', 'o27_crimson'].indexOf(t) !== -1) {
                     window.__INITIAL_ROOM_THEME__ = t;
-                    document.body.className = t + ' overlay-mode';
+                    document.body.className = t + ' overlay-mode' + r1OvExtra;
+                } else if (r1OvExtra) {
+                    document.body.className = 'theme-booting overlay-mode' + r1OvExtra;
                 }
             } catch (_) {}
         })();
@@ -1620,6 +1624,8 @@
                     localStorage.setItem('econova_theme_' + (ovPin || 'local'), currentTheme);
                 } catch (_) {}
                 document.body.className = currentTheme + ' overlay-mode';
+                var isR1OvActive = Boolean(state.activeRound === 1 && !state.showOverallScoreboard && !state.showQRCode && !state.isVideoPlaying);
+                document.body.classList.toggle('r1-active', isR1OvActive);
                 if (typeof window.autoScale === 'function') {
                     window.autoScale();
                 }
@@ -1709,7 +1715,7 @@
             const ascendFrame = document.getElementById('ascendFrame');
             const defaultScoreboard = document.getElementById('defaultScoreboard');
 
-            if (currentTheme === 'o27_sapphire' || currentTheme === 'o27_crimson') {
+            if (state.activeRound === 1 || currentTheme === 'o27_sapphire' || currentTheme === 'o27_crimson') {
                 if (v3Wrapper) v3Wrapper.style.display = 'none';
                 if (v3Master) v3Master.style.display = 'none';
                 if (qArea) qArea.style.display = 'none';

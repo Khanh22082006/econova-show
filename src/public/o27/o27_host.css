@@ -114,6 +114,12 @@ html body.main-screen.r1-active.r1-bg-window {
     background-image: none !important;
 }
 html body.main-screen.r1-active #o27StageFrame,
-html body.main-screen.r1-active .bg-grid {
+html body.main-screen.r1-active .bg-grid,
+html body.main-screen.r1-active #main-container,
+html body.main-screen.r1-active #v3-wrapper,
+html body.overlay-mode.r1-active #o27StageFrame,
+html body.overlay-mode.r1-active #main-container,
+html body.overlay-mode.r1-active #v3-wrapper-overlay,
+html body.overlay-mode.r1-active #v3MasterContainer {
     display: none !important;
 }

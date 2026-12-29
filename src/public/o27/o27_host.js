@@ -97,6 +97,7 @@
         const f0 = ensureFrame(initTheme);
         const hideInit = Boolean(latestState && (latestState.showOverallScoreboard || latestState.showQRCode || latestState.isVideoPlaying || latestState.activeRound === 1));
         f0.classList.toggle('active', !hideInit);
+        f0.style.display = hideInit ? 'none' : '';
         markFrameReady();
         // Safety handshake checks in case SW-cached iframe posted o27:ready before defer o27_host.js bound its listener
         setTimeout(() => { if (!frameReady || (frame && !frame.classList.contains('ready'))) markFrameReady(); }, 120);
@@ -132,7 +133,7 @@
 
             const f = ensureFrame(normalizedTheme);
             f.classList.toggle('active', !shouldHideForOther);
-            f.style.display = state.isVideoPlaying ? 'none' : '';
+            f.style.display = shouldHideForOther ? 'none' : '';
             postToFrame({ type: 'o27:state', state });
         },
 

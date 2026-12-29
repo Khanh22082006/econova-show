@@ -175,6 +175,9 @@ class RoomManager {
             warnRedSec: 10,
             soundEnabled: true,
             displayMode: 'hud',
+            bgMode: 'transparent',
+            hudShowMeta: false,
+            windowFit: 'contain',
             finishedTeams: [],
             scores: {}
         };

@@ -1003,6 +1003,10 @@
                 </h2>
 
                 <!-- CHỌN ĐỘI ĐANG THUYẾT TRÌNH -->
+                <div id="r1LiveSyncBanner" style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:6px 10px; border-radius:8px; font-size:11.5px; background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.4); color:#a7f3d0;">
+                    <span id="r1LiveSyncText">LED đang ở chế độ Vòng 1</span>
+                    <button type="button" id="btnR1ForceSync" class="sticky-btn" onclick="r1ForceActivateOnLed()" style="display:none; padding:3px 9px; font-size:11px; background:linear-gradient(135deg,#0284c7,#2563eb); color:#fff; border-color:#7dd3fc;">Chuyển LED sang Vòng 1 ngay</button>
+                </div>
                 <div id="r1TeamChips" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
 
                 <!-- CHỌN GIAI ĐOẠN + CHỦ ĐỀ -->
@@ -2188,12 +2192,17 @@
             if (chip) {
                 let text = 'LED: Đang chờ (Idle)';
                 let cls = 'eco-chip live-idle';
-                if (state.settings && state.settings.hideRound2Graphics) {
-                    text = 'LED: Đang ẩn Đồ hoạ V2';
-                    cls = 'eco-chip live-hidden';
-                } else if (state.showOverallScoreboard) {
+                if (state.showOverallScoreboard) {
                     text = 'LED: Đang bật Bảng Điểm Tổng';
                     cls = 'eco-chip live-scoreboard';
+                } else if (state.activeRound === 1) {
+                    const r1 = state.round1 || {};
+                    const modeLblMap = { off: 'Ẩn đồng hồ', hud: 'Góc HUD', stage: 'Sân khấu', slide: 'Slide+HUD' };
+                    const bgLblMap = { transparent: 'Trong suốt', window: 'Gắn cửa sổ', 'chroma-green': 'Phông xanh', black: 'Nền đen', theme: 'Nền Theme' };
+                    const mLbl = modeLblMap[r1.displayMode || 'off'] || 'Ẩn đồng hồ';
+                    const bLbl = bgLblMap[r1.bgMode || 'transparent'] || 'Trong suốt';
+                    text = `LED: VÒNG 1 · ${mLbl} (${bLbl})`;
+                    cls = 'eco-chip live-grid';
                 } else if (state.isGridVisibleOnOverlay || state.pendingPackage) {
                     text = 'LED: Đang mở Lưới Gói Điểm';
                     cls = 'eco-chip live-grid';
@@ -2203,6 +2212,9 @@
                         ? `LED: Đã chốt gói (${pts}đ — chờ mở câu)`
                         : `LED: Đang hiện Câu hỏi ${pts}đ${state.buzzedTeam ? ' ·  CÓ CHUÔNG!' : ''}`;
                     cls = 'eco-chip live-question';
+                } else if (state.settings && state.settings.hideRound2Graphics) {
+                    text = 'LED: Đang chờ Vòng 2 (Logo)';
+                    cls = 'eco-chip live-idle';
                 }
                 chip.textContent = text;
                 chip.className = cls;
@@ -2241,6 +2253,8 @@
         if (!adminPin && !accountAuthToken) {
             window.location.href = './index.html';
         } else {
+            window.__adminAuthenticated = false;
+            window.__pendingAdminRound = null;
             let isLoggingIn = false;
             let adminLoginWatchdog = null;
             function doAdminLogin(force) {
@@ -2266,11 +2280,13 @@
                     isLoggingIn = false;
                     clearTimeout(adminLoginWatchdog);
                     if (!res || !res.success) {
+                        window.__adminAuthenticated = false;
                         const msg = (res && res.message) ? res.message : 'Xác thực thất bại. Vui lòng đăng nhập lại.';
                         _nativeBrowserAlert(msg);
                         sessionStorage.removeItem('adminAuth');
                         window.location.href = './index.html';
                     } else {
+                        window.__adminAuthenticated = true;
                         window.__lastAppliedStateVersion = 0;
                         const authTag = res.user ? `Đã kết nối (${res.user.username})` : 'Đã kết nối Live';
                         updateAdminConnectionUI(true, authTag);
@@ -2278,15 +2294,20 @@
                             currentDisplayKey = res.room.displayKey;
                             try { sessionStorage.setItem('displayKey_' + res.room.pin, currentDisplayKey); } catch(e) {}
                         }
+                        if (window.__pendingAdminRound === 1 || window.__pendingAdminRound === 2) {
+                            const rToSync = window.__pendingAdminRound;
+                            window.__pendingAdminRound = null;
+                            socket.emit('change-round', rToSync);
+                        }
                     }
                 });
             }
             if (socket.connected) {
                 doAdminLogin();
             }
-            socket.on('connect', () => { isLoggingIn = false; doAdminLogin(true); });
-            socket.on('disconnect', () => { isLoggingIn = false; clearTimeout(adminLoginWatchdog); });
-            socket.on('connect_error', () => { isLoggingIn = false; clearTimeout(adminLoginWatchdog); });
+            socket.on('connect', () => { isLoggingIn = false; window.__adminAuthenticated = false; doAdminLogin(true); });
+            socket.on('disconnect', () => { isLoggingIn = false; window.__adminAuthenticated = false; clearTimeout(adminLoginWatchdog); });
+            socket.on('connect_error', () => { isLoggingIn = false; window.__adminAuthenticated = false; clearTimeout(adminLoginWatchdog); });
             window.addEventListener('online', () => {
                 if (!socket.connected) { try { socket.connect(); } catch (_) {} }
                 doAdminLogin(true);
@@ -2813,14 +2834,19 @@
             }
         }
 
+        function getAdminTabStorageKey() {
+            const p = (typeof adminRoomPin === 'string' && adminRoomPin) ? adminRoomPin : (new URLSearchParams(window.location.search).get('pin') || 'local');
+            return 'adminActiveTab_' + p;
+        }
+
         window.onload = () => {
             ensureBankTitleResizeObserver();
             restoreQuestionBankFromLocalStorage();
             loadSlots();
             try { localStorage.removeItem('adminActiveTab'); } catch(e) {}
-            const sessionTab = sessionStorage.getItem('adminActiveTab');
+            const sessionTab = sessionStorage.getItem(getAdminTabStorageKey());
             const initialTab = (sessionTab === 'round1' || sessionTab === 'main' || sessionTab === 'settings') ? sessionTab : 'main';
-            switchTab(initialTab);
+            switchTab(initialTab, { isBoot: true });
         }
 
         // TÊN ĐỘI
@@ -3879,10 +3905,11 @@
             }
         }
 
-        function switchTab(tabId) {
+        function switchTab(tabId, opts) {
             if (!tabId || (tabId !== 'round1' && tabId !== 'main' && tabId !== 'tiebreak' && tabId !== 'settings')) {
                 tabId = 'main';
             }
+            const isBoot = Boolean(opts && opts.isBoot);
             closeAdminDrawers();
 
             const tabMain = document.getElementById('tab-main');
@@ -3912,14 +3939,27 @@
             if (btnDrawerScoreboard) btnDrawerScoreboard.style.display = showR2Drawers ? '' : 'none';
 
             try {
-                sessionStorage.setItem('adminActiveTab', tabId);
+                sessionStorage.setItem(getAdminTabStorageKey(), tabId);
                 localStorage.removeItem('adminActiveTab');
             } catch(e) {}
 
+            // Never fire unauthenticated change-round before adminLogin acks (otherwise server silently rejects with Unauthorized!)
             if (tabId === 'round1') {
-                if (typeof socket !== 'undefined' && socket && socket.emit) socket.emit('change-round', 1);
+                if (window.__adminAuthenticated && typeof socket !== 'undefined' && socket && socket.connected) {
+                    window.__pendingAdminRound = null;
+                    socket.emit('change-round', 1);
+                } else {
+                    window.__pendingAdminRound = 1;
+                }
             } else if (tabId === 'main' || tabId === 'tiebreak') {
-                if (typeof socket !== 'undefined' && socket && socket.emit) socket.emit('change-round', 2);
+                if (!isBoot) {
+                    if (window.__adminAuthenticated && typeof socket !== 'undefined' && socket && socket.connected) {
+                        window.__pendingAdminRound = null;
+                        socket.emit('change-round', 2);
+                    } else {
+                        window.__pendingAdminRound = 2;
+                    }
+                }
                 if (tabId === 'tiebreak' && typeof syncTieBreakUI === 'function' && currentState) {
                     syncTieBreakUI(currentState);
                 }
@@ -5051,9 +5091,9 @@
         // --- ADMIN VÒNG 1 ---
         document.addEventListener('DOMContentLoaded', () => {
             try { localStorage.removeItem('adminActiveTab'); } catch(e) {}
-            const sessionTab = sessionStorage.getItem('adminActiveTab');
+            const sessionTab = sessionStorage.getItem(getAdminTabStorageKey());
             const initialTab = (sessionTab === 'round1' || sessionTab === 'main' || sessionTab === 'settings') ? sessionTab : 'main';
-            switchTab(initialTab);
+            switchTab(initialTab, { isBoot: true });
 
             const configInputs = document.querySelectorAll('.config-input');
             configInputs.forEach(input => {
@@ -5117,6 +5157,13 @@
             if (!inp) return;
             socket.emit('round1:update', { topic: inp.value || '' });
         }
+        function r1ForceActivateOnLed() {
+            if (window.__adminAuthenticated && typeof socket !== 'undefined' && socket && socket.connected) {
+                socket.emit('change-round', 1);
+            } else {
+                window.__pendingAdminRound = 1;
+            }
+        }
         function r1SetDisplayMode(mode) {
             socket.emit('round1:update', { displayMode: mode });
         }
@@ -5178,6 +5225,27 @@
             const r1 = state.round1 || {};
             const teams = state.teams || [];
             const finished = Array.isArray(r1.finishedTeams) ? r1.finishedTeams : [];
+
+            const syncBanner = document.getElementById('r1LiveSyncBanner');
+            const syncTxt = document.getElementById('r1LiveSyncText');
+            const syncBtn = document.getElementById('btnR1ForceSync');
+            if (syncBanner && syncTxt && syncBtn) {
+                if (state.activeRound === 1) {
+                    const mMap = { off: 'Ẩn đồng hồ', hud: 'Góc HUD', stage: 'Sân khấu', slide: 'Slide+HUD' };
+                    const bMap = { transparent: 'Trong suốt', window: 'Gắn cửa sổ', 'chroma-green': 'Phông xanh', black: 'Nền đen', theme: 'Nền Theme' };
+                    syncBanner.style.background = 'rgba(16,185,129,0.12)';
+                    syncBanner.style.borderColor = 'rgba(16,185,129,0.4)';
+                    syncBanner.style.color = '#a7f3d0';
+                    syncTxt.textContent = `✓ LED/OBS đang phát Vòng 1 · ${mMap[r1.displayMode || 'off'] || 'Ẩn'} · Nền: ${bMap[r1.bgMode || 'transparent'] || 'Trong suốt'}`;
+                    syncBtn.style.display = 'none';
+                } else {
+                    syncBanner.style.background = 'rgba(245,158,11,0.16)';
+                    syncBanner.style.borderColor = 'rgba(251,191,36,0.55)';
+                    syncBanner.style.color = '#fde68a';
+                    syncTxt.textContent = '⚠ LED hiện đang ở chế độ Vòng 2 (Logo Econova) — bấm nút bên phải hoặc chọn bất kỳ mục Vòng 1 nào để chuyển LED.';
+                    syncBtn.style.display = 'inline-flex';
+                }
+            }
 
             const chips = document.getElementById('r1TeamChips');
             if (chips) {

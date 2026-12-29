@@ -5,7 +5,7 @@
  * - Network-First for live SSR HTML (/screen.html, /overlay.html, /scoreboard.html, /contestant.html, /admin.html) so room state stays fresh.
  * - NEVER intercepts Socket.IO, API calls, WebM/audio/video streams, or slide uploads.
  */
-const CACHE_NAME = 'econova-shell-v19';
+const CACHE_NAME = 'econova-shell-v20';
 const SHELL_ASSETS = [
     '/assets/icon-192.png',
     '/assets/icon-512.png',
@@ -20,8 +20,8 @@ const SHELL_ASSETS = [
     '/o27/shared/olympia3d-themes.css?v=4',
     '/o27/display-style.css?v=6',
     '/o27/overlay-style.css?v=6',
-    '/o27/o27_host.css?v=4',
-    '/o27/o27_host.js?v=12',
+    '/o27/o27_host.css?v=5',
+    '/o27/o27_host.js?v=13',
     '/o27/shared/olympia3d-scene.js?v=8',
     '/o27/shared/olympia3d-engine.js?v=7',
     '/o27/o27_bridge.js?v=10',

@@ -608,8 +608,8 @@
     <script src="qrcode.min.js" defer></script>
     <script src="/shared.js"></script>
     <script src="/app.js"></script>
-    <link rel="stylesheet" href="/o27/o27_host.css?v=4">
-    <script src="/o27/o27_host.js?v=12" defer></script>
+    <link rel="stylesheet" href="/o27/o27_host.css?v=5">
+    <script src="/o27/o27_host.js?v=13" defer></script>
 </head>
 <body class="theme-booting main-screen">
     <script>
@@ -2469,15 +2469,18 @@
 
             if (!state.teams) return;
 
+            const isR1ActiveScreen = Boolean(state.activeRound === 1);
             const mainContainer = document.getElementById('main-container');
             if (mainContainer) {
-                mainContainer.style.visibility = 'visible';
-                mainContainer.style.opacity = '1';
+                mainContainer.style.display = isR1ActiveScreen ? 'none' : '';
+                mainContainer.style.visibility = isR1ActiveScreen ? 'hidden' : 'visible';
+                mainContainer.style.opacity = isR1ActiveScreen ? '0' : '1';
             }
             const v3Wrapper = document.getElementById('v3-wrapper');
             if (v3Wrapper) {
-                v3Wrapper.style.visibility = 'visible';
-                v3Wrapper.style.opacity = '1';
+                v3Wrapper.style.visibility = isR1ActiveScreen ? 'hidden' : 'visible';
+                v3Wrapper.style.opacity = isR1ActiveScreen ? '0' : '1';
+                if (isR1ActiveScreen) v3Wrapper.style.setProperty('display', 'none', 'important');
             }
             if (typeof syncRound1BroadcastView === 'function') {
                 syncRound1BroadcastView(state);
@@ -3118,6 +3121,13 @@
             }
 
             function applyVisibility(state) {
+                if (state && state.activeRound === 1) {
+                    ['ascendFrame', 'defaultScoreboard', 'defaultQuestionArea', 'ascendQuestionArea', 'defaultQBox', 'ascendQBox', 'qGrid', 'v3-wrapper', 'v3MasterContainer'].forEach(function(id) {
+                        var el = document.getElementById(id);
+                        if (el) el.style.setProperty('display', 'none', 'important');
+                    });
+                    return;
+                }
                 var theme = currentTheme || 'default';
                 var qObj = state.currentQuestion || {};
                 
