@@ -112,10 +112,43 @@
             backdrop-filter: none !important;
             font-family: 'Montserrat', 'Be Vietnam Pro', 'Segoe UI', sans-serif;
         }
+        #round1-timer-container.r1-hud-card.show-meta {
+            background: rgba(5, 12, 28, 0.84) !important;
+            border: 1.5px solid rgba(56, 189, 248, 0.55) !important;
+            border-radius: 16px !important;
+            padding: 10px 20px 12px !important;
+            min-width: 220px !important;
+            box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55) !important;
+        }
         #round1-timer-container .r1-hud-meta,
         #round1-timer-container .r1-hud-bar {
             display: none !important;
         }
+        #round1-timer-container.show-meta .r1-hud-meta {
+            display: flex !important;
+            align-items: center; justify-content: space-between; gap: 12px;
+            margin-bottom: 5px; font-family: 'Be Vietnam Pro', 'Montserrat', sans-serif;
+        }
+        #round1-timer-container.show-meta .r1-hud-team {
+            font-size: 15px; font-weight: 800; color: #f8fafc; letter-spacing: 0.03em; text-transform: uppercase;
+            white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis;
+        }
+        #round1-timer-container.show-meta .r1-hud-phase {
+            font-size: 10.5px; font-weight: 900; padding: 3px 8px; border-radius: 999px; letter-spacing: 0.08em;
+            background: rgba(56, 189, 248, 0.22); border: 1px solid rgba(56, 189, 248, 0.6); color: #bae6fd; white-space: nowrap;
+        }
+        #round1-timer-container.show-meta .r1-hud-phase.qa { background: rgba(168, 85, 247, 0.28); border-color: rgba(192, 132, 252, 0.7); color: #e9d5ff; }
+        #round1-timer-container.show-meta .r1-hud-phase.prep { background: rgba(245, 158, 11, 0.26); border-color: rgba(251, 191, 36, 0.7); color: #fef08a; }
+        #round1-timer-container.show-meta .r1-hud-bar {
+            display: block !important; width: 100%; height: 6px; margin-top: 7px; border-radius: 999px;
+            background: rgba(255, 255, 255, 0.14); overflow: hidden;
+        }
+        #round1-timer-container .r1-hud-bar-fill {
+            height: 100%; width: 100%; border-radius: 999px; transition: width 0.25s linear, background 0.3s;
+            background: linear-gradient(90deg, #0284c7, #38bdf8, #67e8f9);
+        }
+        #round1-timer-container .r1-hud-bar-fill.warn { background: linear-gradient(90deg, #d97706, #fbbf24); }
+        #round1-timer-container .r1-hud-bar-fill.danger { background: linear-gradient(90deg, #be123c, #fb7185); }
         #round1-timer-text {
             display: inline-block;
             paint-order: stroke fill;
@@ -421,8 +454,8 @@
         }
     </style>
     <link rel="stylesheet" href="v3_anim.css?v=5">
-    <link rel="stylesheet" href="/o27/o27_host.css?v=3">
-    <script src="/o27/o27_host.js?v=10" defer></script>
+    <link rel="stylesheet" href="/o27/o27_host.css?v=4">
+    <script src="/o27/o27_host.js?v=11" defer></script>
 </head>
 <body class="theme-booting overlay-mode">
     <script>
@@ -1091,7 +1124,9 @@
             if (!container) return;
             var r1 = (state && state.round1) || {};
             var blocked = Boolean(state && (state.showOverallScoreboard || state.showQRCode || state.isVideoPlaying));
-            var shouldShow = Boolean(state && state.activeRound === 1 && !blocked && r1.displayMode !== 'off');
+            var mode = r1.displayMode || 'off';
+            var shouldShow = Boolean(state && state.activeRound === 1 && !blocked && mode !== 'off');
+            container.classList.toggle('show-meta', Boolean(r1.hudShowMeta));
             container.style.display = shouldShow ? 'block' : 'none';
             if (!shouldShow) return;
             var team = (state.teams || []).find(t => Number(t.id) === Number(r1.activeTeamId)) || (state.teams && state.teams[0]);

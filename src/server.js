@@ -1412,8 +1412,8 @@ app.get(['/screen.html', '/overlay.html', '/scoreboard.html', '/contestant.html'
                 `\n    <link rel="preload" href="${styleHref}" as="style">`,
                 `\n    <link rel="preload" href="/o27/shared/olympia3d-themes.css?v=4" as="style">`,
                 `\n    <link rel="preload" href="/o27/shared/vendor/three.min.js" as="script">`,
-                `\n    <link rel="preload" href="/o27/shared/olympia3d-scene.js?v=7" as="script">`,
-                `\n    <link rel="preload" href="/o27/shared/olympia3d-engine.js?v=6" as="script">`,
+                `\n    <link rel="preload" href="/o27/shared/olympia3d-scene.js?v=8" as="script">`,
+                `\n    <link rel="preload" href="/o27/shared/olympia3d-engine.js?v=7" as="script">`,
                 `\n    <link rel="preload" href="/o27/o27_bridge.js?v=9" as="script">`
             ];
             if (o27Mode === 'display') {
@@ -1433,13 +1433,20 @@ app.get(['/screen.html', '/overlay.html', '/scoreboard.html', '/contestant.html'
         if (fileName === 'screen.html') {
             const hideO27Initially = Boolean(safeInitialState && (safeInitialState.showOverallScoreboard || safeInitialState.showQRCode || safeInitialState.isVideoPlaying || safeInitialState.activeRound === 1));
             const earlyFrame = isO27Boot
-                ? `\n    <iframe id="o27StageFrame" class="${hideO27Initially ? '' : 'active'}" src="/o27/stage.html?mode=display&theme=${resolvedTheme === 'o27_crimson' ? 'crimson3d' : 'sapphire3d'}&v=9" allow="autoplay" allowtransparency="true"></iframe>`
+                ? `\n    <iframe id="o27StageFrame" class="${hideO27Initially ? '' : 'active'}" src="/o27/stage.html?mode=display&theme=${resolvedTheme === 'o27_crimson' ? 'crimson3d' : 'sapphire3d'}&v=11" allow="autoplay" allowtransparency="true"></iframe>`
                 : '';
-            html = html.replace(/<body[^>]*>/i, `<body class="${bootClass} main-screen">${earlyFrame}`);
+            const r1InitActive = Boolean(safeInitialState && safeInitialState.activeRound === 1);
+            const r1BgModeRaw = (safeInitialState && safeInitialState.round1 && safeInitialState.round1.bgMode) || 'transparent';
+            const r1BgModeSafe = ['transparent', 'window', 'chroma-green', 'black', 'theme'].includes(r1BgModeRaw) ? r1BgModeRaw : 'transparent';
+            const r1BodyCls = r1InitActive ? ` r1-active r1-bg-${r1BgModeSafe}` : '';
+            if (r1InitActive && r1BgModeSafe === 'transparent') {
+                html = html.replace('<html ', '<html class="r1-html-transparent" ');
+            }
+            html = html.replace(/<body[^>]*>/i, `<body class="${bootClass} main-screen${r1BodyCls}">${earlyFrame}`);
         } else if (fileName === 'overlay.html') {
             const hideO27Initially = Boolean(safeInitialState && (safeInitialState.showOverallScoreboard || safeInitialState.showQRCode || safeInitialState.isVideoPlaying || safeInitialState.activeRound === 1));
             const earlyFrame = isO27Boot
-                ? `\n    <iframe id="o27StageFrame" class="${hideO27Initially ? '' : 'active'}" src="/o27/stage.html?mode=overlay&theme=${resolvedTheme === 'o27_crimson' ? 'crimson3d' : 'sapphire3d'}&v=9" allow="autoplay" allowtransparency="true"></iframe>`
+                ? `\n    <iframe id="o27StageFrame" class="${hideO27Initially ? '' : 'active'}" src="/o27/stage.html?mode=overlay&theme=${resolvedTheme === 'o27_crimson' ? 'crimson3d' : 'sapphire3d'}&v=11" allow="autoplay" allowtransparency="true"></iframe>`
                 : '';
             html = html.replace(/<body[^>]*>/i, `<body class="${bootClass} overlay-mode">${earlyFrame}`);
         } else if (fileName === 'scoreboard.html') {
@@ -3526,11 +3533,19 @@ function ensureRound1State(state) {
             warnYellowSec: 30,
             warnRedSec: 10,
             soundEnabled: true,
-            displayMode: 'hud',
+            displayMode: 'off',
+            bgMode: 'transparent',
+            hudShowMeta: false,
+            windowFit: 'contain',
             finishedTeams: [],
             scores: {}
         };
     }
+    if (!['transparent', 'window', 'chroma-green', 'black', 'theme'].includes(state.round1.bgMode)) {
+        state.round1.bgMode = 'transparent';
+    }
+    if (typeof state.round1.hudShowMeta !== 'boolean') state.round1.hudShowMeta = false;
+    if (!['contain', 'cover'].includes(state.round1.windowFit)) state.round1.windowFit = 'contain';
     if (!Array.isArray(state.round1.finishedTeams)) state.round1.finishedTeams = [];
     if (!state.round1.scores || typeof state.round1.scores !== 'object') state.round1.scores = {};
     return state.round1;
@@ -5804,6 +5819,15 @@ let oldQuestionsPerTeam = state.settings.questionsPerTeam || 3;
         }
         if (patch.displayMode && ['off', 'hud', 'stage', 'slide'].includes(patch.displayMode)) {
             r1.displayMode = patch.displayMode;
+        }
+        if (patch.bgMode && ['transparent', 'window', 'chroma-green', 'black', 'theme'].includes(patch.bgMode)) {
+            r1.bgMode = patch.bgMode;
+        }
+        if (typeof patch.hudShowMeta === 'boolean') {
+            r1.hudShowMeta = patch.hudShowMeta;
+        }
+        if (patch.windowFit && ['contain', 'cover'].includes(patch.windowFit)) {
+            r1.windowFit = patch.windowFit;
         }
         if (typeof patch.allowOvertime === 'boolean') {
             r1.allowOvertime = patch.allowOvertime;

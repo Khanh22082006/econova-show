@@ -795,16 +795,19 @@
                 this.fillLight.position.set(0, 320, 820);
                 this.scene.add(this.fillLight);
 
-                // Static backdrop plane (Display ONLY — never on OBS Overlay)
-                // Keep bgMesh hidden until crisp WebP texture loads so stage.html's 0ms CSS WebP backdrop shines through with ZERO procedural flash!
-                if (!this.transparent) {
+                // Zero-Jump Reload Architecture: Live Display relies 100% on the 0ms CSS center/cover WebP backdrop
+                // behind this transparent WebGL canvas (zero 1.06x-1.41x zoom jump, zero ACESFilmic color/brightness shift!).
+                // Only mount WebGL bgMesh when offline baking (__O27_BAKE === true) with toneMapped: false & exact vw x vh fit.
+                if (!this.transparent && Boolean(global.__O27_BAKE)) {
                     const bgZ = -480;
                     const scale = (this._baseCamZ - bgZ) / this._baseCamZ;
-                    this._bgGeo = new THREE.PlaneGeometry(1920 * scale * 1.06, 1080 * scale * 1.06);
+                    this._bgZ = bgZ;
+                    this._bgGeo = new THREE.PlaneGeometry(1920 * scale, 1080 * scale);
                     this._bgWebpReady = {};
                     this.bgMat = new THREE.MeshBasicMaterial({
                         color: 0xffffff,
-                        depthWrite: false
+                        depthWrite: false,
+                        toneMapped: false
                     });
                     this.bgMesh = new THREE.Mesh(this._bgGeo, this.bgMat);
                     this.bgMesh.position.set(0, 0, bgZ);
@@ -1449,6 +1452,14 @@ html.o3d-hud-on .ov-shutter-door {
                 this.camera.aspect = vw / vh;
                 this._baseCamZ = (vh / 2) / Math.tan(THREE.MathUtils.degToRad(this.fov / 2));
                 this.camera.updateProjectionMatrix();
+                if (this.bgMesh && this._bgGeo) {
+                    const bgZ = this._bgZ || -480;
+                    const bgScale = (this._baseCamZ - bgZ) / this._baseCamZ;
+                    const nextGeo = new THREE.PlaneGeometry(vw * bgScale, vh * bgScale);
+                    this.bgMesh.geometry = nextGeo;
+                    try { this._bgGeo.dispose(); } catch (_) {}
+                    this._bgGeo = nextGeo;
+                }
             }
 
             if (ctx.theme && ctx.theme !== this.theme) {

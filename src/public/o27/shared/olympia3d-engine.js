@@ -755,28 +755,8 @@
             if (!c || !this.ctx2d) return;
             const ctx = this.ctx2d;
             const { w, h } = this._syncCanvasSize(c, 1.0);
-            const th = THEMES[this.themeName] || THEMES.sapphire3d;
+            // Keep 2D fallback canvas transparent so the 0ms CSS center/cover WebP backdrop shines through with zero stretch or flash!
             ctx.clearRect(0, 0, w, h);
-            if (this.transparent) return;
-
-            const bgImg = this._getFallbackBgImage(this.themeName);
-            if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
-                ctx.drawImage(bgImg, 0, 0, w, h);
-                return;
-            }
-
-            const bgGrad = ctx.createLinearGradient(0, 0, 0, h);
-            bgGrad.addColorStop(0, th.bgCssTop);
-            bgGrad.addColorStop(0.55, th.bgCssMid);
-            bgGrad.addColorStop(1, th.bgCssBottom);
-            ctx.fillStyle = bgGrad;
-            ctx.fillRect(0, 0, w, h);
-
-            const halo = ctx.createRadialGradient(w * 0.5, h * 0.5, w * 0.04, w * 0.5, h * 0.5, w * 0.55);
-            halo.addColorStop(0, this.themeName === 'crimson3d' ? 'rgba(244, 63, 94, 0.20)' : 'rgba(0, 212, 255, 0.20)');
-            halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
-            ctx.fillStyle = halo;
-            ctx.fillRect(0, 0, w, h);
         }
 
         _renderFrame(now, force) {

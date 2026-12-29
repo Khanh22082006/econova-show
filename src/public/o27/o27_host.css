@@ -97,3 +97,23 @@ body.o27_sapphire.overlay-mode,
 body.o27_crimson.overlay-mode {
     background: transparent !important;
 }
+
+/* Round 1 5-Mode Broadcast Compositing Overrides (strictly higher specificity than theme backgrounds!) */
+html.r1-html-transparent,
+html body.main-screen.r1-active.r1-bg-transparent {
+    background: transparent !important;
+    background-image: none !important;
+}
+html body.main-screen.r1-active.r1-bg-chroma-green {
+    background: #00ff00 !important;
+    background-image: none !important;
+}
+html body.main-screen.r1-active.r1-bg-black,
+html body.main-screen.r1-active.r1-bg-window {
+    background: #000000 !important;
+    background-image: none !important;
+}
+html body.main-screen.r1-active #o27StageFrame,
+html body.main-screen.r1-active .bg-grid {
+    display: none !important;
+}

@@ -216,7 +216,75 @@
         body.ascend_2026 .team-name { font-family: var(--font-team-name); font-size: 26px; font-weight: 700; color: #fff; margin:0; text-shadow: 0 2px 5px rgba(0,0,0,0.8); white-space: nowrap; flex: 1; min-width: 0; display: flex; align-items: center; overflow: hidden; line-height: 1.5; margin-top: 0px; }
         body.ascend_2026 .name-inner { display: inline-block; white-space: nowrap; transform-origin: left center; }
         body.ascend_2026 .team-score { font-family: var(--font-score, 'Montserrat', sans-serif); font-family: var(--font-score); font-size: 32px; font-weight: 900; color: #fff; text-shadow: 0 0 15px rgba(255,255,255,0.5); min-width: 82px; text-align: center; font-variant-numeric: tabular-nums; }
-        /* ROUND 1 BROADCAST STUDIO (HUD + FULLSCREEN STAGE + REAL SLIDE) */
+        /* ROUND 1 BROADCAST STUDIO (HUD + FULLSCREEN STAGE + REAL SLIDE + 5-MODE COMPOSITING) */
+        html.r1-html-transparent,
+        body.r1-active.r1-bg-transparent {
+            background: transparent !important;
+            background-image: none !important;
+        }
+        body.r1-active.r1-bg-chroma-green {
+            background: #00ff00 !important;
+            background-image: none !important;
+        }
+        body.r1-active.r1-bg-black,
+        body.r1-active.r1-bg-window {
+            background: #000000 !important;
+            background-image: none !important;
+        }
+        body.r1-active #o27StageFrame,
+        body.r1-active .bg-grid {
+            display: none !important;
+        }
+        #round1-window-stage {
+            position: fixed; inset: 0; z-index: 940; display: none;
+            background: #000000; align-items: center; justify-content: center; overflow: hidden;
+        }
+        #round1-window-video {
+            width: 100%; height: 100%; object-fit: contain; display: block; background: #000;
+        }
+        #round1-window-video.fit-cover {
+            object-fit: cover;
+        }
+        #round1-window-picker {
+            position: fixed; inset: 0; z-index: 945; display: none;
+            align-items: center; justify-content: center; pointer-events: auto;
+            background: radial-gradient(circle at 50% 40%, rgba(15, 23, 42, 0.82), rgba(2, 6, 23, 0.94));
+            font-family: 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', sans-serif;
+        }
+        .r1-picker-card {
+            display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center;
+            padding: 32px 42px; border-radius: 18px; max-width: 580px;
+            background: rgba(15, 23, 42, 0.92); border: 1.5px solid rgba(56, 189, 248, 0.45);
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+        }
+        .r1-picker-btn {
+            padding: 13px 28px; border-radius: 999px; border: 1.5px solid #7dd3fc; cursor: pointer;
+            background: linear-gradient(135deg, #0284c7, #2563eb); color: #ffffff;
+            font-size: 16px; font-weight: 800; letter-spacing: 0.02em;
+            box-shadow: 0 8px 26px rgba(37, 99, 235, 0.45); transition: transform 0.15s ease, filter 0.15s ease;
+        }
+        .r1-picker-btn:hover { transform: translateY(-1px); filter: brightness(1.1); }
+        #round1-window-hoverzone {
+            position: fixed; top: 0; right: 0; width: 340px; height: 78px; z-index: 1200;
+            display: none; align-items: flex-start; justify-content: flex-end; padding: 14px;
+            pointer-events: auto;
+        }
+        #round1-window-toolbar {
+            display: flex; gap: 6px; padding: 6px 8px; border-radius: 999px;
+            background: rgba(2, 6, 23, 0.82); border: 1px solid rgba(148, 163, 184, 0.35);
+            opacity: 0; transform: translateY(-6px); transition: opacity 0.2s ease, transform 0.2s ease;
+            pointer-events: none; font-family: 'Be Vietnam Pro', 'Segoe UI', sans-serif;
+        }
+        #round1-window-hoverzone:hover #round1-window-toolbar,
+        #round1-window-hoverzone.pinned #round1-window-toolbar {
+            opacity: 1; transform: translateY(0); pointer-events: auto;
+        }
+        .r1-wt-btn {
+            padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(148, 163, 184, 0.35);
+            background: rgba(30, 41, 59, 0.88); color: #f8fafc; font-size: 12px; font-weight: 700; cursor: pointer;
+        }
+        .r1-wt-btn:hover { background: rgba(56, 189, 248, 0.28); border-color: #38bdf8; }
+        .r1-wt-btn.danger { color: #fda4af; border-color: rgba(244, 63, 94, 0.45); }
         #round1-slide-stage {
             position: fixed; inset: 0; z-index: 950; display: none;
             background: #020617; align-items: center; justify-content: center;
@@ -227,9 +295,15 @@
         #round1-pitch-stage {
             position: fixed; inset: 0; z-index: 960; display: none;
             flex-direction: column; align-items: center; justify-content: center; gap: 22px;
-            background: radial-gradient(circle at 50% 25%, #162b5a 0%, #071128 58%, #020612 100%);
+            background: transparent;
             padding: 48px 80px; box-sizing: border-box; text-align: center;
             font-family: 'Be Vietnam Pro', 'Montserrat', 'Segoe UI', sans-serif;
+        }
+        body.r1-bg-theme #round1-pitch-stage {
+            background: radial-gradient(circle at 50% 25%, rgba(6, 16, 40, 0.42) 0%, rgba(2, 6, 18, 0.68) 100%);
+        }
+        body.r1-bg-window #round1-pitch-stage {
+            background: rgba(2, 6, 23, 0.46);
         }
         .r1s-logo { height: 54px; opacity: 0.92; filter: drop-shadow(0 0 22px rgba(56,189,248,0.45)); }
         .r1s-phase {
@@ -279,10 +353,43 @@
             backdrop-filter: none !important;
             font-family: 'Montserrat', 'Be Vietnam Pro', 'Segoe UI', sans-serif;
         }
+        #round1-timer-container.r1-hud-card.show-meta {
+            background: rgba(5, 12, 28, 0.84) !important;
+            border: 1.5px solid rgba(56, 189, 248, 0.55) !important;
+            border-radius: 16px !important;
+            padding: 12px 22px 14px !important;
+            min-width: 240px !important;
+            box-shadow: 0 12px 34px rgba(0, 0, 0, 0.58) !important;
+        }
         #round1-timer-container .r1-hud-meta,
         #round1-timer-container .r1-hud-bar {
             display: none !important;
         }
+        #round1-timer-container.show-meta .r1-hud-meta {
+            display: flex !important;
+            align-items: center; justify-content: space-between; gap: 12px;
+            margin-bottom: 6px; font-family: 'Be Vietnam Pro', 'Montserrat', sans-serif;
+        }
+        #round1-timer-container.show-meta .r1-hud-team {
+            font-size: 16px; font-weight: 800; color: #f8fafc; letter-spacing: 0.03em; text-transform: uppercase;
+            white-space: nowrap; max-width: 240px; overflow: hidden; text-overflow: ellipsis;
+        }
+        #round1-timer-container.show-meta .r1-hud-phase {
+            font-size: 11px; font-weight: 900; padding: 3px 9px; border-radius: 999px; letter-spacing: 0.08em;
+            background: rgba(56, 189, 248, 0.22); border: 1px solid rgba(56, 189, 248, 0.6); color: #bae6fd; white-space: nowrap;
+        }
+        #round1-timer-container.show-meta .r1-hud-phase.qa { background: rgba(168, 85, 247, 0.28); border-color: rgba(192, 132, 252, 0.7); color: #e9d5ff; }
+        #round1-timer-container.show-meta .r1-hud-phase.prep { background: rgba(245, 158, 11, 0.26); border-color: rgba(251, 191, 36, 0.7); color: #fef08a; }
+        #round1-timer-container.show-meta .r1-hud-bar {
+            display: block !important; width: 100%; height: 6px; margin-top: 8px; border-radius: 999px;
+            background: rgba(255, 255, 255, 0.14); overflow: hidden;
+        }
+        #round1-timer-container .r1-hud-bar-fill {
+            height: 100%; width: 100%; border-radius: 999px; transition: width 0.25s linear, background 0.3s;
+            background: linear-gradient(90deg, #0284c7, #38bdf8, #67e8f9);
+        }
+        #round1-timer-container .r1-hud-bar-fill.warn { background: linear-gradient(90deg, #d97706, #fbbf24); }
+        #round1-timer-container .r1-hud-bar-fill.danger { background: linear-gradient(90deg, #be123c, #fb7185); }
         #round1-timer-text {
             display: inline-block;
             paint-order: stroke fill;
@@ -501,19 +608,39 @@
     <script src="qrcode.min.js" defer></script>
     <script src="/shared.js"></script>
     <script src="/app.js"></script>
-    <link rel="stylesheet" href="/o27/o27_host.css?v=3">
-    <script src="/o27/o27_host.js?v=10" defer></script>
+    <link rel="stylesheet" href="/o27/o27_host.css?v=4">
+    <script src="/o27/o27_host.js?v=11" defer></script>
 </head>
 <body class="theme-booting main-screen">
     <script>
         (function () {
             try {
-                var p = new URLSearchParams(window.location.search).get('pin') || sessionStorage.getItem('currentRoomPin') || '';
+                var qs = new URLSearchParams(window.location.search);
+                var p = qs.get('pin') || sessionStorage.getItem('currentRoomPin') || '';
+                var initSt = window.__INITIAL_ROOM_STATE__ || null;
                 var t = window.__INITIAL_ROOM_THEME__ || localStorage.getItem('econova_theme_' + (p || 'local')) || '';
                 if (t === 'v4_crystal') t = 'o27_sapphire';
+                var extraCls = '';
+                var r1UrlBg = qs.get('r1bg') || '';
+                var r1Active = Boolean(initSt && initSt.activeRound === 1);
+                if (r1Active) {
+                    var bgM = r1UrlBg || (initSt.round1 && initSt.round1.bgMode) || 'transparent';
+                    if (['transparent', 'window', 'chroma-green', 'black', 'theme'].indexOf(bgM) === -1) bgM = 'transparent';
+                    extraCls = ' r1-active r1-bg-' + bgM;
+                    if (bgM === 'transparent') document.documentElement.classList.add('r1-html-transparent');
+                }
                 if (['default', 'ascend_2026', 'v3', 'o27_sapphire', 'o27_crimson'].indexOf(t) !== -1) {
                     window.__INITIAL_ROOM_THEME__ = t;
-                    document.body.className = t + ' main-screen';
+                    document.body.className = t + ' main-screen' + extraCls;
+                } else if (extraCls) {
+                    document.body.className = 'theme-booting main-screen' + extraCls;
+                }
+                // Apply saved/SSR room brightness at 0ms so reload never jumps brightness!
+                var br = (initSt && initSt.settings && typeof initSt.settings.brightness === 'number')
+                    ? initSt.settings.brightness
+                    : parseFloat(localStorage.getItem('econova_brightness_' + (p || 'local')));
+                if (Number.isFinite(br) && br > 0 && br !== 100) {
+                    document.body.style.filter = 'brightness(' + (br / 100) + ')';
                 }
             } catch (_) {}
         })();
@@ -601,6 +728,26 @@
         </div>
 
         <div class="scoreboard-area default-only" id="defaultScoreboard" style="display: none;"></div>
+    </div>
+
+    <!-- ROUND 1: LIVE WINDOW / SCREEN CAPTURE BACKDROP (PowerPoint / Canva / Browser behind clock) -->
+    <div id="round1-window-stage">
+        <video id="round1-window-video" autoplay playsinline muted></video>
+    </div>
+    <div id="round1-window-picker">
+        <div class="r1-picker-card">
+            <div style="font-size:13px; font-weight:800; letter-spacing:0.12em; text-transform:uppercase; color:#7dd3fc;">VÒNG 1 · GẮN CỬA SỔ PHÍA SAU ĐỒNG HỒ</div>
+            <div style="font-size:22px; font-weight:900; color:#ffffff; line-height:1.3;">Chọn cửa sổ PowerPoint / Canva / Màn hình trình chiếu</div>
+            <div style="font-size:13.5px; color:#94a3b8; line-height:1.5;">Sau khi chọn xong, bảng này sẽ tự biến mất hoàn toàn để sạch sóng LED.<br>Rê chuột lên góc trên-phải hoặc bấm phím <b>W</b> bất cứ lúc nào để đổi cửa sổ.</div>
+            <button type="button" class="r1-picker-btn" onclick="startRound1WindowCapture()">Chọn cửa sổ / Màn hình nền</button>
+        </div>
+    </div>
+    <div id="round1-window-hoverzone">
+        <div id="round1-window-toolbar">
+            <button type="button" class="r1-wt-btn" onclick="startRound1WindowCapture()">Đổi cửa sổ (W)</button>
+            <button type="button" class="r1-wt-btn" id="r1WtFitBtn" onclick="toggleRound1WindowFitLocal()">Khít 16:9</button>
+            <button type="button" class="r1-wt-btn danger" onclick="stopRound1WindowCapture()">Dừng gắn</button>
+        </div>
     </div>
 
     <!-- ROUND 1: FULLSCREEN SLIDE PRESENTATION -->
@@ -2258,12 +2405,15 @@
                 if (rawTheme === 'v4_crystal') rawTheme = 'o27_sapphire';
                 currentTheme = rawTheme;
                 window.__INITIAL_ROOM_THEME__ = currentTheme;
+                var brVal = (state.settings.brightness || 100);
                 try {
                     var cachePin = new URLSearchParams(window.location.search).get('pin') || sessionStorage.getItem('currentRoomPin') || '';
                     localStorage.setItem('econova_theme_' + (cachePin || 'local'), currentTheme);
+                    localStorage.setItem('econova_brightness_' + (cachePin || 'local'), String(brVal));
                 } catch (_) {}
                 document.body.className = currentTheme + ' main-screen';
-                document.body.style.filter = `brightness(${(state.settings.brightness || 100) / 100})`;
+                document.body.style.filter = brVal === 100 ? '' : `brightness(${brVal / 100})`;
+                if (typeof applyRound1BgClasses === 'function') applyRound1BgClasses(state);
                 autoScale();
             }
             var isO27Active = (currentTheme === 'o27_sapphire' || currentTheme === 'o27_crimson');
@@ -3332,12 +3482,117 @@
             text.style.webkitTextStroke = effSw > 0 ? `${effSw}px ${sColor}` : '2px #020617';
         }
 
+        var r1WindowStream = null;
+        var r1WindowFitLocalOverride = null;
+
+        function getEffectiveR1BgMode(state) {
+            var qs = new URLSearchParams(window.location.search);
+            var urlBg = qs.get('r1bg');
+            if (urlBg && ['transparent', 'window', 'chroma-green', 'black', 'theme'].indexOf(urlBg) !== -1) {
+                return urlBg;
+            }
+            var r1 = (state && state.round1) || {};
+            var m = r1.bgMode || 'transparent';
+            return ['transparent', 'window', 'chroma-green', 'black', 'theme'].indexOf(m) !== -1 ? m : 'transparent';
+        }
+
+        function applyRound1BgClasses(state) {
+            var blocked = Boolean(state && (state.showOverallScoreboard || state.showQRCode || state.isVideoPlaying));
+            var isR1 = Boolean(state && state.activeRound === 1 && !blocked);
+            var bgClasses = ['r1-active', 'r1-bg-transparent', 'r1-bg-window', 'r1-bg-chroma-green', 'r1-bg-black', 'r1-bg-theme'];
+            bgClasses.forEach(function (c) { document.body.classList.remove(c); });
+            document.documentElement.classList.remove('r1-html-transparent');
+            if (!isR1) return;
+            var bgMode = getEffectiveR1BgMode(state);
+            document.body.classList.add('r1-active', 'r1-bg-' + bgMode);
+            if (bgMode === 'transparent') {
+                document.documentElement.classList.add('r1-html-transparent');
+            }
+        }
+
+        function updateRound1WindowUI(state) {
+            var winStage = document.getElementById('round1-window-stage');
+            var winVideo = document.getElementById('round1-window-video');
+            var picker = document.getElementById('round1-window-picker');
+            var hoverzone = document.getElementById('round1-window-hoverzone');
+            var fitBtn = document.getElementById('r1WtFitBtn');
+            var blocked = Boolean(state && (state.showOverallScoreboard || state.showQRCode || state.isVideoPlaying));
+            var activeWinMode = Boolean(state && state.activeRound === 1 && !blocked && getEffectiveR1BgMode(state) === 'window');
+            var hasStream = Boolean(r1WindowStream && r1WindowStream.active);
+            var fit = r1WindowFitLocalOverride || ((state && state.round1 && state.round1.windowFit) || 'contain');
+            if (winVideo) winVideo.classList.toggle('fit-cover', fit === 'cover');
+            if (fitBtn) fitBtn.textContent = fit === 'cover' ? 'Phủ kín' : 'Khít 16:9';
+            if (winStage) winStage.style.display = (activeWinMode && hasStream) ? 'flex' : 'none';
+            if (picker) picker.style.display = (activeWinMode && !hasStream) ? 'flex' : 'none';
+            if (hoverzone) hoverzone.style.display = (activeWinMode && hasStream) ? 'flex' : 'none';
+        }
+
+        async function startRound1WindowCapture() {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+                alert('Trình duyệt này không hỗ trợ gắn trực tiếp cửa sổ (cần Chrome/Edge trên HTTPS hoặc localhost).');
+                return;
+            }
+            try {
+                var stream = await navigator.mediaDevices.getDisplayMedia({
+                    video: { frameRate: { ideal: 60, max: 60 }, cursor: 'never' },
+                    audio: false
+                });
+                stopRound1WindowCapture(true);
+                r1WindowStream = stream;
+                var vid = document.getElementById('round1-window-video');
+                if (vid) {
+                    vid.srcObject = stream;
+                    vid.play().catch(function () {});
+                }
+                var tracks = stream.getVideoTracks();
+                if (tracks && tracks[0]) {
+                    tracks[0].addEventListener('ended', function () {
+                        r1WindowStream = null;
+                        if (vid) vid.srcObject = null;
+                        updateRound1WindowUI(round1LastState);
+                    });
+                }
+                updateRound1WindowUI(round1LastState);
+            } catch (_) {
+                updateRound1WindowUI(round1LastState);
+            }
+        }
+
+        function stopRound1WindowCapture(silent) {
+            if (r1WindowStream) {
+                try { r1WindowStream.getTracks().forEach(function (tr) { tr.stop(); }); } catch (_) {}
+                r1WindowStream = null;
+            }
+            var vid = document.getElementById('round1-window-video');
+            if (vid) vid.srcObject = null;
+            if (!silent) updateRound1WindowUI(round1LastState);
+        }
+
+        function toggleRound1WindowFitLocal() {
+            var cur = r1WindowFitLocalOverride || ((round1LastState && round1LastState.round1 && round1LastState.round1.windowFit) || 'contain');
+            r1WindowFitLocalOverride = (cur === 'cover') ? 'contain' : 'cover';
+            updateRound1WindowUI(round1LastState);
+        }
+
+        document.addEventListener('keydown', function (e) {
+            if (e.code === 'KeyW' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+                if (round1LastState && round1LastState.activeRound === 1 && getEffectiveR1BgMode(round1LastState) === 'window') {
+                    startRound1WindowCapture();
+                }
+            }
+        });
+
         function syncRound1BroadcastView(state) {
             round1LastState = state;
             if (state && state.serverNow) {
                 round1ServerOffsetMs = state.serverNow - Date.now();
             }
             if (state && state.timerConfig) applyRound1TimerConfig(state.timerConfig);
+            applyRound1BgClasses(state);
+            if (state && state.round1 && state.round1.windowFit) {
+                r1WindowFitLocalOverride = null;
+            }
+            updateRound1WindowUI(state);
 
             var hud = document.getElementById('round1-timer-container');
             var stage = document.getElementById('round1-pitch-stage');
@@ -3353,7 +3608,7 @@
             }
 
             var r1 = state.round1 || {};
-            var mode = r1.displayMode || 'hud';
+            var mode = r1.displayMode || 'off';
             var team = (state.teams || []).find(t => Number(t.id) === Number(r1.activeTeamId)) || (state.teams && state.teams[0]);
             var teamName = team ? team.name : 'ĐỘI 1';
             var phaseMap = {
@@ -3389,6 +3644,7 @@
             if (slideStage) slideStage.style.display = (mode === 'slide' && hasSlide) ? 'flex' : 'none';
             if (stage) stage.style.display = (mode === 'stage' || (mode === 'slide' && !hasSlide)) ? 'flex' : 'none';
             if (hud) {
+                hud.classList.toggle('show-meta', Boolean(r1.hudShowMeta));
                 var showHud = (mode === 'hud' || (mode === 'slide' && hasSlide));
                 hud.style.display = showHud ? 'block' : 'none';
                 hud.style.opacity = showHud ? '1' : '0';

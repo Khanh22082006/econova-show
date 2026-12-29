@@ -1066,6 +1066,30 @@
                         <button type="button" class="sticky-btn r1-mode-btn" data-mode="stage" onclick="r1SetDisplayMode('stage')" style="padding:6px 4px; font-size:11px;">Sân khấu</button>
                         <button type="button" class="sticky-btn r1-mode-btn" data-mode="slide" onclick="r1SetDisplayMode('slide')" style="padding:6px 4px; font-size:11px;">Slide+HUD</button>
                     </div>
+
+                    <div style="font-size:11px; font-weight:800; color:#94a3b8; margin:9px 0 6px; text-transform:uppercase;"> Nền Vòng 1 (Tích hợp đồng hồ LED / OBS / PowerPoint)</div>
+                    <div style="display:grid; grid-template-columns: repeat(5, 1fr); gap:4px;">
+                        <button type="button" class="sticky-btn r1-bg-btn" data-bg="transparent" onclick="r1SetBgMode('transparent')" style="padding:6px 3px; font-size:10.5px;" title="Nền trong suốt 100% — ghép trực tiếp trên OBS / vMix">Trong suốt</button>
+                        <button type="button" class="sticky-btn r1-bg-btn" data-bg="window" onclick="r1SetBgMode('window')" style="padding:6px 3px; font-size:10.5px;" title="Gắn trực tiếp cửa sổ PowerPoint / Canva / Trình duyệt chạy 60fps phía sau đồng hồ trên screen.html">Gắn cửa sổ</button>
+                        <button type="button" class="sticky-btn r1-bg-btn" data-bg="chroma-green" onclick="r1SetBgMode('chroma-green')" style="padding:6px 3px; font-size:10.5px;" title="Phông xanh lá Chroma Key (#00ff00) để tách nền trên bàn trộn hình / OBS">Phông xanh</button>
+                        <button type="button" class="sticky-btn r1-bg-btn" data-bg="black" onclick="r1SetBgMode('black')" style="padding:6px 3px; font-size:10.5px;" title="Nền đen tuyệt đối (#000000) để Luma Key hoặc chiếu LED sạch">Nền đen</button>
+                        <button type="button" class="sticky-btn r1-bg-btn" data-bg="theme" onclick="r1SetBgMode('theme')" style="padding:6px 3px; font-size:10.5px;" title="Dùng nền Theme 3D / Cổ điển đang chọn">Nền Theme</button>
+                    </div>
+
+                    <div style="margin-top:8px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; font-size:11.5px; color:#cbd5e1;">
+                        <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+                            <input type="checkbox" id="r1HudShowMeta" onchange="r1UpdateFlag('hudShowMeta', this.checked)"> Hiện tên đội &amp; giai đoạn cạnh đồng hồ HUD
+                        </label>
+                    </div>
+                    <div id="r1WindowModeBar" style="display:none; margin-top:8px; padding:7px 9px; border-radius:7px; background:rgba(56,189,248,0.10); border:1px solid rgba(56,189,248,0.32); font-size:11px; color:#bae6fd;">
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                            <span>Mở <b>screen.html</b> → bấm <b>"Chọn cửa sổ nền"</b> (hoặc phím <b>W</b>) để gắn PowerPoint/Canva phía sau đồng hồ.</span>
+                            <div style="display:flex; gap:4px;">
+                                <button type="button" class="sticky-btn r1-fit-btn" data-fit="contain" onclick="r1SetWindowFit('contain')" style="padding:3px 7px; font-size:10.5px;">Khít 16:9</button>
+                                <button type="button" class="sticky-btn r1-fit-btn" data-fit="cover" onclick="r1SetWindowFit('cover')" style="padding:3px 7px; font-size:10.5px;">Phủ kín</button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <details class="eco-acc" style="margin-top:0;">
@@ -5063,6 +5087,12 @@
         function r1SetDisplayMode(mode) {
             socket.emit('round1:update', { displayMode: mode });
         }
+        function r1SetBgMode(mode) {
+            socket.emit('round1:update', { bgMode: mode });
+        }
+        function r1SetWindowFit(fit) {
+            socket.emit('round1:update', { windowFit: fit });
+        }
         function r1UpdateFlag(key, val) {
             socket.emit('round1:update', { [key]: Boolean(val) });
         }
@@ -5139,11 +5169,32 @@
                 b.style.borderColor = active ? '#38bdf8' : '';
             });
             document.querySelectorAll('.r1-mode-btn').forEach(b => {
-                const active = b.dataset.mode === (r1.displayMode || 'hud');
+                const active = b.dataset.mode === (r1.displayMode || 'off');
                 b.style.background = active ? 'linear-gradient(135deg,#0284c7,#2563eb)' : '';
                 b.style.color = active ? '#ffffff' : '';
                 b.style.borderColor = active ? '#7dd3fc' : '';
             });
+            const curBg = r1.bgMode || 'transparent';
+            document.querySelectorAll('.r1-bg-btn').forEach(b => {
+                const active = b.dataset.bg === curBg;
+                const activeBg = b.dataset.bg === 'chroma-green'
+                    ? 'linear-gradient(135deg,#15803d,#16a34a)'
+                    : 'linear-gradient(135deg,#0284c7,#2563eb)';
+                b.style.background = active ? activeBg : '';
+                b.style.color = active ? '#ffffff' : '';
+                b.style.borderColor = active ? (b.dataset.bg === 'chroma-green' ? '#86efac' : '#7dd3fc') : '';
+            });
+            const curFit = r1.windowFit || 'contain';
+            document.querySelectorAll('.r1-fit-btn').forEach(b => {
+                const active = b.dataset.fit === curFit;
+                b.style.background = active ? 'rgba(56,189,248,0.32)' : '';
+                b.style.color = active ? '#ffffff' : '';
+                b.style.borderColor = active ? '#38bdf8' : '';
+            });
+            const winBar = document.getElementById('r1WindowModeBar');
+            if (winBar) winBar.style.display = curBg === 'window' ? 'block' : 'none';
+            const metaChk = document.getElementById('r1HudShowMeta');
+            if (metaChk) metaChk.checked = Boolean(r1.hudShowMeta);
 
             const topicInp = document.getElementById('r1TopicInput');
             if (topicInp && document.activeElement !== topicInp) {
